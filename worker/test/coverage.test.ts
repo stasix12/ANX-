@@ -51,6 +51,7 @@ import {
   coveragePhrase,
   coverageProgress,
   coverageTotal,
+  GENERAL_CATEGORY,
   detectTopic,
   nextCoverageStep,
   russianCityName,
@@ -99,8 +100,10 @@ is(new Set(COVERAGE_TOPICS.map((t) => t.id)).size === 11, 'each with an id of it
 eq(COVERAGE_TOPICS[0].word, '', 'the first phrase for a city is the city alone');
 for (const t of COVERAGE_TOPICS.slice(1)) is(t.word.trim().length > 1, `"${t.id}" has a phrase to search`);
 eq(coveragePhrase('חיפה', COVERAGE_TOPICS[0]), 'חיפה', 'and it really searches just the name');
-/* AND NOTHING IS EVER FILED UNDER IT: an empty word is in every string. */
-eq(detectTopic('סתם קבוצה בלי שום מילה'), '', 'an empty word files nothing');
+/* AND NOTHING IS EVER FILED UNDER IT: an empty word is in every string, so a
+   name that matched only the bare-city phrase falls through to "כללי" — the
+   broad city group — and never to the city's own name as a category. */
+eq(detectTopic('סתם קבוצה בלי שום מילה'), GENERAL_CATEGORY, 'an empty word files nothing of its own');
 eq(detectTopic('יד שנייה חיפה'), 'יד שנייה', 'while the real words still file');
 
 const mine = ['ערד', 'באר שבע'];
@@ -524,10 +527,45 @@ is(/done: \[\.\.\.new Set\(\[\.\.\.\(fresh\.done \?\? \[\]\), step\.key\]\)\]/.t
  */
 eq(detectTopic('יד שנייה באר שבע'), 'יד שנייה', 'a group that says what it is, is filed as it');
 eq(detectTopic('דירות להשכרה בחיפה'), 'נדל״ן', 'and the other spellings of the same thing count');
-eq(detectTopic('קבוצה סתם'), '', 'a group that says nothing is filed as nothing');
-eq(detectTopic(''), '', 'and an empty name does not crash it');
 is(/category: f\.category \|\| detectTopic\(f\.name\)/.test(worker), 'the catalog reads the category off the name');
 is(!/step\.topic\.id.*category|category.*step\.topic/.test(pass), 'never off the phrase that found the group');
+
+/* ═══════════ §6א "כללי" — THE CITY GROUP THAT IS ABOUT NOTHING ═════════ */
+/*
+ *   "תוסיף גם קטגוריה כללי - הקבוצות הגדולות של התושבי עיר בדרכ
+ *    כלל שלא מתשייך ליד 2 דירות וכוֳ"   — 30.11.2026
+ *
+ * A row whose name matched none of the eleven words was stored with an empty
+ * category, and both facets functions count with `where category <> ''` — so
+ * it appeared under no option in the filter at all, and no filter on the
+ * screen could ask for it. Those are the city-wide groups, and this is the
+ * option that reaches them. (How many of them there are is a fact about his
+ * database, not about this repository, so no count is asserted here.)
+ */
+eq(detectTopic('קבוצה סתם'), GENERAL_CATEGORY, 'a group that says nothing is filed as "כללי", not as nothing');
+eq(detectTopic('באר שבע והסביבה'), GENERAL_CATEGORY, 'and so is the big city group he was pointing at');
+eq(detectTopic('   '), '', 'but a nameless group is still filed under nothing — there is nothing to read');
+eq(detectTopic(''), '', 'and an empty name does not crash it');
+eq(detectTopic(null), '', 'nor a missing one');
+/* A REAL SUBJECT STILL WINS. "כללי" is the last answer, never a first one. */
+for (const t of COVERAGE_TOPICS.slice(1)) {
+  const name = `${t.word} באר שבע`;
+  is(detectTopic(name) !== GENERAL_CATEGORY, `"${t.id}" still beats כללי on "${name}"`);
+}
+/* AND IT IS NOT A SEARCH. COVERAGE_TOPICS is also the national search plan —
+   a twelfth entry would add a round per city to a 4,543-step scan, and nobody
+   types "כללי" into Facebook's search box. */
+is(!COVERAGE_TOPICS.some((t) => t.id === GENERAL_CATEGORY), '"כללי" is not a phrase the plan searches for');
+is(!COVERAGE_TOPICS.some((t) => t.word === GENERAL_CATEGORY || (t.also ?? []).includes(GENERAL_CATEGORY)),
+  'and no phrase in the plan is the word itself');
+/* THE ONE THING IT MUST NOT DO IS DELETE AN ANSWER. The catalog's weekly
+   refresh rewrites a category whenever the name says something different; if
+   "כללי" counted as something different, a category the owner filed himself
+   on a group whose name says nothing would be overwritten with "general". */
+is(/const fills = category !== GENERAL_CATEGORY \|\| !row\.category/.test(worker),
+  '"כללי" only ever fills an empty category column in the refresh');
+is(/if \(category && category !== row\.category && fills\) patch\.category = category/.test(worker),
+  'and the refresh writes the category only through that guard');
 
 /* ═══════════════ §7 AND THE SCREEN SAYS WHAT IT DOES ════════════════════ */
 

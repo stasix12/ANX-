@@ -397,6 +397,37 @@ export function coverageGapLabel(perDay: number): string {
  * those under "יד שנייה" would be a category nobody can trust. A group is
  * filed only when it says so itself.
  */
+/**
+ * ─── 30.11.2026 · WHERE EVERYTHING ELSE GOES ────────────────────────────────
+ *
+ *   "תוסיף גם קטגוריה כללי - הקבוצות הגדולות של התושבי עיר בדרך כלל שלא
+ *    מתשייך ליד 2 דירות וכו׳"
+ *
+ * He defined it by negation, and that is exactly what it is: the city-wide
+ * group that is not about one subject.
+ *
+ * Before this there were only eleven answers and silence. A row whose name
+ * matched none of the eleven words was stored with an EMPTY category, and
+ * both facets functions count with `where category <> ''` — so an empty
+ * category is not an option in the dropdown with a count beside it, it is no
+ * option at all. Those rows could not be asked for by any filter on the
+ * screen. The size of that group is a fact about his database and not about
+ * this file, so it is not written here; the query that measures it is in
+ * supabase/social-schema-v51.sql.
+ *
+ * IT IS DELIBERATELY NOT IN COVERAGE_TOPICS. That array is two things at
+ * once: the classifier's rule table AND the national search plan. A twelfth
+ * entry there would add a search round per city to a 4,543-step scan, and
+ * "כללי" is not a phrase anybody would type into Facebook's search box. The
+ * precedent is already in the product — RUSSIAN_CATEGORY in language.ts is a
+ * catalog category that is not a COVERAGE_TOPIC and has always worked.
+ *
+ * A NAMELESS GROUP IS STILL FILED UNDER NOTHING. The empty string below is
+ * not the same answer: there is no name to read, so there is nothing to say
+ * about the group, and calling that "general" would be inventing a fact.
+ */
+export const GENERAL_CATEGORY = 'כללי';
+
 export function detectTopic(name: string | null | undefined): string {
   const text = (name ?? '').trim();
   if (!text) return '';
@@ -407,7 +438,15 @@ export function detectTopic(name: string | null | undefined): string {
       if (word && text.includes(word)) return topic.id;
     }
   }
-  return '';
+  /*
+   * AND IT IS NOT A DEAD END. The catalog's update writes a category only
+   * when it is truthy AND different (worker/social-worker.ts), so a row
+   * filed "כללי" is still corrected the day its name starts saying what it
+   * is — the pass keeps looking at it. That is the difference between this
+   * and OTHER_CITY, which the city pass refuses to write for exactly the
+   * reason it would stop the row from ever being reconsidered.
+   */
+  return GENERAL_CATEGORY;
 }
 
 /** A short, honest line about where the plan has got to. */

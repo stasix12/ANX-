@@ -2984,3 +2984,88 @@ begin
   select count(*) into filled from public.social_group_catalog where region <> '';
   raise notice 'v49: % קבוצות במאגר, מתוכן % עם אזור.', n, filled;
 end $$;
+
+
+-- ─── 3. אותן ספירות, מצומצמות לפי מה שכתוב בחיפוש (v50) ────────
+--
+--   "בקטגוריות זה לא משקף לי את המספר האמיתי של הערך חיפוש
+--    שאני מחפש בקבוצות." — 30.11.2026
+--
+-- הפונקציה שלמעלה מקבלת אפס פרמטרים, ולכן הדרופדאון אמר "נדלִן
+-- (2,324)" בזמן שהרשימה עצמה הראתה 38 שורות. החדשה מקבלת את המסננים.
+-- הישנה נשארת כפי שהיא: הלקוח נופל אליה כשהחדשה לא קיימת.
+--
+-- כל סוג סופר בלי המסנן של עצמו — אחרת בחירת "נדלִן" היתה מורידה
+-- את כל שאר האפשרויות לאפס ואי אפשר היה להחליף קטגוריה.
+
+create or replace function public.social_catalog_facets_for(
+  p_q text default '',
+  p_city text default '',
+  p_region text default '',
+  p_language text default '',
+  p_category text default ''
+)
+returns table (kind text, value text, groups bigint)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with filtered as (
+    select city, region, language, category
+    from public.social_group_catalog
+    where (p_q = '' or name ilike '%' || p_q || '%')
+  )
+  select 'city'::text, city, count(*)
+    from filtered
+   where city <> ''
+     and (p_region = '' or region = p_region)
+     and (p_language = '' or language = p_language)
+     and (p_category = '' or category = p_category)
+   group by city
+  union all
+  select 'region'::text, region, count(*)
+    from filtered
+   where region <> ''
+     and (p_city = '' or city = p_city)
+     and (p_language = '' or language = p_language)
+     and (p_category = '' or category = p_category)
+   group by region
+  union all
+  select 'language'::text, language, count(*)
+    from filtered
+   where language <> ''
+     and (p_city = '' or city = p_city)
+     and (p_region = '' or region = p_region)
+     and (p_category = '' or category = p_category)
+   group by language
+  union all
+  select 'category'::text, category, count(*)
+    from filtered
+   where category <> ''
+     and (p_city = '' or city = p_city)
+     and (p_region = '' or region = p_region)
+     and (p_language = '' or language = p_language)
+   group by category
+$$;
+
+revoke all on function public.social_catalog_facets_for(text, text, text, text, text) from public;
+grant execute on function public.social_catalog_facets_for(text, text, text, text, text) to authenticated;
+
+-- ─── 4. והקבוצות שלא משתייכות לאף נושא (v51) ─────────────
+--
+--   "תוסיף גם קטגוריה כללי - הקבוצות הגדולות של התושבי עיר בדרך
+--    כלל שלא מתשייך ליד 2 דירות וכוֳ" — 30.11.2026
+--
+-- הספירות מדלגות על category ריק (where category <> ''), ולכן שורה בלי
+-- קטגוריה לא הופיעה תחת שום אפשרות ולא היה שום סינון שמגיע אליה.
+-- detectTopic מסווג אותן "כללי" מכאן והלאה,
+-- והשורות שנזרעו ישירות למסד — שהעובד לא יבדוק שוב — מתוקנות כאן.
+--
+-- לא דורס אף סיווג קיים, ושורה בלי שם נשארת ריקה — אין מה לקרוא.
+
+update public.social_group_catalog
+   set category = 'כללי',
+       updated_at = now()
+ where category = ''
+   and btrim(name) <> '';

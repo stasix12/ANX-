@@ -6,7 +6,7 @@ import { JOINED_QUERY, mergeDiscovered, normalizeQuery, type DiscoveredGroup, ty
 import { renderPostText } from '@/lib/social/compose';
 import { planQueue } from '@/lib/social/plan';
 import { catalogLanguage } from '@/lib/social/language';
-import { clampCoveragePerDay, coverageGapMs, coverageLastRun, detectTopic, nextCoverageStep } from '@/lib/social/coverage';
+import { GENERAL_CATEGORY, clampCoveragePerDay, coverageGapMs, coverageLastRun, detectTopic, nextCoverageStep } from '@/lib/social/coverage';
 import { OTHER_CITY, detectCity, regionOf } from '@/lib/social/cities';
 import { PREP_LEAD_MS, accountGapLabel, accountGapSeconds, clampCommentDelay, commentArmCutoff, evaluateQueueItem } from '@/lib/social/rules';
 import { Admission, laneCountFor } from './admission';
@@ -2552,7 +2552,14 @@ async function catalogSync(): Promise<void> {
        answer. */
     if (f.city && f.city !== row.city) patch.city = f.city;
     const category = f.category || detectTopic(f.name || String(row.name ?? ''));
-    if (category && category !== row.category) patch.category = category;
+    /* "כללי" is the ABSENCE of a better answer, so it only ever fills an
+       empty column. A row that already carries a real category keeps it: one
+       the owner filed himself on the group's own screen, the "דוברי רוסית"
+       a bulk action filed, or one an earlier name said out loud. A name that
+       stopped saying what the group is about is not evidence that the group
+       changed, and overwriting the answer with "general" would delete it. */
+    const fills = category !== GENERAL_CATEGORY || !row.category;
+    if (category && category !== row.category && fills) patch.category = category;
     /* The language is recomputed from the name that is about to be stored,
        so a row the one-time seeding could not classify is corrected here. */
     const language = catalogLanguage(f.name || String(row.name ?? ''));

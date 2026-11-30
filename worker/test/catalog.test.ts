@@ -43,6 +43,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { applyFile, applySchema, available, one, refusedQuiet, resetSchema, rows, skip } from './db/harness';
 import { catalogLanguage } from '../../src/lib/social/language';
+import { GENERAL_CATEGORY } from '../../src/lib/social/coverage';
 
 const NAME = 'catalog';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -1055,10 +1056,81 @@ const cat = (q: string, city = '', region = '', language = '', category = '') =>
 }
 rows(`delete from public.social_group_catalog where external_id like 'fac-%'`);
 
+/* ── v51 · AND THE GROUPS NOBODY COULD ASK FOR ──────────────────────────── */
+/*
+ *   "תוסיף גם קטגוריה כללי - הקבוצות הגדולות של התושבי עיר בדרך
+ *    כלל שלא מתשייך ליד 2 דירות וכוֳ"   — 30.11.2026
+ *
+ * The facets functions skip an empty category (`where category <> ''`), so a
+ * row with no category appeared under NO option at all — not as a small
+ * number in the dropdown, but as rows no filter on the screen could ask for.
+ * detectTopic now files them "כללי" as they are scanned; this migration is for
+ * the rows the worker will never look at again, because v48 seeded them
+ * straight into the database and they are in no computer's source tables.
+ */
+const v51 = src('supabase/social-schema-v51.sql');
+is(/update public\.social_group_catalog/.test(v51), 'v51 backfills the catalog it already has');
+is(!/alter table|drop |create table/.test(v51.replace(/--[^\n]*/g, '')), 'and changes no structure — it is data, not schema');
+is(/where category = ''/.test(v51), 'it touches only the rows that carry no category at all');
+is(/btrim\(name\) <> ''/.test(v51), "and only the ones with a name to read, the same trim detectTopic runs");
+const v51Rollback = src('supabase/social-schema-v51-rollback.sql');
+is(/set category = ''/.test(v51Rollback), 'the rollback empties exactly what v51 wrote');
+is(!/delete from/.test(v51Rollback.replace(/--[^\n]*/g, '')), 'and deletes nothing — no group is ever removed by it');
+
+rows(`insert into public.social_group_catalog (external_id, name, url, city, region, language, category) values
+        ('gen-1','באר שבע והסביבה','https://facebook.com/groups/gen-1','באר שבע','דרום','he',''),
+        ('gen-2','תושבי באר שבע מדברים','https://facebook.com/groups/gen-2','באר שבע','דרום','he',''),
+        ('gen-3','דירות להשכרה בבאר שבע','https://facebook.com/groups/gen-3','באר שבע','דרום','he','נדלִן'),
+        ('gen-4','','https://facebook.com/groups/gen-4','','','',''),
+        ('gen-5','   ','https://facebook.com/groups/gen-5','','','','')
+      on conflict (external_id) do nothing`);
+const catOf = (id: string) => one(`select category from public.social_group_catalog where external_id = '${id}'`);
+eq(catOf('gen-1'), '', 'before the migration the big city group has no category');
+eq(Object.keys(cat('')).includes(GENERAL_CATEGORY), false, 'and no option in the dropdown reaches it');
+/* Counted through the phrase, not over the whole table: earlier sections of
+   this file left their own uncategorised rows behind and the migration is
+   right to fix those too, so an absolute count here would be asserting their
+   fixtures instead of v51. The Hebrew phrase reaches these three rows and
+   nothing else in the table. */
+eq(Object.keys(cat('באר שבע')).includes(GENERAL_CATEGORY), false, 'nor does it reach them through the search he actually types');
+
+applyFile(repoRoot, 'social-schema-v51.sql');
+eq(catOf('gen-1'), GENERAL_CATEGORY, 'after it the big city group is filed "כללי" — the one he was pointing at');
+eq(catOf('gen-2'), GENERAL_CATEGORY, 'and so is the other city-wide group');
+eq(catOf('gen-3'), 'נדלִן', 'a row that already said what it is keeps its own category — nothing is overwritten');
+eq(catOf('gen-4'), '', 'a nameless row stays empty: there is nothing to read, so nothing to say');
+eq(catOf('gen-5'), '', 'and a name that is only spaces counts as no name, exactly as detectTopic reads it');
+eq(cat('באר שבע')[GENERAL_CATEGORY], 2, 'the dropdown now offers "כללי", and it reaches both city-wide groups');
+eq(cat('באר שבע')['נדלִן'], 1, 'beside the one category that was already there — the eleven are not disturbed');
+/* AND IT NARROWS WITH THE SEARCH, like every other option — v50's rule applies
+   to the new category without a line of new code. */
+eq(cat('באר שבע והסביבה')[GENERAL_CATEGORY], 1, 'and the count falls with the phrase, same as the eleven before it');
+/* RUNNING IT TWICE CHANGES NOTHING — he may paste it again. */
+applyFile(repoRoot, 'social-schema-v51.sql');
+eq(cat('באר שבע')[GENERAL_CATEGORY], 2, 'running v51 a second time files nothing new');
+eq(catOf('gen-3'), 'נדלִן', 'and still does not touch a row that has a category');
+
+applyFile(repoRoot, 'social-schema-v51-rollback.sql');
+eq(catOf('gen-1'), '', 'the rollback puts the column back the way it was');
+eq(Object.keys(cat('באר שבע')).includes(GENERAL_CATEGORY), false, 'and the option is gone from the dropdown again');
+eq(catOf('gen-3'), 'נדלִן', 'and leaves every other category alone');
+eq(one(`select count(*) from public.social_group_catalog where external_id like 'gen-%'`), '5',
+  'with all five groups still in the catalog — a rollback never deletes a row');
+rows(`delete from public.social_group_catalog where external_id like 'gen-%'`);
+
 /* ── the rollback really is a rollback ──────────────────────────────────── */
 is(/drop table if exists public\.social_group_catalog/.test(rollback), 'the rollback drops the table it created');
 is(/pg_trgm/.test(v48), 'and the extension the search needs is created by the migration, not assumed');
 is(latest.includes('social_group_catalog'), 'and social-latest.sql carries the whole thing, so one file still builds everything');
+/* INCLUDING THE TWO MIGRATIONS AFTER v49. v50 was written as a numbered file
+   and never folded in, so a database built from social-latest.sql alone had
+   the old zero-argument function only: the client falls back to it, nothing
+   breaks, and the counts quietly stop narrowing — the exact bug v50 fixed,
+   back again on a fresh install. This is why that is checked here. */
+is(/create or replace function public\.social_catalog_facets_for\(/.test(latest),
+  'social-latest.sql carries v50’s filtered facets function, so a fresh install narrows the counts too');
+is(latest.includes(`set category = '${GENERAL_CATEGORY}'`),
+  'and v51’s backfill, so a fresh install files the city-wide groups under "כללי" as well');
 applyFile(repoRoot, 'social-schema-v48-rollback.sql');
 eq(one(`select to_regclass('public.social_group_catalog') is null`), 't', 'after the rollback the table is gone and nothing else broke');
 eq(one(`select to_regclass('public.social_targets') is not null`), 't', 'the groups he publishes to are untouched by the rollback');

@@ -192,6 +192,55 @@ async function main(): Promise<void> {
     /* The counts are the database's and are drawn beside each value. */
     is(allCities.some((c) => /\(\d/.test(c)), `each city says how many groups are behind it — "${allCities[1]}"`);
 
+    /* ───── 4a. THE COUNTS NARROW WITH THE SEARCH ───────────────────────── */
+    /*
+     *   "בקטגוריות זה לא משקף לי את המספר האמיתי של הערך חיפוש שאני מחפש
+     *    בקבוצות." — 30.11.2026
+     *
+     * The dropdown counted the whole catalog while the list beside it was
+     * down to 38 rows. It was not catchable: catalogFacets() took no
+     * arguments, in the real client and in this harness alike, so "narrowed
+     * by the search" was not a question the stub could be asked. Both take
+     * the query now, and this is the assertion that would have failed.
+     */
+    const categoryCounts = async () =>
+      Object.fromEntries(
+        (await page.locator('[data-group-catalog] select[aria-label="קטגוריה"] option').allTextContents())
+          .map((x) => x.trim())
+          .map((x) => [x.replace(/\s*\([\d,]+\)$/, ''), Number((x.match(/\(([\d,]+)\)$/)?.[1] ?? '').replace(/,/g, ''))])
+          .filter(([, n]) => Number.isFinite(n as number)),
+      ) as Record<string, number>;
+    const wholeCatalog = await categoryCounts();
+    is(Object.keys(wholeCatalog).length > 1, `the dropdown counts every category (${Object.keys(wholeCatalog).length})`);
+
+    /* The phrase matters: the stub gives a category only to `i % 4 === 0`,
+       and those are exactly the rows named "קבוצת מודעות". A phrase that
+       matches only the other three names would EMPTY the dropdown rather
+       than narrow it, which is a different assertion. This one keeps the
+       category and cuts its count. */
+    await page.fill('[data-group-catalog] input[type="search"]', 'קבוצת מודעות 1');
+    await page.waitForFunction(() => window.__queries.some((q) => q.q === 'קבוצת מודעות 1'), null, { timeout: 4000 });
+    await page.waitForFunction(
+      (was) =>
+        [...document.querySelectorAll('[data-group-catalog] select[aria-label="קטגוריה"] option')]
+          .map((o) => (o.textContent ?? '').trim())
+          .join('|') !== was,
+      Object.entries(wholeCatalog).map(([k, v]) => `${k} (${v.toLocaleString('he-IL')})`).join('|'),
+      { timeout: 4000 },
+    ).catch(() => undefined);
+    const searched = await categoryCounts();
+    const shrank = Object.keys(searched).filter((k) => k in wholeCatalog && searched[k] < wholeCatalog[k]);
+    is(
+      shrank.length > 0,
+      `a search narrows the category counts — ${JSON.stringify(searched)} against ${JSON.stringify(wholeCatalog)}`,
+    );
+    is(
+      Object.keys(searched).every((k) => !(k in wholeCatalog) || searched[k] <= wholeCatalog[k]),
+      'and no count GREW under a narrower search',
+    );
+    await page.fill('[data-group-catalog] input[type="search"]', '');
+    await page.waitForFunction(() => window.__queries.some((q) => !q.q), null, { timeout: 4000 });
+
     await page.selectOption('[data-group-catalog] select[aria-label="אזור"]', 'מרכז');
     await page.waitForFunction(() => window.__queries.some((q) => q.region === 'מרכז'), null, { timeout: 4000 });
     is(true, 'the region is a condition in the query, not a filter over the page');

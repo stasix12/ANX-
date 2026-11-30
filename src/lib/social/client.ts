@@ -624,7 +624,7 @@ export interface CatalogFacets {
   capped: boolean;
 }
 
-export async function catalogFacets(): Promise<CatalogFacets> {
+export async function catalogFacets(query: CatalogQuery = {}): Promise<CatalogFacets> {
   /*
    * ─── FROM THE WHOLE TABLE, NOT FROM A SAMPLE OF IT ──────────────────────
    *
@@ -638,15 +638,50 @@ export async function catalogFacets(): Promise<CatalogFacets> {
    * few dozen rows. One round trip, every value, with the real count beside
    * it.
    */
-  const rpc = await db().rpc('social_catalog_facets');
-  if (!rpc.error) {
-    const rows = (rpc.data ?? []) as { kind: string; value: string; groups: number }[];
+  /*
+   * ─── 30.11.2026 · AND NARROWED BY WHAT HE IS LOOKING AT ─────────────────
+   *
+   *   "בקטגוריות זה לא משקף לי את המספר האמיתי של הערך חיפוש שאני מחפש
+   *    בקבוצות."
+   *
+   * He was right. v49's function takes no arguments, so while his result
+   * list was down to 38 rows the dropdown still read "נדל״ן (2,324)" — two
+   * numbers on one screen, counted over two different sets of rows.
+   *
+   * v50 adds a SECOND function that takes the filters. The old one is left
+   * exactly as it was, signature and all: a database that has not run v50
+   * answers undefined_function here and falls through to it, and that
+   * account keeps working with whole-catalog counts rather than an empty
+   * dropdown.
+   *
+   * EACH KIND IS COUNTED WITHOUT ITS OWN FILTER, which is the behaviour and
+   * not a shortcut — see the note in the migration. Picking "נדל״ן" must not
+   * leave "נדל״ן" as the only option in the list he picked it from.
+   */
+  const shape = (rows: { kind: string; value: string; groups: number }[]): CatalogFacets => {
     const of = (kind: string) =>
       rows
         .filter((r) => r.kind === kind && r.value)
         .map((r) => ({ value: r.value, groups: Number(r.groups) || 0 }))
         .sort((a, b) => b.groups - a.groups || a.value.localeCompare(b.value, 'he'));
     return { cities: of('city'), regions: of('region'), languages: of('language'), categories: of('category'), capped: false };
+  };
+  if (query.q || query.city || query.region || query.language || query.category) {
+    const filtered = await db().rpc('social_catalog_facets_for', {
+      p_q: (query.q ?? '').trim(),
+      p_city: query.city ?? '',
+      p_region: query.region ?? '',
+      p_language: query.language ?? '',
+      p_category: query.category ?? '',
+    });
+    if (!filtered.error) return shape((filtered.data ?? []) as { kind: string; value: string; groups: number }[]);
+    /* Not worth showing: an account still on v49 gets the whole-catalog
+       answer below, which is what it got yesterday. */
+  }
+  const rpc = await db().rpc('social_catalog_facets');
+  if (!rpc.error) {
+    const rows = (rpc.data ?? []) as { kind: string; value: string; groups: number }[];
+    return shape(rows);
   }
   /*
    * THE DATABASE IS ONE MIGRATION BEHIND — and the screen still has to work.

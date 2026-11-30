@@ -976,6 +976,85 @@ is(
 );
 rows(`delete from public.social_group_catalog where external_id like 'reg-%'`);
 
+/* ── v50 · AND THE COUNTS NARROW WITH THE SEARCH ───────────────────────── */
+/*
+ *   "בקטגוריות זה לא משקף לי את המספר האמיתי של הערך חיפוש שאני מחפש
+ *    בקבוצות." — 30.11.2026
+ *
+ * v49's function takes no arguments, so with 38 rows on screen the dropdown
+ * still said "נדל״ן (2,324)". That was not catchable here: a function with
+ * no parameters cannot be asked a narrowed question, so the bug had nowhere
+ * to fail. v50 adds a second function that takes the filters, and this block
+ * is the proof that it narrows AND that it refuses to narrow a list by the
+ * very filter that list is for.
+ */
+const v50 = src('supabase/social-schema-v50.sql');
+is(
+  /create or replace function public\.social_catalog_facets_for\(/.test(v50),
+  'v50 adds the filtered facets function',
+);
+is(/security invoker/.test(v50), 'which runs as the caller, so the catalog\u2019s own RLS still decides what it can see');
+is(
+  /grant execute on function public\.social_catalog_facets_for\(text, text, text, text, text\) to authenticated/.test(v50),
+  'and every signed-in user may call it',
+);
+/* The OLD one must survive untouched: an account that has not run v50 falls
+   back to it, and client.ts depends on that fallback existing. */
+is(
+  !/drop function if exists public\.social_catalog_facets\(\)/.test(v50),
+  'v50 does not remove the function v49 added — a database one migration behind must keep working',
+);
+const v50Rollback = src('supabase/social-schema-v50-rollback.sql');
+is(
+  /drop function if exists public\.social_catalog_facets_for\(/.test(v50Rollback),
+  'the rollback removes exactly the function v50 added',
+);
+is(
+  !/social_group_catalog/.test(v50Rollback.replace(/--[^\n]*/g, '')),
+  'and it touches no table — there is nothing to restore',
+);
+
+applyFile(repoRoot, 'social-schema-v50.sql');
+rows(`insert into public.social_group_catalog (external_id, name, url, city, region, language, category) values
+        ('fac-1','נדלן באר שבע','https://facebook.com/groups/fac-1','באר שבע','דרום','he','נדל״ן'),
+        ('fac-2','נדלן תל אביב','https://facebook.com/groups/fac-2','תל אביב-יפו','מרכז','he','נדל״ן'),
+        ('fac-3','דרושים באר שבע','https://facebook.com/groups/fac-3','באר שבע','דרום','he','דרושים'),
+        ('fac-4','Работа Беэр-Шева','https://facebook.com/groups/fac-4','באר שבע','דרום','ru','דרושים')
+      on conflict (external_id) do nothing`);
+const cat = (q: string, city = '', region = '', language = '', category = '') =>
+  Object.fromEntries(
+    rows(
+      `select value, groups from public.social_catalog_facets_for('${q}','${city}','${region}','${language}','${category}')
+         where kind = 'category'`,
+    ).map((r) => [r[0], Number(r[1])]),
+  );
+{
+  const all = cat('');
+  eq(all['נדל״ן'], 2, 'with no filter the category count is the whole catalog, exactly as v49 answered');
+  eq(all['דרושים'], 2, 'and so is the other one');
+  /* THE OWNER'S CASE. The phrase matches three of the four rows — the
+     Russian one is not called "באר שבע" — so the counts must fall. */
+  const searched = cat('באר שבע');
+  eq(searched['נדל״ן'], 1, 'a phrase narrows the category count');
+  eq(searched['דרושים'], 1, 'every category, not only the first');
+  /* A LIST NEVER NARROWS BY ITSELF. If it did, choosing "דרושים" would leave
+     "דרושים" as the only option in the dropdown he chose it from, and he
+     could not switch back without clearing the filter. */
+  const picked = cat('', '', '', '', 'דרושים');
+  eq(picked['נדל״ן'], 2, 'choosing a category leaves the other categories countable');
+  eq(picked['דרושים'], 2, 'and does not shrink its own');
+  /* But the OTHER kinds do narrow by it — that is what makes it a filter. */
+  const langs = Object.fromEntries(
+    rows(`select value, groups from public.social_catalog_facets_for('','','','','נדל״ן') where kind = 'language'`).map((r) => [
+      r[0],
+      Number(r[1]),
+    ]),
+  );
+  eq(langs['ru'], undefined, 'a category with no Russian group offers no Russian in the language list');
+  eq(langs['he'], 2, 'and the Hebrew count is the two that are really in it');
+}
+rows(`delete from public.social_group_catalog where external_id like 'fac-%'`);
+
 /* ── the rollback really is a rollback ──────────────────────────────────── */
 is(/drop table if exists public\.social_group_catalog/.test(rollback), 'the rollback drops the table it created');
 is(/pg_trgm/.test(v48), 'and the extension the search needs is created by the migration, not assumed');

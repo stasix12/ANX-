@@ -266,15 +266,45 @@ export function GroupCatalog({
     [query, city, region, language, category, sort, rows.length],
   );
 
-  /* The header line and the chips are asked for once — they describe the
-     catalog, not the current filter, and re-reading them on every keystroke
-     would be two extra queries for an answer that did not change. */
+  /* The header line is asked for once — 16,365 במאגר, 297 כבר אצלי and the
+     date describe the CATALOG, not the current filter, and re-reading them
+     on every keystroke would be a query for an answer that did not change.
+     The filter counts are a different matter: see below. */
   useEffect(() => {
     catalogStats().then(setStats).catch(() => undefined);
-    catalogFacets().then(setFacets).catch(() => undefined);
     void refreshMine();
     listMembershipByExternalId().then(setMember).catch(() => undefined);
   }, []);
+
+  /*
+   * ─── 30.11.2026 · THE COUNTS NARROW WITH THE SEARCH ─────────────────────
+   *
+   *   "בקטגוריות זה לא משקף לי את המספר האמיתי של הערך חיפוש שאני מחפש
+   *    בקבוצות."
+   *
+   * This read used to sit in the mount effect above, under a comment saying
+   * the chips "describe the catalog, not the current filter". That was a
+   * decision, and it was the wrong one: with 38 results on screen the
+   * dropdown still offered "נדל״ן (2,324)", and the owner read the two
+   * numbers as one screen contradicting itself. A per-value COUNT does
+   * change when the search narrows — that is the whole reason it is a number
+   * and not just a name.
+   *
+   * ON THE SAME CLOCK AS THE LIST, deliberately: the same 250ms pause on the
+   * phrase and the same immediate answer on a chip, so the counts and the
+   * rows they describe never land on screen a beat apart. It is one extra
+   * RPC per settled keystroke, and the function it calls is four grouped
+   * counts in one round trip — the same shape the unfiltered one already had.
+   */
+  useEffect(() => {
+    let gone = false;
+    const id = setTimeout(() => {
+      catalogFacets({ q: query, city, region, language, category })
+        .then((f) => { if (!gone) setFacets(f); })
+        .catch(() => undefined);
+    }, query ? 250 : 0);
+    return () => { gone = true; clearTimeout(id); };
+  }, [query, city, region, language, category]);
 
   /*
    * DEBOUNCED ON THE PHRASE, IMMEDIATE ON THE CHIPS. Typing is a stream and

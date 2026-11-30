@@ -190,28 +190,51 @@ export async function catalogStats(): Promise<{ total: number; unavailable: numb
  * them — values and counts out of the database, never a DISTINCT over a
  * sample of rows in the browser.
  */
-export async function catalogFacets(): Promise<{
+/*
+ * ─── 30.11.2026 · THE STUB NARROWS TOO, OR IT CANNOT CATCH THIS ─────────
+ *
+ * It used to take no arguments, exactly like the real one did — which is
+ * why "the counts ignore the search" was not a bug any test in this harness
+ * could express. It takes the query now and tallies the rows that match it,
+ * with each kind counted WITHOUT its own filter, which is the rule the
+ * migration states and the screen depends on.
+ */
+export async function catalogFacets(query: {
+  q?: string;
+  city?: string;
+  region?: string;
+  language?: string;
+  category?: string;
+} = {}): Promise<{
   cities: { value: string; groups: number }[];
   regions: { value: string; groups: number }[];
   languages: { value: string; groups: number }[];
   categories: { value: string; groups: number }[];
   capped: boolean;
 }> {
-  const tally = (get: (g: CatalogGroup) => string) => {
+  const phrase = (query.q ?? '').trim().toLowerCase();
+  /** `skip` is the kind's own filter: a list never narrows by itself. */
+  const tally = (get: (g: CatalogGroup) => string, skip: 'city' | 'region' | 'language' | 'category') => {
     const n = new Map<string, number>();
     for (let i = 1; i <= TOTAL; i += 1) {
-      const v = get(group(i));
+      const g = group(i);
+      if (phrase && !String(g.name ?? '').toLowerCase().includes(phrase)) continue;
+      if (skip !== 'city' && query.city && g.city !== query.city) continue;
+      if (skip !== 'region' && query.region && g.region !== query.region) continue;
+      if (skip !== 'language' && query.language && g.language !== query.language) continue;
+      if (skip !== 'category' && query.category && g.category !== query.category) continue;
+      const v = get(g);
       if (v) n.set(v, (n.get(v) ?? 0) + 1);
     }
     return [...n.entries()].map(([value, groups]) => ({ value, groups })).sort((a, b) => b.groups - a.groups);
   };
   return {
-    cities: tally((g) => g.city),
+    cities: tally((g) => g.city, 'city'),
     /* The stub's five cities are in three different regions, which is what
        lets the test prove the city list narrows when a region is chosen. */
-    regions: tally((g) => g.region),
-    languages: tally((g) => g.language),
-    categories: tally((g) => g.category),
+    regions: tally((g) => g.region, 'region'),
+    languages: tally((g) => g.language, 'language'),
+    categories: tally((g) => g.category, 'category'),
     capped: false,
   };
 }

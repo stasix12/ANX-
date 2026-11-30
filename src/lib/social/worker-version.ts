@@ -2375,4 +2375,4 @@ export const WORKER_VERSION = '4.93.0';
  * שניהם עברו ל-shownSchedule/fromShown, כמו כל שאר העורכים והקריאות. אף
  * מנגנון לא זז. זה מסך בלבד ולא רץ במחשב שלו.
  */
-export const WORKER_FINGERPRINT = '3d8c803a179ec1cc';
+export const WORKER_FINGERPRINT = '6e370b5631444b1d';

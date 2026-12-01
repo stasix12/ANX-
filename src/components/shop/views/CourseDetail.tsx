@@ -204,10 +204,10 @@ export function CourseDetail({ product }: { product: Product }) {
       text: "בלי אבקות יקרות",
       sub: "בלי ספקי חומרים",
     },
-    { icon: I.coins(21), text: "חוסכים אלפי ₪", sub: "בכל חודש" },
+    { icon: I.coins(21), text: "חיסכון בחומרים", sub: "פחות הוצאות על אבקות" },
     {
       icon: I.shieldCheck(21),
-      text: "תוצאות מובטחות",
+      text: "תוצאות מוכחות",
       sub: "שיטה שעובדת בשטח",
     },
   ];
@@ -596,8 +596,8 @@ function Reels({ reels }: { reels: string[] }) {
         </span>
       </h2>
       <p className="mx-auto mt-3 max-w-[340px] text-center text-[16px] leading-snug font-bold text-x-ink">
-        שחוסכים <span className="font-black text-x-blue">אלפי שקלים</span> על
-        אבקות יקרות שלא מביאות לתוצאות
+        שעברו לשיטה <span className="font-black text-x-blue">וחוסכים</span> על
+        אבקות יקרות
       </p>
       <div className="x-noscrollbar -mx-4 mt-2 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-3 lg:mx-0 lg:px-2">
         {reels.map((r, i) => (

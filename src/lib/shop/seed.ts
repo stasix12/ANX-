@@ -390,7 +390,8 @@ export const SEED_PRODUCTS: Product[] = [
         { video: '/video/course-clients/before-after', badge: 'לפני ואחרי', duration: '00:08', label: 'מזרן לפני ואחרי הניקוי' },
       ],
     },
-    reels: Array.from({ length: 16 }, (_, i) => `/video/course-clients/${String(i + 1).padStart(2, '0')}`),
+    // Clips 11 and 15 removed at the owner's request (customers shown without consent).
+    reels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16].map((n) => `/video/course-clients/${String(n).padStart(2, '0')}`),
     images: [1, 2, 3, 4].map((n) => real('mattress-course', n)),
     highlights: ['תוצאה מקצועית תוך 20 דקות', 'רק 2 חומרים יעילים', 'מתאים גם לניקוי ספות', 'אונליין 1-1 כולל הדגמה בלייב', 'כולל ליווי עד ההצלחה'],
     tags: ['course', 'mattress', 'קורס', 'מזרן', 'מזרנים', 'ניקוי מזרנים', 'הדרכה', '1-1', 'אישי', 'כתמים'],
@@ -641,7 +642,7 @@ const DEMO_ADMIN: User = {
 };
 
 /** Bumped when the seed changes shape, so browsers drop the old demo catalogue. */
-export const DB_VERSION = 45;
+export const DB_VERSION = 46;
 
 export function buildSeedDB(): ShopDB {
   return {

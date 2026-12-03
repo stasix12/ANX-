@@ -178,6 +178,7 @@ export function CampaignCard({
   workerOnline,
   postCount = 0,
   addPostHref,
+  onPosts,
   onTune,
   editHref,
   onDuplicate,
@@ -219,6 +220,23 @@ export function CampaignCard({
   /* ---- the actions that used to float underneath, now the card's own ---- */
   postCount?: number;
   addPostHref?: string;
+  /*
+   * ─── 03.12.2026 · לבחור ולהחליף את פוסט הפרסום ─────────────
+   *
+   *   "שיהיה ניתן גם לבחור פוסט אחר בתוך הקמפיין"
+   *
+   * A ROW IN THE ⋯ MENU HERE, AND THE COVER ITSELF ON THE GRID TILE — which
+   * is not an inconsistency but the two cards' own rules. The tile's picture
+   * is decorative and had no handler, so it could become the door; THIS
+   * card's picture is already a link to the run, and campaign-card.test.ts
+   * fails any link or button that overlaps it. So the door here is the menu
+   * that already holds "הוסף פוסט", one row above it.
+   *
+   * The grid is what opens by default (`useState<'grid' | 'list'>('grid')`),
+   * so the tile's is the one he will actually press; this one exists so the
+   * list view is not the view that lost a feature.
+   */
+  onPosts?: () => void;
   /**
    * OPENS THE QUEUE TUNER — the same "הגדרות תור מתקדמות" the dashboard's run
    * card has had, asked for here by name.
@@ -529,6 +547,7 @@ export function CampaignCard({
        tautology beside the definition above, and it is the line that stays
        correct if the button is ever gated more narrowly. */
     ...(!turnOn && showResume && onResume ? [{ label: 'המשך קמפיין', icon: <PlayIcon className="h-4 w-4" />, onSelect: onResume }] : []),
+    ...(onPosts ? [{ label: 'פוסטי הפרסום של הסבב', icon: <ClipboardListIcon className="h-4 w-4" />, onSelect: onPosts }] : []),
     ...(addPostHref ? [{ label: 'הוסף פוסט', icon: <PlusIcon className="h-4 w-4" />, onSelect: () => { window.location.href = addPostHref; } }] : []),
     /* UNCONDITIONAL NOW. It used to appear only on a card with no schedule
        panel, because the panel carried a visible button of its own; that

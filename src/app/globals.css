@@ -3625,6 +3625,34 @@ button.anxf-row {
 .anxt-pic img, .anxt-pic video { width: 100%; height: 100%; object-fit: cover; }
 .anxt-pic svg { width: 26px; height: 26px; }
 
+/* ─── THE COVER AS A CONTROL: פוסטי הפרסום של הסבב ──────────────
+   "שיהיה ניתן גם לבחור פוסט אחר בתוך הקמפיין" — the same box, the
+   same radius and the same picture; only the wrapper became a button. The
+   two declarations here are the two a <button> brings with it and this box
+   never had: a default padding that would inset the picture by a pixel and
+   move the edge the card-width assertion measures, and `position: relative`
+   so the corner mark hangs off the picture rather than off the card.
+
+   NO NEW COLOUR: the mark is on-brand over brand-500, the pair
+   contrast.test.ts already measures as "label on the primary button", in
+   every one of the four themes. */
+button.anxt-picbtn { padding: 0; position: relative; cursor: pointer; }
+.anxt-picmark {
+  position: absolute;
+  inset-block-end: 5px;
+  inset-inline-start: 5px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-brand-500);
+  color: var(--color-on-brand);
+}
+.anxt-picmark svg { width: 13px; height: 13px; }
+.anxt-picmark b { font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+
 .anxt-more {
   flex: none;
   display: grid;

@@ -122,7 +122,7 @@ if (new URLSearchParams(location.search).get('s') === 'sheet') {
     {/* ONE CARD TO A ROW, the page's own grid — see the note on the compact
         view in campaigns/page.tsx. */}
     <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
-      {FIXTURES.map((f) => (
+      {FIXTURES.map((f, i) => (
         <CampaignTile
           key={f.c.id}
           campaign={f.c}
@@ -138,6 +138,23 @@ if (new URLSearchParams(location.search).get('s') === 'sheet') {
           statsHref={`/social/campaigns/${f.c.id}`}
           onMenu={() => undefined}
           onHours={() => undefined}
+          /*
+           * ─── THE COVER IS A CONTROL NOW, SO IT IS MEASURED AS ONE ───────
+           *
+           * "שיהיה ניתן גם לבחור פוסט אחר בתוך הקמפיין" — the picture opens
+           * the run's posts. Passed on every fixture, so the 40px floor, the
+           * "no control left its tile" sweep and the four width passes all
+           * cover it; without the handler the tile draws the decorative span
+           * it drew before and the new control would be measured nowhere.
+           *
+           * THE COUNT VARIES ACROSS THE SIX on purpose: the corner badge
+           * prints a number only from two up, so the fixture set has to hold
+           * a run with one post (badge: glyph alone) and runs with several
+           * (glyph and a figure) for both shapes to be drawn at all four
+           * widths.
+           */
+          onPosts={() => undefined}
+          postCount={i + 1}
         />
       ))}
     </div>

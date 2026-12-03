@@ -8,6 +8,7 @@ import { CampaignTabs } from '@/components/social/CampaignTabs';
 import { CampaignHoursSheet } from '@/components/social/CampaignHoursSheet';
 import { QueueTunerSheet } from '@/components/social/QueueTunerSheet';
 import { CampaignCommentSheet, runLabelOf, useLastRunScope } from '@/components/social/CampaignCommentSheet';
+import { CampaignPostsSheet } from '@/components/social/CampaignPostsSheet';
 import { SocialShell } from '@/components/social/SocialShell';
 import {
   Button,
@@ -40,6 +41,7 @@ import {
   rescheduleCampaignQueue,
   setCampaignRepeat,
   repeatRefusedText,
+  swapCampaignPost,
   syncWeeklyHours,
   stopCampaign,
 } from '@/lib/social/client';
@@ -166,6 +168,29 @@ export default function CampaignsPage() {
      whole grid, keyed by the campaign it was opened for — see the seeding
      note in CampaignHoursSheet. */
   const [hoursFor, setHoursFor] = useState<Campaign | null>(null);
+  /*
+   * ─── 03.12.2026 · הפוסטים של הסבב, לבחירה ולהחלפה ─────────────
+   *
+   *   "תוסיף לי אופציה מהירה אם לחצן להכנס ולערוך את הקמפיין
+   *    שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף."
+   *
+   * The whole campaign, not a copy of it, because the sheet draws its name
+   * and the swap needs its id and its open rows — the same shape `hoursFor`
+   * above uses, and for the same reason.
+   */
+  const [postsFor, setPostsFor] = useState<Campaign | null>(null);
+  /*
+   * AND THE SYNCHRONOUS GUARD THE WRITE NEEDS.
+   *
+   * `busy` is React state and is not true until a render lands, so two taps
+   * on "פרסם את זה" both reach the handler — and this particular write
+   * archives a post and cancels every publication waiting for it. Twice is
+   * not twice as much of the same thing: the second pass finds the first
+   * post already archived and would retire the NEW one too, leaving the run
+   * publishing nothing. Read-and-set in one breath, released in a `finally`.
+   * The same guard, for the same reason, as the launch in PostEditor.
+   */
+  const swapping = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
@@ -896,16 +921,126 @@ export default function CampaignsPage() {
     }
   }
 
-  async function act(key: string, fn: () => Promise<unknown>, done: string) {
+  /*
+   * `done` MAY BE A FUNCTION, SINCE 03.12.2026, and every existing caller
+   * still passes the string it always passed.
+   *
+   * The post swap below is the first write on this screen whose honest
+   * confirmation is not knowable before it runs: whether the schedule was
+   * copied, how many publications were really retired, and whether the
+   * incoming post kept a plan of its own are all answers the write returns.
+   * A fixed sentence here would have had to claim one of them — and
+   * "להציג אישור שמירה רק לאחר הצלחה אמיתית" means the words as well as
+   * the timing. Read AFTER the await, so it reads what the write returned.
+   */
+  async function act(key: string, fn: () => Promise<unknown>, done: string | (() => string)) {
     setBusy(key);
     try {
       await fn();
-      toast(done);
+      toast(typeof done === 'function' ? done() : done);
       await load();
     } catch (err) {
       toast(friendlyMessage(err, 'הפעולה נכשלה.'), 'error');
     } finally {
       setBusy(null);
+    }
+  }
+
+  /*
+   * ─── מי מהפוסטים של הסבב מפרסם כרגע ─────────────────────
+   *
+   * Read off the run's OWN open rows, which campaignStates() already
+   * fetched for every card on this screen — `post_id` is in its select, so
+   * this costs no request and invents nothing.
+   *
+   * AN EMPTY ANSWER IS A REAL ANSWER. A round between its daily rounds has
+   * nothing waiting, and the sheet then marks no post as publishing rather
+   * than marking the newest one on a hunch. `mine[0]` is what the pencil
+   * guesses; this is what the queue says.
+   *
+   * MORE THAN ONE IS ALSO REAL, and it is a state the product refuses to act
+   * on elsewhere — addTargetsToQueue() stops dead on a queue holding rows
+   * from several posts. The sheet says so instead of hiding it.
+   */
+  const livePostsOf = useCallback(
+    (c: Campaign): string[] => [...new Set(stateOf(c).upcoming.map((r) => r.post_id).filter(Boolean))],
+    [stateOf],
+  );
+
+  /**
+   * ─── להחליף את פוסט הפרסום של הסבב ───────────────────
+   *
+   *   "שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף"
+   *
+   * THE QUESTION CARRIES THE NUMBER, because this write cancels publications
+   * that are already queued and he has 41 of them waiting on one round. It is
+   * `cancellableRows(state.progress)` — the same count the delete dialog on
+   * this screen asks with, from the same state, so the figure in the question
+   * is the figure the write delivers.
+   *
+   * WHAT IS NOT DELETED, said in the dialog rather than assumed: the outgoing
+   * post goes to the archive and keeps its text, its pictures and every
+   * publication it already made. "אסור למחוק מידע" — and a dialog that
+   * does not say so is a dialog he has to guess at.
+   */
+  async function swapPost(c: Campaign, toPostId: string) {
+    if (swapping.current) return;
+    swapping.current = true;
+    try {
+      const state = stateOf(c);
+      const fromPostId = livePostsOf(c)[0];
+      if (!fromPostId) {
+        toast('לא ממתין כרגע שום פרסום להחליף. השיקו את הפוסט שאתם רוצים מתוך הפוסט עצמו.', 'error');
+        return;
+      }
+      if (fromPostId === toPostId) {
+        toast('זה כבר הפוסט שהסבב מפרסם.', 'info');
+        return;
+      }
+      const waiting = cancellableRows(state.progress);
+      const ok = await confirm.ask({
+        title: 'להחליף את פוסט הפרסום של הסבב?',
+        body: (
+          <>
+            {waiting > 0
+              ? `${counted(waiting, 'פרסום אחד שטרם יצא יבוטל', 'פרסומים שטרם יצאו יבוטלו', 'שני פרסומים שטרם יצאו יבוטלו')} וייצאו מחדש עם הפוסט החדש — אותן הקבוצות, אותם הימים ואותה השעה. `
+              : 'שום פרסום לא ממתין לצאת כרגע. '}
+            הפוסט הקודם יועבר לארכיון ולא יימחק: הטקסט, התמונות וכל מה שכבר פורסם נשארים בהיסטוריה. פרסום שכבר באמצע יציאה מסתיים לבד.
+          </>
+        ),
+        confirmLabel: 'החלף פוסט',
+      });
+      if (!ok) return;
+      setPostsFor(null);
+      let outcome: { retired: number; schedulesCopied: number; keptOwnSchedule: boolean } | null = null;
+      await act(
+        `swap-${c.id}`,
+        async () => {
+          outcome = await swapCampaignPost({ campaignId: c.id, fromPostId, toPostId });
+        },
+        /* THE SENTENCE IS BUILT FROM WHAT THE WRITE RETURNED, not from what
+           was hoped for before it: how many publications were really
+           retired, and whether the new post took the old plan or kept one of
+           its own. */
+        /* THREE WHOLE SENTENCES, one per outcome, instead of one sentence
+           glued together from fragments. The count he needs was in the
+           question he just answered, and the exact figure the write
+           delivered is in the activity log; what the toast owes him is which
+           of the three things happened to the TIMING, because that is the
+           only one of them he may still have to act on. */
+        () => {
+          const r = outcome;
+          if (!r) return 'הסבב מפרסם מעכשיו את הפוסט החדש.';
+          if (r.keptOwnSchedule) return 'הפוסט הוחלף, ולפוסט החדש נשמר התזמון שלו.';
+          if (r.schedulesCopied) return 'הפוסט הוחלף והתזמון הועתק אליו — אותם הימים, אותה השעה ואותן הקבוצות.';
+          return 'הפוסט הוחלף, אבל לסבב לא היה תזמון פעיל להעתיק — יש להשיק את הפוסט החדש מתוך הפוסט עצמו.';
+        },
+      );
+    } finally {
+      /* In the `finally`, so a failed write or a cancelled dialog releases it
+         too — a ref released only on success locks the control for the rest
+         of the session the first time the network says no. */
+      swapping.current = false;
     }
   }
 
@@ -1216,12 +1351,27 @@ export default function CampaignsPage() {
                   statsHref={`/social/campaigns/${c.id}`}
                   onMenu={() => setCommentFor(c)}
                   onHours={() => setHoursFor(c)}
+                  /*
+                   * ─── THE COVER OPENS THE RUN'S POSTS ──────────────────
+                   *
+                   *   "תוסיף לי אופציה מהירה … שיהיה ניתן גם להוסיף
+                   *    פוסט פרסום אחר ולהחליף."
+                   *
+                   * The pencil beside it is UNCHANGED and still opens
+                   * `mine[0]` in one tap: this is a door added next to it,
+                   * not the editing path rerouted through a sheet. What it
+                   * adds is the three things the pencil cannot do — show
+                   * WHICH post is going out, let him pick another, and add
+                   * one.
+                   */
+                  onPosts={() => setPostsFor(c)}
+                  postCount={mine.length}
                   /* `scheduleBusy[c.id]` AND NOT A NEW act() KEY: changePace
                      already brackets itself with that per-campaign flag, and
                      inventing a `pace-` key here would be a busy state the
                      page never sets — and unit.test.ts pins that every act()
                      key a card can start appears in a busy= prop. */
-                  busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || Boolean(scheduleBusy[c.id])}
+                  busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `swap-${c.id}` || Boolean(scheduleBusy[c.id])}
                   globalPaused={control?.paused ?? false}
                 />
               );
@@ -1271,7 +1421,7 @@ export default function CampaignsPage() {
                  * re-opens a confirmation for a campaign that is already being
                  * deleted.
                  */
-                busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `dup-${c.id}` || busy === `open-${c.id}` || busy === `del-${c.id}`}
+                busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `dup-${c.id}` || busy === `open-${c.id}` || busy === `del-${c.id}` || busy === `swap-${c.id}`}
                 onPause={() => act(`pause-${c.id}`, () => pauseCampaign(c.id, true), 'הקמפיין נעצר.')}
                 onResume={() => act(`resume-${c.id}`, () => pauseCampaign(c.id, false), 'הקמפיין ממשיך.')}
                 /*
@@ -1285,6 +1435,11 @@ export default function CampaignsPage() {
                  * neither card visibly, is what that row was.
                  */
                 addPostHref={`/social/posts/new?campaign=${c.id}`}
+                /* The same sheet the grid tile's cover opens. A row in the
+                   ⋯ menu rather than a control on the picture, because this
+                   card's picture is already a link to the run and
+                   campaign-card.test.ts fails any control that overlaps it. */
+                onPosts={() => setPostsFor(c)}
                 /* "תוסיף כאן הגדרות תור מתקדם כמו בעמוד ראשי" — the same sheet
                    the dashboard's run card opens, scoped to this round. It is
                    the only control in the product that re-times rows already
@@ -1411,6 +1566,33 @@ export default function CampaignsPage() {
       />
 
       {/* ── ימי פעילות והפעלה, for whichever tile was tapped ── */}
+      {/*
+        ─── פוסטי הפרסום של הסבב ──────────────────────────
+
+        MOUNTED ONLY WHILE OPEN, like the hours sheet below it and for the
+        same reason the comment sheet above it is keyed: it is handed one
+        run's posts and one run's live ids, and an instance kept alive across
+        two runs is how a sheet comes up showing the previous campaign's
+        contents under the current campaign's name.
+
+        EVERY VALUE IS ALREADY IN HAND. `posts` is listCampaignPosts() — the
+        read this screen has always done — filtered to this run, and
+        livePostsOf() reads the open rows campaignStates() already fetched.
+        The sheet opens on a tap with no request of its own.
+      */}
+      {postsFor && (
+        <CampaignPostsSheet
+          open
+          onClose={() => setPostsFor(null)}
+          campaignName={keep(postsFor.name)}
+          posts={posts.filter((p) => p.campaign_id === postsFor.id)}
+          livePostIds={livePostsOf(postsFor)}
+          addHref={`/social/posts/new?campaign=${postsFor.id}`}
+          onSwap={(toPostId) => swapPost(postsFor, toPostId)}
+          busy={busy === `swap-${postsFor.id}`}
+        />
+      )}
+
       {hoursFor && (
         <CampaignHoursSheet
           open

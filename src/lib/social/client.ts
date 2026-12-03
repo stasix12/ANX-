@@ -1804,13 +1804,29 @@ export interface CampaignPostSummary {
   campaign_id: string;
   media: MediaItem[];
   updated_at: string;
+  /*
+   * ─── AND TWO COLUMNS MORE, SINCE 03.12.2026 ───────────────────────────
+   *
+   *   "שיהיה ניתן גם לבחור פוסט אחר בתוך הקמפיין"
+   *
+   * A picker needs something to call each post by. With four columns the
+   * only thing that told two posts of one campaign apart was their
+   * thumbnail — and two drafts of the same advert share it.
+   *
+   * `title` and `status` and NOT `base_text`: the body is what made
+   * listPosts() expensive on this screen in the first place, the picker
+   * labels a row rather than previewing it, and performance.test.ts holds
+   * this read to that line by name.
+   */
+  title: string;
+  status: Post['status'];
 }
 
 export async function listCampaignPosts(): Promise<CampaignPostSummary[]> {
   return unwrap<CampaignPostSummary[]>(
     await db()
       .from('social_posts')
-      .select('id, campaign_id, media, updated_at')
+      .select('id, campaign_id, title, status, media, updated_at')
       .neq('status', 'archived')
       .not('campaign_id', 'is', null)
       /* The same order listPosts() used, because the caller takes [0] as "the
@@ -2048,6 +2064,147 @@ export async function archivePost(id: string): Promise<void> {
       .eq('post_id', id)
       .in('status', CANCELLABLE),
   );
+}
+
+/**
+ * ─── להחליף את הפוסט שהסבב מפרסם ─────────────────────────
+ *
+ *   "תוסיף לי אופציה מהירה … שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף"
+ *
+ * NOT ONE LINE OF THE PUBLISHING ENGINE OR OF THE SCHEDULER IS TOUCHED BY
+ * THIS. It calls, in order, three things the owner already lives with:
+ *
+ *   archivePost()   — retires the outgoing post. Its status becomes
+ *                     'archived', its schedules go inactive, and every
+ *                     publication that has not left yet is marked 'skipped'
+ *                     with a reason. It keeps `.neq('step', MAYBE_LIVE_STEP)`,
+ *                     so a job that may already be on Facebook is left alone,
+ *                     and it touches no terminal row — "אסור למחוק מידע":
+ *                     nothing is deleted here, by this function or by that one.
+ *   a narrow patch  — two columns on the incoming post, the shape
+ *                     setPostCategory() uses. NOT savePost(), which writes
+ *                     every declared field and would carry a stale row back
+ *                     over whatever the owner typed in another tab.
+ *   createSchedule()— the same call PostEditor's launch makes, handed the
+ *                     outgoing post's own schedule rows with the post id
+ *                     swapped. Same days, same hour, same groups, same
+ *                     variant strategy, same confirmation flag. The planner
+ *                     on his PC then materialises them exactly as it does for
+ *                     a launch from the editor — which is why this needs no
+ *                     queue writer of its own and stamps no instant.
+ *
+ * WHY THE OLD POST IS RETIRED FIRST, and why that order is not a detail.
+ * Two posts of one campaign holding open rows at the same time is a state the
+ * product refuses elsewhere: addTargetsToQueue() stops dead on it
+ * ("בתור ממתינים פוסטים שונים"), and rules.ts de-duplicates on
+ * (post_id, target_id) — so a second post has no history of its own and
+ * would legally publish to every group the first one already covered. Create
+ * first and fail second, and the campaign double-posts. Retire first and fail
+ * second, and the campaign publishes nothing until he presses again: visible,
+ * reversible, and nothing goes out twice. Fail closed.
+ *
+ * AND IT DOES NOT MOVE A POST BETWEEN CAMPAIGNS BLINDLY. `campaign_id` is
+ * written only when the incoming post has none or already belongs to this
+ * run. rules.ts resolves a waiting row's run as `item.campaign_id ??
+ * post.campaign_id` — THE ROW'S LABEL WINS — so re-pointing a post that has
+ * open rows under another campaign strands them: they go on being judged
+ * against the run they were stamped with, and get skipped one at a time
+ * citing a campaign he is not looking at. That is the fault rules.ts:652-671
+ * was written about. Refusing is the honest answer; the caller says so.
+ */
+export async function swapCampaignPost(input: {
+  campaignId: string;
+  /** The post going out of service — archived, nothing deleted. */
+  fromPostId: string;
+  /** The post that takes its place. */
+  toPostId: string;
+}): Promise<{ retired: number; schedulesCopied: number; keptOwnSchedule: boolean }> {
+  const { campaignId, fromPostId, toPostId } = input;
+  if (!campaignId || !fromPostId || !toPostId) throw new Error('חסרים פרטים להחלפת הפוסט.');
+  if (fromPostId === toPostId) throw new Error('זה כבר הפוסט שהסבב מפרסם.');
+
+  /*
+   * THE INCOMING POST, READ BEFORE ANYTHING IS WRITTEN — and never trusted
+   * from the screen. "לעולם לא לסמוך על ID שמגיע מהפרונט": the sheet
+   * hands over an id, and whether that post exists, is archived, or belongs
+   * to somebody else's run is decided here, from the row.
+   */
+  const to = unwrap<{ id: string; campaign_id: string | null; status: string } | null>(
+    await db().from('social_posts').select('id, campaign_id, status').eq('id', toPostId).maybeSingle(),
+  );
+  if (!to) throw new Error('הפוסט שביקשתם להחליף אליו לא נמצא.');
+  if (to.status === 'archived') throw new Error('הפוסט הזה בארכיון. שחזרו אותו מהארכיון קודם.');
+  if (to.campaign_id && to.campaign_id !== campaignId) {
+    throw new Error('הפוסט הזה משויך לסבב אחר. שכפלו אותו לתוך הסבב הזה במקום להעביר אותו.');
+  }
+
+  /*
+   * HOW MANY PUBLICATIONS THE RETIREMENT WILL CANCEL — counted with
+   * archivePost()'s OWN filter, not with a hand-written one, so the number
+   * this returns is the number that write delivers. Read before it, because
+   * afterwards there is nothing left to count.
+   */
+  const waiting = await db()
+    .from('social_queue')
+    .select('id', { count: 'exact', head: true })
+    .eq('post_id', fromPostId)
+    .neq('step', MAYBE_LIVE_STEP)
+    .in('status', CANCELLABLE);
+  if (waiting.error) throw friendlyError(waiting.error);
+  const retired = waiting.count ?? 0;
+
+  /* The outgoing post's live plan, and the incoming post's own if it has one. */
+  const [fromSchedules, toSchedules] = await Promise.all([listSchedules(fromPostId), listSchedules(toPostId)]);
+  const live = fromSchedules.filter((s) => s.active);
+  const keptOwnSchedule = toSchedules.some((s) => s.active);
+
+  /* ── 1. RETIRE. Fail closed: if the copy below never happens, the campaign
+        publishes nothing rather than publishing twice. ───────────────────── */
+  await archivePost(fromPostId);
+
+  /* ── 2. THE INCOMING POST BELONGS TO THIS RUN, AND IT IS LIVE ─────────── */
+  unwrap(
+    await db()
+      .from('social_posts')
+      .update({ campaign_id: campaignId, status: 'ready' })
+      .eq('id', toPostId),
+  );
+
+  /* ── 3. THE SAME PLAN, POINTED AT THE NEW POST ────────────────────────────
+     Skipped when the incoming post already carries a live schedule of its
+     own: copying on top of it would plan the same groups twice over, which
+     is the "כל קבוצה נכנסה לתור פעמיים" fault hasPendingQueue()
+     exists to prevent. The caller is told which of the two happened. */
+  let schedulesCopied = 0;
+  if (!keptOwnSchedule) {
+    for (const s of live) {
+      const { id: _id, created_at: _created, planned_until: _planned, active: _active, ...fields } = s;
+      await createSchedule({ ...fields, post_id: toPostId });
+      schedulesCopied += 1;
+    }
+  }
+
+  /* TWO WHOLE SENTENCES, NOT FOUR FRAGMENTS GLUED TOGETHER. Every one of
+     these reaches the activity feed, which is translated — and a sentence
+     assembled from a preposition and a number is the shape that produced
+     "126 Группы ожидают к комментарию" on the dashboard. See the note on the
+     thin two-slot shapes in i18n.ts. */
+  const cancelled = retired
+    ? `הפוסט הקודם הועבר לארכיון ובוטלו ${retired} פרסומים שטרם יצאו.`
+    : 'הפוסט הקודם הועבר לארכיון ולא היה מה לבטל.';
+  const plan = keptOwnSchedule
+    ? 'לפוסט החדש יש תזמון משלו, והוא נשמר כמו שהוא.'
+    : schedulesCopied
+      ? 'התזמון הועתק אליו כמו שהיה — אותם ימים, אותה שעה ואותן הקבוצות.'
+      : 'לסבב לא היה תזמון פעיל להעתיק, ולכן יש להשיק את הפוסט החדש מתוך הפוסט עצמו.';
+  await logClientActivity(
+    'info',
+    'campaign_post_swapped',
+    `הסבב מפרסם מעכשיו פוסט אחר. ${cancelled} ${plan}`,
+    { campaignId, fromPostId, toPostId, retired, schedulesCopied, keptOwnSchedule },
+  );
+
+  return { retired, schedulesCopied, keptOwnSchedule };
 }
 
 export async function listVariants(postId: string): Promise<Variant[]> {

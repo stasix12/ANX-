@@ -83,6 +83,28 @@ export interface CampaignTileProps {
   onMenu?: () => void;
   /** "ימים ושעות" — opens the sheet the page owns. */
   onHours?: () => void;
+  /*
+   * ─── 03.12.2026 · THE PICTURE IS THE DOOR TO THE RUN'S POSTS ───────────
+   *
+   *   "תוסיף לי אופציה מהירה … שיהיה ניתן גם להוסיף פוסט פרסום
+   *    אחר ולהחליף … שיהיה ניתן גם לבחור פוסט אחר בתוך הקמפיין"
+   *
+   * WHY THE COVER AND NOT A SIXTH ICON. The foot is measured at 360/390/430
+   * with five controls on it and a day chip that is already the only thing
+   * allowed to shrink — at 360 it shrank to "א׳,ב…" once and a cut label is
+   * a missing label ("אין חיתוך טקסט או כפתורים"). A sixth 40px box takes
+   * its width from that chip and nothing else. The cover costs the row
+   * nothing, is 84px wide at the narrowest width this product is used on,
+   * and is the advert's own face: pressing the picture of the ad to change
+   * the ad is the shortest path there is to what he asked for.
+   *
+   * WITHOUT A HANDLER IT IS THE DECORATIVE PICTURE IT ALWAYS WAS — same box,
+   * same radius, same `aria-hidden`, so a tile drawn where no sheet exists
+   * loses nothing and gains no control that cannot act.
+   */
+  onPosts?: () => void;
+  /** How many posts this run holds — PRINTED on the cover from two up. */
+  postCount?: number;
   /** Non-empty while a write for THIS campaign is in flight. */
   busy?: boolean;
   /** The whole account is paused — a tile may not claim to be running. */
@@ -178,10 +200,27 @@ export function CampaignTile({
   statsHref,
   onMenu,
   onHours,
+  onPosts,
+  postCount = 0,
   busy,
   globalPaused,
 }: CampaignTileProps) {
   const status = statusOf(state, Boolean(globalPaused));
+  /* ONE PICTURE, TWO WRAPPERS. Written once so the button and the plain span
+     can never drift into drawing a different cover — the box, the radius and
+     the object-fit are the class's, which is why only the wrapper changes. */
+  const cover =
+    media?.kind === 'video' ? (
+      <video aria-hidden src={media.url} muted playsInline preload="metadata" />
+    ) : media ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img aria-hidden src={media.url} alt="" loading="lazy" />
+    ) : (
+      <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <rect x="3" y="4" width="18" height="16" rx="3" />
+        <path d="m6 16 3.5-4 3 3L16 11l2 2.5" />
+      </svg>
+    );
   const { published, total, scheduled } = {
     published: state.progress.published,
     total: state.progress.total,
@@ -320,19 +359,34 @@ export function CampaignTile({
         {/* THE COVER, down the left of the card. Decorative: the campaign is
             already named in words beside it, so a screen reader gains nothing
             from a second mention and the picture carries no alt text. */}
-        <span className="anxt-pic" aria-hidden>
-          {media?.kind === 'video' ? (
-            <video src={media.url} muted playsInline preload="metadata" />
-          ) : media ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={media.url} alt="" loading="lazy" />
-          ) : (
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-              <rect x="3" y="4" width="18" height="16" rx="3" />
-              <path d="m6 16 3.5-4 3 3L16 11l2 2.5" />
-            </svg>
-          )}
-        </span>
+        {onPosts ? (
+          <button
+            type="button"
+            className="anxt-pic anxt-picbtn"
+            onClick={onPosts}
+            disabled={busy}
+            aria-label={`פוסטי הפרסום של הקמפיין "${keep(campaign.name)}"`}
+          >
+            {cover}
+            {/* THE AFFORDANCE, and it says how many there are to choose from.
+                A pencil over the picture would read as "edit the picture";
+                stacked sheets with a number read as "there are more of these",
+                which is what the sheet behind it actually offers. The number
+                appears from two up — on a run with one post there is nothing
+                to count and the glyph alone invites the add. */}
+            <span aria-hidden className="anxt-picmark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="8" y="3.5" width="12.5" height="12.5" rx="2.5" />
+                <path d="M15.5 20.5H6A2.5 2.5 0 0 1 3.5 18V8.5" />
+              </svg>
+              {postCount > 1 && <b>{postCount}</b>}
+            </span>
+          </button>
+        ) : (
+          <span className="anxt-pic" aria-hidden>
+            {cover}
+          </span>
+        )}
       </div>
 
       {/* ── ONE ACTION ROW: edit · days and hour · speed · on/off · stats ──

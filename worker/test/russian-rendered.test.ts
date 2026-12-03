@@ -283,6 +283,20 @@ const NO_TRANSLATE_SITES = [
    * somebody quietly opting out of.
    */
   'src/components/social/CampaignCommentSheet.tsx:1',
+  /*
+   * ─── 03.12.2026 · הבוחר של פוסטי הסבב ────────────────────
+   *
+   *   "שיהיה ניתן גם לבחור פוסט אחר בתוך הקמפיין"
+   *
+   * TWO SITES, AND BOTH ARE THE PROTECTED KIND — the run's name and the
+   * title the owner gave his own post, which is how he tells two adverts of
+   * one run apart. Each already has its precedent drawn exactly this way:
+   * CampaignTile does the run's name, and the campaign detail screen does
+   * the post's title (campaigns/[id]/page.tsx). A translated name stops
+   * being the name he typed. The sheet's own captions around them are
+   * ordinary interface and go through the dictionary like everything else.
+   */
+  'src/components/social/CampaignPostsSheet.tsx:2',
   'src/components/social/CommentTimeline.tsx:2',
   'src/components/social/ContentCard.tsx:1',
   'src/components/social/Discovery.tsx:4',

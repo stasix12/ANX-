@@ -203,6 +203,17 @@ const body = cases.map(([label, c, s, posts, media, paused]) => `
       onPause: () => {}, onResume: () => {}, editHref: '/social/posts/p1', onDuplicate: () => {},
       onDelete: () => {}, addPostHref: '/x', busy: false,
       /*
+       * "פוסטי הפרסום של הסבב" — PASSED so the ⋯ menu's new row is measured
+       * with the rest of it. This harness mirrors the page's props by hand,
+       * which is what makes the measurement possible and also what drifts:
+       * a prop the page sends and this file does not gets no height, no
+       * 40px hit-test, no Russian layout and no Russian rendering, and the
+       * suite stays green over an untested control. See the note at the foot
+       * of campaign-card.test.ts, which reads the rule off the page for
+       * exactly this reason.
+       */
+      onPosts: () => {},
+      /*
        * "החזר לפעילות" — PASSED ON EXACTLY THE CONDITION THE PAGE PASSES IT.
        *
        * src/app/social/campaigns/page.tsx: 'stopped' OR 'completed'. It used

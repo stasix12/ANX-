@@ -1,0 +1,177 @@
+/*
+ * ─── הבוחר של פוסטי הסבב, נמדד בדפדפן אמיתי ───────────────────────────────
+ *
+ *   "תוסיף לי אופציה מהירה … שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף."
+ *
+ * campaign-posts.test.ts קורא את המקור; הקובץ הזה מצייר את החלונית מול גיליון
+ * הסגנונות המהודר ושואל את מה שמקור לא יכול לענות עליו: האם אפשר ללחוץ על
+ * הכפתורים בטלפון, האם משהו נחתך, והאם הלחיצה מפעילה את ההחלפה של הפוסט
+ * שעליו לחצו — ולא של אחר.
+ *
+ * הוא מדלג בקול בלי build. Tailwind נפתר בזמן build, ולכן ריצה בלי
+ * .next/static/chunks/*.css הייתה מודדת עמוד חסר-סגנון ועוברת כל בדיקה
+ * מהסיבה הלא נכונה — המלכודת ש-campaign-card.test.ts מתאר בראשו.
+ *
+ *   npm run build && npx tsx worker/test/campaign-posts-view.test.ts
+ */
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { mkdtempSync, copyFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { build } from 'esbuild';
+
+let checks = 0;
+const is = (cond: unknown, what: string) => {
+  checks += 1;
+  assert.ok(cond, what);
+};
+const eq = <T>(got: T, want: T, what: string) => {
+  checks += 1;
+  assert.deepEqual(got, want, `${what} — התקבל ${JSON.stringify(got)}`);
+};
+
+async function main() {
+  const { chromium } = await import('playwright-core');
+
+  const CHUNKS = path.resolve('.next/static/chunks');
+  let best: { file: string; size: number } | null = null;
+  try {
+    for (const name of readdirSync(CHUNKS)) {
+      if (!name.endsWith('.css')) continue;
+      const file = path.join(CHUNKS, name);
+      const size = statSync(file).size;
+      if (!best || size > best.size) best = { file, size };
+    }
+  } catch {
+    best = null;
+  }
+  if (!best) {
+    console.log('campaign posts view SKIPPED — no built CSS (run `npm run build` first)');
+    return;
+  }
+
+  const dir = mkdtempSync(path.join(tmpdir(), 'postsheet-'));
+  copyFileSync(best.file, path.join(dir, 'app.css'));
+  await build({
+    entryPoints: [path.resolve('worker/test/mount-posts-sheet.tsx')],
+    outfile: path.join(dir, 'm.js'),
+    bundle: true,
+    format: 'iife',
+    jsx: 'automatic',
+    keepNames: false,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    banner: { js: 'globalThis.process = globalThis.process || { env: { NODE_ENV: "production" } };' },
+    alias: { '@': path.resolve('src') },
+    logLevel: 'silent',
+  });
+  writeFileSync(
+    path.join(dir, 'index.html'),
+    `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="app.css"><body class="bg-ink-950"><div id="root"></div><script src="m.js"></script></body></html>`,
+  );
+
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM ?? '/opt/pw-browsers/chromium' });
+  const shots: string[] = [];
+  try {
+    /* שלושת הרוחבים שהמוצר באמת בשימוש בהם, ועוד אחד של מחשב — אותה רשימה
+       שהאריח והכרטיס נמדדים בה. */
+    for (const width of [360, 390, 430, 1280]) {
+      for (const lang of ['he', 'ru'] as const) {
+        const w = `${width}px/${lang}`;
+        const page = await browser.newPage({ viewport: { width, height: 1000 }, deviceScaleFactor: 1 });
+        const crashes: string[] = [];
+        page.on('pageerror', (e) => crashes.push(String(e)));
+        await page.goto(`file://${path.join(dir, 'index.html')}?${lang === 'ru' ? 'lang=ru' : ''}`);
+        await page.waitForSelector('[role="dialog"]');
+
+        const seen = await page.evaluate(() => {
+          const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+          const box = dialog.getBoundingClientRect();
+          const controls = Array.prototype.slice.call(dialog.querySelectorAll('a, button')) as HTMLElement[];
+          let small = 0;
+          let escaped = 0;
+          for (const e of controls) {
+            const b = e.getBoundingClientRect();
+            if (b.width === 0) continue;
+            if (b.height < 40 || b.width < 40) small += 1;
+            if (b.left < box.left - 1 || b.right > box.right + 1) escaped += 1;
+          }
+          let clipped = 0;
+          for (const e of Array.prototype.slice.call(dialog.querySelectorAll('a, button, span, p')) as HTMLElement[]) {
+            /* רק צמתים עם טקסט משלהם; `truncate` על שם של פוסט הוא מכוון
+               ונמדד למטה בנפרד. */
+            if (e.classList.contains('truncate')) continue;
+            if (e.scrollWidth > e.clientWidth + 1) clipped += 1;
+          }
+          return {
+            rows: dialog.querySelectorAll('li').length,
+            controls: controls.length,
+            small,
+            escaped,
+            clipped,
+            over: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          };
+        });
+
+        eq(seen.rows, 4, `${w}: כל ארבעת פוסטי הסבב מצוירים`);
+        eq(seen.small, 0, `${w}: פקד מתחת לרצפת ה-40px`);
+        eq(seen.escaped, 0, `${w}: פקד יצא מגבולות החלונית`);
+        eq(seen.clipped, 0, `${w}: כיתוב נחתך`);
+        eq(seen.over, false, `${w}: החלונית הרחיבה את העמוד`);
+        is(seen.controls >= 9, `${w}: המדידה מצאה את הפקדים (${seen.controls})`);
+        eq(crashes, [], `${w}: החלונית זרקה`);
+
+        const shot = path.join(dir, `sheet-${width}-${lang}.png`);
+        await page.screenshot({ path: shot, fullPage: true });
+        shots.push(shot);
+        await page.close();
+      }
+    }
+
+    /* ── והלחיצה: מפעילה את ההחלפה של הפוסט שעליו לחצו ─────────────────── */
+    {
+      const page = await browser.newPage({ viewport: { width: 390, height: 1000 } });
+      const crashes: string[] = [];
+      page.on('pageerror', (e) => crashes.push(String(e)));
+      await page.goto(`file://${path.join(dir, 'index.html')}`);
+      await page.waitForSelector('[role="dialog"]');
+
+      /* שלושה כפתורי "פרסם את זה" ולא ארבעה: הפוסט שכבר בתור לא מציע
+         להחליף לעצמו. */
+      eq(await page.getByRole('button', { name: 'פרסם את זה' }).count(), 3, 'רק הפוסטים שאינם בתור מציעים החלפה');
+      eq(await page.getByRole('link', { name: 'ערוך' }).count(), 4, 'ובכל פוסט אפשר להיכנס ולערוך, כולל זה שבתור');
+      eq(await page.evaluate(() => globalThis.__swapped ?? null), null, 'ושום לחיצה עוד לא קרתה');
+
+      await page.getByRole('button', { name: 'פרסם את זה' }).nth(1).click();
+      await page.waitForFunction(() => Boolean(globalThis.__swapped));
+      eq(await page.evaluate(() => globalThis.__swapped), 'p3', 'הלחיצה מבקשת להחליף לפוסט שעליו נלחץ — השלישי ברשימה, השני מבין המוצעים');
+
+      /* ו"פוסט פרסום חדש לסבב" הולך למסלול שמצרף אותו לסבב הזה. */
+      const add = await page.getByRole('link', { name: 'פוסט פרסום חדש לסבב' }).getAttribute('href');
+      eq(add, '/social/posts/new?campaign=c1', 'והוספה של פוסט חדש מגיעה כבר משויכת לסבב');
+      eq(crashes, [], 'הלחיצה זרקה');
+      await page.close();
+    }
+
+    /* ── ושני פוסטים חיים באותו סבב נאמרים, לא מוסתרים ────────────────── */
+    {
+      const page = await browser.newPage({ viewport: { width: 390, height: 1000 } });
+      await page.goto(`file://${path.join(dir, 'index.html')}?s=many`);
+      await page.waitForSelector('[role="dialog"]');
+      is(
+        (await page.locator('[role="dialog"]').textContent())?.includes('יותר מפוסט אחד'),
+        'כששני פוסטים ממתינים בתור, החלונית אומרת שאותה קבוצה עלולה לקבל שניים',
+      );
+      eq(await page.getByRole('button', { name: 'פרסם את זה' }).count(), 2, 'ושני החיים אינם מציעים החלפה לעצמם');
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+
+  console.log(`campaign posts view OK — ${checks} assertions, measured at 360/390/430/1280 in Hebrew and Russian, and the swap driven`);
+  console.log(`shots: ${shots.join(' ')}`);
+}
+
+void main();

@@ -55,6 +55,30 @@ const PATHS: { file: string; what: string; ref: string; handler: string; ends: s
     handler: 'async function onConfirm()',
     ends: 'How many CALENDAR DAYS',
   },
+  /*
+   * ─── 03.12.2026 · החלפת פוסט הפרסום של הסבב ────────────────
+   *
+   *   "שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף"
+   *
+   * The third write on this list, and the one where a double tap is WORSE
+   * than a duplicate: pass one archives the outgoing post, and pass two
+   * finds it already archived, resolves the run's live post to the NEW one,
+   * and archives that too — leaving a campaign that publishes nothing with
+   * both of its posts retired. A duplicate run can be stopped; this cannot
+   * be un-pressed, which is exactly the class of write this file guards.
+   *
+   * It is also read-then-write, like the two above: the live post is
+   * resolved from the state the screen already holds, and the archive is a
+   * separate call after a confirmation dialog the owner has to answer — so
+   * there is nothing but the ref between two taps and two archives.
+   */
+  {
+    file: '../../src/app/social/campaigns/page.tsx',
+    what: 'swapping the run\'s advertising post',
+    ref: 'swapping',
+    handler: 'async function swapPost(',
+    ends: 'async function removeCampaign(',
+  },
 ];
 
 for (const path of PATHS) {

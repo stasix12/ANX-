@@ -58,7 +58,7 @@ const card = src('src/components/social/CampaignCard.tsx');
   const at = client.indexOf('export async function swapCampaignPost');
   is(at > -1, 'swapCampaignPost קיימת');
   const body = code(client.slice(at, client.indexOf('\n}\n', at) + 3));
-  is(body.length > 800, 'והפרוסה היא הפונקציה עצמה ולא שורת החתימה');
+  is(body.length > 1200, 'והפרוסה היא הפונקציה עצמה ולא שורת החתימה');
 
   /* ─ אסור למחוק מידע ─ */
   is(!/\.delete\(\)/.test(body), 'ההחלפה לא קוראת ל-delete על שום טבלה — social_queue.post_id הוא ON DELETE CASCADE, ומחיקת הפוסט הייתה מוחקת גם את מה שכבר פורסם');
@@ -66,33 +66,57 @@ const card = src('src/components/social/CampaignCard.tsx');
 
   /* ─ fail-closed: קודם להוריד, אחר כך לבנות ─ */
   const archiveAt = body.indexOf('archivePost(fromPostId)');
+  const insertAt = body.indexOf("from('social_queue').insert(");
   const createAt = body.indexOf('createSchedule(');
-  is(archiveAt > -1 && createAt > -1 && archiveAt < createAt, 'הארכיון קודם ליצירת התזמון — כשל באמצע משאיר סבב שלא מפרסם, לא סבב שמפרסם פעמיים');
+  is(archiveAt > -1 && insertAt > -1 && archiveAt < insertAt, 'הארכיון קודם לבנייה מחדש — כשל באמצע משאיר סבב שלא מפרסם, לא סבב שמפרסם פעמיים');
+  is(createAt > -1 && archiveAt < createAt, 'וגם קודם להעתקת התזמון');
 
   /* ─ עדכון צר, לא savePost ─ */
   is(/update\(\{ campaign_id: campaignId, status: 'ready' \}\)/.test(body), 'הפוסט הנכנס מקבל עדכון צר של שתי עמודות');
   is(!/savePost\(/.test(body), 'ולא savePost, שכותב כל שדה מוצהר ויכול להחזיר שורה מיושנת על מה שהוקלד במקום אחר');
 
   /* ─ לא לסמוך על ID מהפרונט ─ */
-  is(
-    /from\('social_posts'\)[\s\S]{0,80}\.select\('id, campaign_id, status'\)[\s\S]{0,80}\.eq\('id', toPostId\)/.test(body),
-    'הפוסט הנכנס נקרא מהשורה עצמה — "לעולם לא לסמוך על ID שמגיע מהפרונט"',
-  );
+  is(/const to = await getPost\(toPostId\)/.test(body), 'הפוסט הנכנס נקרא מהשורה עצמה — "לעולם לא לסמוך על ID שמגיע מהפרונט"');
   is(/to\.status === 'archived'/.test(body), 'ופוסט בארכיון נדחה במקום להפוך לפוסט של סבב פעיל');
   is(/to\.campaign_id && to\.campaign_id !== campaignId/.test(body), 'ופוסט שמשויך לסבב אחר נדחה — rules.ts פותר שורה ממתינה כ-item.campaign_id ?? post.campaign_id, ולכן העברה בין סבבים מותירה את השורות הממתינות נשפטות מול הסבב הקודם');
   is(/fromPostId === toPostId/.test(body), 'והחלפה של פוסט בעצמו נדחית');
+  is(/!toText\.trim\(\) && !toMedia\.length/.test(body), 'ופוסט בלי טקסט ובלי תמונה נדחה לפני הארכיון — שכפול ריק נמצא לחיצה אחת מכאן, ובלי זה הסבב היה מפרסם ריק לכל קבוצה');
+
+  /*
+   * ─── הלב: אותן הקבוצות, אותם הזמנים ────────────────────────────────────
+   *
+   * הגרסה הראשונה העתיקה את לוח הזמנים הפעיל והניחה שיש כזה. plan.ts מכבה
+   * לוח זמנים ברגע שסיים לתכנן — 'now' ו-'once' ב-plan.ts:651-653, 'drip'
+   * ב-plan.ts:1403 — ולכן בכל סבב שהושק "עכשיו", "פעם אחת" או בהפצה
+   * הדרגתית הרשימה הייתה ריקה, והתוצאה הייתה ביטול מלא בלי בנייה מחדש.
+   * זה אפשרות (ג), לא (א).
+   */
+  is(/\.select\('target_id, scheduled_at, campaign_id, require_confirmation'\)/.test(body), 'השורות הממתינות של הפוסט היוצא נקראות — הן "אותן הקבוצות ואותם הזמנים"');
+  is(/scheduled_at: r\.scheduled_at/.test(body), 'וכל שורה נבנית מחדש באותו רגע בדיוק — העתקה, לא חישוב');
+  is(/target_id: r\.target_id/.test(body), 'ולאותה קבוצה');
+  is(!/windowedCascade|windowedStagger|gapSeconds|MIN_GAP|Date\.now\(\)/.test(body), 'ושום רגע פרסום לא מחושב כאן — התזמון נשאר של plan.ts ושל rules.ts');
+  is(/schedule_id: null/.test(body), 'השורות נולדות בלי לוח זמנים, בדיוק כמו ב-addTargetsToQueue שהוא התקדים לכתיבה הזאת');
+  is(/rendered_text: toText/.test(body), 'עם הטקסט של הפוסט החדש — rendered_text ריק מפרסם פוסט ריק');
+  is(/dedupe_hash: await sha256Hex\(dedupeKey\(/.test(body), 'ועם hash אמיתי — dedupe_hash ריק מכבה את כלל הכפילות לשורה הזאת');
+  is(/step: 'pending'/.test(body), "ו-step 'pending' ולא '', שמשמעותו סופי");
+  is(/campaign_id: r\.campaign_id \?\? campaignId/.test(body), 'והשורה נושאת את הסבב שלה — rules.ts פותר שורה ממתינה לפי התווית של השורה');
+
+  /* ─ ולא פעמיים לאותה משבצת ─ */
+  is(/\.eq\('post_id', toPostId\)/.test(body) && /'published', \.\.\.OPEN_STATUSES/.test(body), 'המשבצות שהפוסט הנכנס כבר תופס נקראות — אותה שאלה ש-occupiedSlots שואל ב-plan.ts');
+  is(/const fresh = waiting\.filter\(\(r\) => !held\.has\(/.test(body), 'ומה שכבר תפוס לא נכתב שוב: המפתח הייחודי הוא (schedule_id, target_id, scheduled_at) ו-schedule_id כאן NULL, ולכן המסד לא יכול לסרב לתאום');
 
   /* ─ המספר שמדווח הוא המספר שהכתיבה מספקת ─ */
-  is(/\.neq\('step', MAYBE_LIVE_STEP\)/.test(body), 'הספירה מחריגה את השלב שבו הפוסט אולי כבר על פייסבוק — אותה החרגה שב-archivePost');
-  is(/\.in\('status', CANCELLABLE\)/.test(body), 'ומשתמשת באותה קבוצת סטטוסים, כדי שהמספר שהמסך מדווח יהיה המספר שבוטל בפועל');
+  is(/\.neq\('step', MAYBE_LIVE_STEP\)/.test(body), 'הקריאה מחריגה את השלב שבו הפוסט אולי כבר על פייסבוק — אותה החרגה שב-archivePost');
+  is(/\.in\('status', CANCELLABLE\)/.test(body), 'ומשתמשת באותה קבוצת סטטוסים, כדי שהקבוצה שנבנית מחדש היא בדיוק זאת שבוטלה');
+  is(/const truncated = all\.length > SWAP_ROW_LIMIT/.test(body), 'ותקרה נאמרת ולא מוסתרת — "מספר חתוך שמוצג כסך הכול" הוא בדיוק מה שהמוצר אוסר');
 
-  /* ─ תזמון כפול לא נוצר ─ */
-  is(/if \(!keptOwnSchedule\)/.test(body), 'תזמון מועתק רק כשלפוסט הנכנס אין תזמון פעיל משלו — העתקה על גבי תזמון קיים הייתה מתכננת את אותן קבוצות פעמיים');
+  /* ─ תזמון: רק כשיש, רק כשצריך, ושדה-שדה ─ */
+  is(/if \(!keptOwnSchedule\)/.test(body), 'תזמון מועתק רק כשלפוסט הנכנס אין תזמון פעיל משלו');
+  is(/post_id: toPostId,\s*mode: s\.mode/.test(body), 'וההעתקה היא שדה אחרי שדה ולא spread של השורה — listSchedules הוא select(*), ו-spread היה נושא updated_at של השורה שהוחלפה');
+  is(/variant_map: \{\}/.test(body), 'ומפת הווריאנטים לא מועתקת: היא מצביעה על הווריאנטים של הפוסט היוצא, שאינם של הנכנס');
 
-  /* ─ שום חשבון זמנים כאן ─ */
-  is(!/scheduled_at/.test(body), 'ההחלפה לא מחשבת ולא כותבת שום רגע פרסום — התכנון נשאר של plan.ts');
-  is(!/from\('social_queue'\)\s*[\s\S]{0,80}\.update\(/.test(body), 'והיא לא כותבת לתור בעצמה; ההורדה של השורות הממתינות היא של archivePost');
-  is(/logClientActivity\(\s*'info',\s*'campaign_post_swapped'/.test(body), 'וכל החלפה נרשמת ביומן הפעילות עם המספרים האמיתיים');
+  is(/logClientActivity\(\s*'info',\s*'campaign_post_swapped'/.test(body), 'וכל החלפה נרשמת ביומן הפעילות');
+  is(/swapLogText\(/.test(body), 'והשורה ביומן נבחרת כמשפט שלם ולא מורכבת משברים — צורת § § היא בדיוק מה שהמילון לא יכול לענות עליו');
 }
 
 /* ══════════ 2. הקריאה שהבוחר מצייר ממנה ════════════════════════════════ */
@@ -137,10 +161,28 @@ const card = src('src/components/social/CampaignCard.tsx');
   is(/new Set\(/.test(page.slice(page.indexOf('const livePostsOf'), page.indexOf('const livePostsOf') + 400)), 'ומיוחד, כך ששתי שורות של אותו פוסט לא נספרות כשני פוסטים');
 
   /* השאלה נושאת את המספר, ואת ההבטחה שלא נמחק דבר. */
-  const ask = page.slice(page.indexOf('async function swapPost'), page.indexOf('async function swapPost') + 4200);
-  is(/cancellableRows\(state\.progress\)/.test(ask), 'השאלה סופרת באותה פונקציה שדיאלוג המחיקה במסך הזה סופר בה, ולכן המספר בשאלה הוא המספר שהכתיבה מספקת');
+  const ask = page.slice(page.indexOf('async function swapPost'), page.indexOf('async function removeCampaign'));
+  /*
+   * המספר הוא של הפוסט היוצא בלבד, ולא של הסבב כולו.
+   * cancellableRows(state.progress) סופר את כל השורות הממתינות של הסבב —
+   * נכון לדיאלוג המחיקה, שמבטל את הסבב, ולא נכון כאן: החלפה מורידה פוסט
+   * אחד. בסבב שמחזיק שני פוסטים הבעלים היה מאשר מספר גדול בהרבה ממה שקרה.
+   */
+  is(/state\.upcoming\.filter\(\(r\) => r\.post_id === fromPostId\)\.length/.test(ask), 'השאלה סופרת את השורות הממתינות של הפוסט היוצא בלבד — זה מה שהכתיבה נוגעת בו');
+  is(!/cancellableRows\(state\.progress\)/.test(ask), 'ולא את כל שורות הסבב, שזה מה שדיאלוג המחיקה סופר ובצדק — הוא מבטל את הסבב כולו');
+  is(/const atLeast = Boolean\(state\.truncated\)/.test(ask) && /לפחות /.test(ask), 'וכשהקריאה שבנתה את המספרים נחתכה, השאלה אומרת "לפחות" — מספר חתוך שמוצג כסך הכול הוא בדיוק מה שהמוצר אוסר');
   is(/יועבר לארכיון ולא יימחק/.test(ask), 'והיא אומרת במילים שהפוסט הקודם לא נמחק');
   is(/confirm\.ask\(/.test(ask), 'ושום החלפה לא קורית בלי אישור על המסך');
+  is(/danger: true/.test(ask), 'והכפתור אדום: זאת הפעולה ההרסנית ביותר במסך אחרי המחיקה עצמה');
+
+  /*
+   * שני פוסטים חיים בסבב — מסורב, לא נפתר על ידי [0].
+   * לקיחת הראשון הייתה מורידה אחד מהשניים ועושה את הנבחר שלישי חי — כלומר
+   * מוסיפה למצב הכפילות במקום לסיים אותו, מתחת לחלונית שהבאנר שלה אומר
+   * "השאירו אחד".
+   */
+  is(/if \(livePosts\.length > 1\)/.test(ask), 'סבב שמחזיק יותר מפוסט חי אחד מסרב להחלפה במקום לנחש איזה להוריד');
+  is(!/livePostsOf\(c\)\[0\]/.test(ask), 'ו-[0] לא נבחר בשקט');
 
   /* שומר נגד לחיצה כפולה. setBusy הוא state של React ואינו אמת עד
      שרינדור נוחת; שתי לחיצות היו מגיעות שתיהן לכתיבה, והמעבר השני היה
@@ -232,6 +274,49 @@ if (!available()) {
   eq(one(`select count(*) from public.social_queue where post_id = '${ids.from}' and status = 'published'`), '1', 'הארכיון השאיר את מה שכבר פורסם במקומו — "אסור למחוק מידע"');
   eq(one(`select count(*) from public.social_queue where post_id = '${ids.from}' and status = 'skipped'`), '1', 'וביטל בדיוק את מה שהמתין');
   eq(one(`select count(*) from public.social_queue where post_id = '${ids.from}'`), '2', 'ושתי השורות עדיין קיימות — שום דבר לא נמחק');
+
+  /*
+   * ─── ומה שההחלפה עושה באמת: אותן קבוצות, אותם רגעים ──────────────────
+   *
+   * השורות הממתינות עצמן הן "אותן הקבוצות ואותם הזמנים". swapCampaignPost
+   * קורא אותן לפני הארכיון ובונה אותן מחדש עבור הפוסט הנכנס, באותו
+   * target_id ובאותו scheduled_at, עם schedule_id ריק. כאן זה נעשה ב-SQL
+   * על אותן שורות, ונבדק שהתוצאה היא בדיוק מה שהובטח.
+   */
+  exec(`
+    insert into public.social_queue (schedule_id, post_id, campaign_id, target_id, scheduled_at, status, step, rendered_text, dedupe_hash)
+    select null, '${ids.to}', q.campaign_id, q.target_id, q.scheduled_at, 'scheduled', 'pending', 'טקסט ב', 'hash-b'
+      from public.social_queue q
+     where q.post_id = '${ids.from}'
+       and q.status = 'skipped';
+  `);
+  eq(
+    one(`select count(*) from public.social_queue where post_id = '${ids.to}'`),
+    '1',
+    'הפוסט הנכנס קיבל שורה אחת — בדיוק כמספר השורות שבוטלו, ולא כמספר השורות של הפוסט היוצא',
+  );
+  eq(
+    one(`
+      select count(*) from public.social_queue a
+       where a.post_id = '${ids.to}'
+         and exists (
+           select 1 from public.social_queue b
+            where b.post_id = '${ids.from}'
+              and b.status = 'skipped'
+              and b.target_id = a.target_id
+              and b.scheduled_at = a.scheduled_at)
+    `),
+    '1',
+    'ובאותה קבוצה ובאותו רגע בדיוק — זאת אפשרות (א), "אותן הקבוצות, אותם הזמנים"',
+  );
+  eq(one(`select count(*) from public.social_queue where post_id = '${ids.to}' and schedule_id is null`), '1', 'עם schedule_id ריק, כמו ב-addTargetsToQueue');
+  eq(one(`select count(*) from public.social_queue where post_id = '${ids.to}' and rendered_text = '' `), '0', 'ועם טקסט — rendered_text ריק מפרסם פוסט ריק');
+  eq(one(`select count(*) from public.social_queue where post_id = '${ids.to}' and dedupe_hash = '' `), '0', 'ועם hash — dedupe_hash ריק מכבה את כלל הכפילות לשורה הזאת');
+  eq(
+    one(`select count(*) from public.social_queue where post_id = '${ids.from}' and status = 'published'`),
+    '1',
+    'והפרסום שכבר יצא נשאר על הפוסט שבאמת פרסם אותו — ההיסטוריה לא הועברה ולא נמחקה',
+  );
 
   /*
    * ─── ומה שמחיקה הייתה עושה, על אותן שורות ─────────────────────────────

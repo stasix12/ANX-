@@ -968,27 +968,48 @@ export default function CampaignsPage() {
   );
 
   /**
-   * ─── להחליף את פוסט הפרסום של הסבב ───────────────────
+   * ─── להחליף את פוסט הפרסום של הסבב ───────────────────────────────────
    *
    *   "שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף"
    *
-   * THE QUESTION CARRIES THE NUMBER, because this write cancels publications
-   * that are already queued and he has 41 of them waiting on one round. It is
-   * `cancellableRows(state.progress)` — the same count the delete dialog on
-   * this screen asks with, from the same state, so the figure in the question
-   * is the figure the write delivers.
+   * THE QUESTION CARRIES THE NUMBER OF THE ROWS THIS WRITE ACTUALLY TOUCHES,
+   * and that is a narrower number than the one the delete dialog on this
+   * screen asks with. `cancellableRows(state.progress)` is the whole RUN's
+   * waiting rows, which is right for a delete — it cancels the run — and
+   * wrong here, because a swap retires ONE post. On a run holding two posts
+   * the owner would have approved a figure far larger than what happened.
+   * So this counts the outgoing post's own rows, out of `upcoming`, which
+   * carries `post_id` and is already in hand.
+   *
+   * AND IT SAYS "לפחות" WHEN THE COUNT IS A FLOOR. `state.truncated` means
+   * the read that built these numbers hit its ceiling — "a capped number
+   * presented as a total" is the fault campaign.ts has its own field for.
    *
    * WHAT IS NOT DELETED, said in the dialog rather than assumed: the outgoing
    * post goes to the archive and keeps its text, its pictures and every
    * publication it already made. "אסור למחוק מידע" — and a dialog that
-   * does not say so is a dialog he has to guess at.
+   * does not say so is a dialog he has to guess at. `danger` because this is
+   * the most destructive control on the screen after the delete itself.
    */
   async function swapPost(c: Campaign, toPostId: string) {
     if (swapping.current) return;
     swapping.current = true;
     try {
       const state = stateOf(c);
-      const fromPostId = livePostsOf(c)[0];
+      const livePosts = livePostsOf(c);
+      /*
+       * MORE THAN ONE LIVE POST: REFUSED, not resolved by taking [0].
+       *
+       * Taking the first would archive one of the two and make the chosen
+       * post a THIRD live one — adding to the double-posting state instead of
+       * ending it, under a sheet whose own banner says "השאירו אחד". Which of
+       * the two should go is his decision, from each post's own screen.
+       */
+      if (livePosts.length > 1) {
+        toast('בתור ממתינים פרסומים של יותר מפוסט אחד. העבירו לארכיון את זה שאינכם רוצים, מתוך הפוסט עצמו, ואז החליפו.', 'error');
+        return;
+      }
+      const fromPostId = livePosts[0];
       if (!fromPostId) {
         toast('לא ממתין כרגע שום פרסום להחליף. השיקו את הפוסט שאתם רוצים מתוך הפוסט עצמו.', 'error');
         return;
@@ -997,43 +1018,49 @@ export default function CampaignsPage() {
         toast('זה כבר הפוסט שהסבב מפרסם.', 'info');
         return;
       }
-      const waiting = cancellableRows(state.progress);
+      /* The outgoing post's OWN waiting rows — the set the write rebuilds. */
+      const waiting = state.upcoming.filter((r) => r.post_id === fromPostId).length;
+      const atLeast = Boolean(state.truncated);
       const ok = await confirm.ask({
         title: 'להחליף את פוסט הפרסום של הסבב?',
         body: (
           <>
+            {/* "לפחות" IS ITS OWN NODE, not a slot in the sentence beside it.
+                Two adjacent placeholders make a shape the dictionary cannot
+                answer — the thin two-slot case i18n.ts names by hand — and it
+                is one word with a space, which translates on its own. */}
+            {waiting > 0 && atLeast ? 'לפחות ' : ''}
             {waiting > 0
-              ? `${counted(waiting, 'פרסום אחד שטרם יצא יבוטל', 'פרסומים שטרם יצאו יבוטלו', 'שני פרסומים שטרם יצאו יבוטלו')} וייצאו מחדש עם הפוסט החדש — אותן הקבוצות, אותם הימים ואותה השעה. `
+              ? `${counted(waiting, 'פרסום אחד שטרם יצא ייצא מחדש עם הפוסט החדש', 'פרסומים שטרם יצאו ייצאו מחדש עם הפוסט החדש', 'שני פרסומים שטרם יצאו ייצאו מחדש עם הפוסט החדש')} — אותן הקבוצות ואותם הזמנים בדיוק. `
               : 'שום פרסום לא ממתין לצאת כרגע. '}
             הפוסט הקודם יועבר לארכיון ולא יימחק: הטקסט, התמונות וכל מה שכבר פורסם נשארים בהיסטוריה. פרסום שכבר באמצע יציאה מסתיים לבד.
           </>
         ),
         confirmLabel: 'החלף פוסט',
+        danger: true,
       });
       if (!ok) return;
       setPostsFor(null);
-      let outcome: { retired: number; schedulesCopied: number; keptOwnSchedule: boolean } | null = null;
+      let outcome: Awaited<ReturnType<typeof swapCampaignPost>> | null = null;
       await act(
         `swap-${c.id}`,
         async () => {
           outcome = await swapCampaignPost({ campaignId: c.id, fromPostId, toPostId });
         },
-        /* THE SENTENCE IS BUILT FROM WHAT THE WRITE RETURNED, not from what
-           was hoped for before it: how many publications were really
-           retired, and whether the new post took the old plan or kept one of
-           its own. */
-        /* THREE WHOLE SENTENCES, one per outcome, instead of one sentence
-           glued together from fragments. The count he needs was in the
-           question he just answered, and the exact figure the write
-           delivered is in the activity log; what the toast owes him is which
-           of the three things happened to the TIMING, because that is the
-           only one of them he may still have to act on. */
+        /*
+         * WHOLE SENTENCES, PICKED BY WHAT THE WRITE RETURNED — never one
+         * sentence glued together from fragments, which is the shape the
+         * Russian dictionary cannot answer. The numbers he needs were in the
+         * question he just approved and the exact ones are in the activity
+         * log; what the toast owes him is whether anything still needs him.
+         */
         () => {
           const r = outcome;
           if (!r) return 'הסבב מפרסם מעכשיו את הפוסט החדש.';
-          if (r.keptOwnSchedule) return 'הפוסט הוחלף, ולפוסט החדש נשמר התזמון שלו.';
-          if (r.schedulesCopied) return 'הפוסט הוחלף והתזמון הועתק אליו — אותם הימים, אותה השעה ואותן הקבוצות.';
-          return 'הפוסט הוחלף, אבל לסבב לא היה תזמון פעיל להעתיק — יש להשיק את הפוסט החדש מתוך הפוסט עצמו.';
+          if (r.truncated) return 'הפוסט הוחלף, אבל חלק מהפרסומים שהמתינו היו מעבר למה שהחלפה אחת מעבירה — בדקו את התור.';
+          if (r.moved) return 'הפוסט הוחלף, והפרסומים שהמתינו ייצאו איתו — אותן הקבוצות ואותם הזמנים.';
+          if (r.retired) return 'הפוסט הוחלף. הפרסומים שהמתינו כבר היו שייכים לפוסט החדש, ולכן לא נבנו שוב.';
+          return 'הפוסט הוחלף. שום פרסום לא המתין בתור, ולכן לא היה מה להעביר.';
         },
       );
     } finally {

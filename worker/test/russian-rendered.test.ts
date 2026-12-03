@@ -317,7 +317,14 @@ const NO_TRANSLATE_SITES = [
   'src/components/social/QuickCommentsCard.tsx:2',
   'src/components/social/QuickPublishSheet.tsx:3',
   'src/components/social/SocialShell.tsx:1',
-  'src/components/social/StartFromLibrary.tsx:1',
+  /*
+   * ─── 03.12.2026 · הרצועה יצאה ל-LibraryStrip, והסימון יצא איתה ─────────
+   *
+   * StartFromLibrary ציירה את רצועת הכריכות בעצמה, וחלונית פוסטי הסבב
+   * נזקקה לאותה רצועה בדיוק. הרצועה הוצאה ל-LibraryStrip, ושם הפוסט —
+   * שמו של הבעלים, לא כיתוב שלנו — יצא איתה. אותו סימון, מקום אחד.
+   */
+  'src/components/social/LibraryStrip.tsx:1',
   'src/components/social/TargetPicker.tsx:1',
   'src/components/social/Timeline.tsx:1',
 ];

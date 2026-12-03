@@ -20,6 +20,11 @@ import { mkdtempSync, copyFileSync, writeFileSync, readdirSync, statSync } from 
 import { tmpdir } from 'node:os';
 import { build } from 'esbuild';
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __addedPost: string | undefined;
+}
+
 let checks = 0;
 const is = (cond: unknown, what: string) => {
   checks += 1;
@@ -29,6 +34,38 @@ const eq = <T>(got: T, want: T, what: string) => {
   checks += 1;
   assert.deepEqual(got, want, `${what} — התקבל ${JSON.stringify(got)}`);
 };
+
+
+/*
+ * ─── למדוד אחרי שהחלונית נחתה, לא בזמן שהיא עולה ────────────────────────
+ *
+ * Sheet נכנסת בהנפשה של החלקה כלפי מעלה, ו-getBoundingClientRect בזמן
+ * transform מחזיר את התיבה המונפשת — כלומר פקד שבאמת 44px נמדד קטן יותר
+ * באמצע הדרך. כל עוד החלונית הייתה קצרה זה כמעט אף פעם לא נתפס; עם רצועת
+ * הספרייה בתוכה המרחק גדל והבדיקה התחילה ליפול ברוחב אקראי בכל ריצה.
+ *
+ * אז: ממתינים עד ששתי מסגרות רצופות מחזירות את אותו ראש חלונית, ועד שכל
+ * תמונה ברצועה נטענה — שתי עובדות על העמוד, לא השהיה בשניות.
+ */
+async function settled(page: import('playwright-core').Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const d = document.querySelector('[role="dialog"]') as HTMLElement | null;
+        if (!d) return resolve(false);
+        const before = d.getBoundingClientRect().top;
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const after = d.getBoundingClientRect().top;
+            const imgs = Array.prototype.slice.call(d.querySelectorAll('img')) as HTMLImageElement[];
+            resolve(Math.abs(after - before) < 0.5 && imgs.every((i) => i.complete));
+          }),
+        );
+      }),
+    undefined,
+    { timeout: 10_000 },
+  );
+}
 
 async function main() {
   const { chromium } = await import('playwright-core');
@@ -84,17 +121,24 @@ async function main() {
         page.on('pageerror', (e) => crashes.push(String(e)));
         await page.goto(`file://${path.join(dir, 'index.html')}?${lang === 'ru' ? 'lang=ru' : ''}`);
         await page.waitForSelector('[role="dialog"]');
+        await settled(page);
 
         const seen = await page.evaluate(() => {
           const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
           const box = dialog.getBoundingClientRect();
           const controls = Array.prototype.slice.call(dialog.querySelectorAll('a, button')) as HTMLElement[];
-          let small = 0;
+          /* NAMED, NOT COUNTED. "got 1" sends whoever reads it hunting; the
+             element, its box and its words turn a red line into the answer.
+             This one was flaky at a random width every run and a count could
+             not say why. */
+          const small: string[] = [];
           let escaped = 0;
           for (const e of controls) {
             const b = e.getBoundingClientRect();
             if (b.width === 0) continue;
-            if (b.height < 40 || b.width < 40) small += 1;
+            if (b.height < 40 || b.width < 40) {
+              small.push(`${e.tagName}.${(e.className || '').slice(0, 40)} ${Math.round(b.width)}x${Math.round(b.height)} "${(e.textContent || '').trim().slice(0, 24)}"`);
+            }
             if (b.left < box.left - 1 || b.right > box.right + 1) escaped += 1;
           }
           let clipped = 0;
@@ -105,7 +149,7 @@ async function main() {
             if (e.scrollWidth > e.clientWidth + 1) clipped += 1;
           }
           return {
-            rows: dialog.querySelectorAll('li').length,
+            rows: dialog.querySelectorAll('[data-posts] li').length,
             controls: controls.length,
             small,
             escaped,
@@ -115,7 +159,7 @@ async function main() {
         });
 
         eq(seen.rows, 4, `${w}: כל ארבעת פוסטי הסבב מצוירים`);
-        eq(seen.small, 0, `${w}: פקד מתחת לרצפת ה-40px`);
+        eq(seen.small, [], `${w}: פקד מתחת לרצפת ה-40px`);
         eq(seen.escaped, 0, `${w}: פקד יצא מגבולות החלונית`);
         eq(seen.clipped, 0, `${w}: כיתוב נחתך`);
         eq(seen.over, false, `${w}: החלונית הרחיבה את העמוד`);
@@ -136,6 +180,7 @@ async function main() {
       page.on('pageerror', (e) => crashes.push(String(e)));
       await page.goto(`file://${path.join(dir, 'index.html')}`);
       await page.waitForSelector('[role="dialog"]');
+      await settled(page);
 
       /* שלושה כפתורי "פרסם את זה" ולא ארבעה: הפוסט שכבר בתור לא מציע
          להחליף לעצמו. */
@@ -147,10 +192,38 @@ async function main() {
       await page.waitForFunction(() => Boolean(globalThis.__swapped));
       eq(await page.evaluate(() => globalThis.__swapped), 'p3', 'הלחיצה מבקשת להחליף לפוסט שעליו נלחץ — השלישי ברשימה, השני מבין המוצעים');
 
-      /* ו"פוסט פרסום חדש לסבב" הולך למסלול שמצרף אותו לסבב הזה. */
-      const add = await page.getByRole('link', { name: 'פוסט פרסום חדש לסבב' }).getAttribute('href');
-      eq(add, '/social/posts/new?campaign=c1', 'והוספה של פוסט חדש מגיעה כבר משויכת לסבב');
+      /*
+       * ─── והוספה היא בחירה מהספרייה, לא מסך ריק ───────────────────────
+       *
+       *   "בפוסט פרסום חדש, שיהיה ניתן לבחור רק פוסט מהספרייה הקיימת"
+       */
+      eq(await page.getByRole('link', { name: 'פוסט פרסום חדש לסבב' }).count(), 0, 'אין יותר דרך מכאן אל עורך הפוסט הריק');
+      is((await page.locator('[role="dialog"]').textContent())?.includes('הוסיפו פוסט מהספרייה'), 'ובמקומה הספרייה');
+      is(
+        (await page.locator('[role="dialog"]').textContent())?.includes('ההגדרות של הסבב נשארות כפי שהן'),
+        'והחלונית אומרת במילים שההגדרות של הסבב לא נוגעות',
+      );
+      eq(await page.evaluate(() => globalThis.__addedPost ?? null), null, 'ושום הוספה עוד לא קרתה');
+      /* שלושת כפתורי הספרייה הם האחרונים בחלונית — תמונה, סרטון ופוסט בלי
+         מדיה, שלושת המצבים ש-LibraryStrip מצייר. */
+      const lib = page.locator('[data-library] button');
+      eq(await lib.count(), 3, 'שלושה פוסטים בספרייה, כולל אחד בלי מדיה');
+      await lib.nth(1).click();
+      await page.waitForFunction(() => Boolean(globalThis.__addedPost));
+      eq(await page.evaluate(() => globalThis.__addedPost), 'L2', 'ולחיצה מוסיפה בדיוק את הפוסט שנלחץ');
       eq(crashes, [], 'הלחיצה זרקה');
+      await page.close();
+    }
+
+    /* ── וספרייה ריקה נאמרת במילים ─────────────────────────────────────── */
+    {
+      const page = await browser.newPage({ viewport: { width: 390, height: 1000 } });
+      await page.goto(`file://${path.join(dir, 'index.html')}?s=empty`);
+      await page.waitForSelector('[role="dialog"]');
+      await settled(page);
+      const text = (await page.locator('[role="dialog"]').textContent()) ?? '';
+      is(text.includes('הספרייה עדיין ריקה'), 'חשבון בלי שום פוסט מקבל משפט, לא רצועה ריקה');
+      is(text.includes('כל הספרייה'), 'ועדיין יש לו דרך להגיע לספרייה כדי ליצור אחד');
       await page.close();
     }
 
@@ -159,6 +232,7 @@ async function main() {
       const page = await browser.newPage({ viewport: { width: 390, height: 1000 } });
       await page.goto(`file://${path.join(dir, 'index.html')}?s=many`);
       await page.waitForSelector('[role="dialog"]');
+      await settled(page);
       is(
         (await page.locator('[role="dialog"]').textContent())?.includes('יותר מפוסט אחד'),
         'כששני פוסטים ממתינים בתור, החלונית אומרת שאותה קבוצה עלולה לקבל שניים',

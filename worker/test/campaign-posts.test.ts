@@ -245,7 +245,34 @@ import { translate } from '../../src/lib/social/i18n';
   is(!/from '@\/lib\/social\/client'/.test(code(sheet).replace(/import type[\s\S]*?;/g, '')), 'החלונית לא קוראת כלום בעצמה — כל פוסט וכל סימון מועברים אליה');
   is(/const canSwap = Boolean\(onSwap\) && live\.size > 0/.test(sheet), 'והיא לא מציעה החלפה כשאין מה להחליף — כפתור שאינו יכול לפעול הוא בדיוק מה שהמוצר אוסר');
   is(/live\.size > 1 &&/.test(sheet), 'ושני פוסטים חיים באותו סבב נאמרים ולא מוסתרים: addTargetsToQueue מסרב למצב הזה, ו-rules.ts מדדה לפי (post_id, target_id) בלבד');
-  is(/href=\{addHref\}/.test(sheet), 'ו"פוסט פרסום חדש לסבב" הולך למסלול ?campaign= שהכרטיס כבר משתמש בו');
+  /*
+   * ─── 03.12.2026 · מוסיפים מהספרייה, ולא ממסך ריק ───────────────────────
+   *
+   *   "בפוסט פרסום חדש, שיהיה ניתן לבחור רק פוסט מהספרייה הקיימת, ושימור
+   *    את ההגדרות שנתנו לקמפיין בהתחלה בלבד"
+   *
+   * "פוסט פרסום חדש לסבב" פתח את עורך הפוסט הריק — טופס עם שלב תזמון משלו,
+   * בוחר קבוצות משלו והשקה משלו. למלא אותו זה להגדיר את הסבב פעם שנייה,
+   * ושתי התשובות יכולות להיות שונות מאלה שלסבב כבר יש.
+   */
+  is(!/addHref/.test(sheet), 'הקישור למסך הפוסט הריק הוסר מהחלונית — הדרך היחידה להוסיף היא פוסט שכבר קיים');
+  is(/<LibraryStrip/.test(sheet), 'ובמקומו רצועת הספרייה');
+  is(/library\?\.length === 0/.test(sheet), 'וספרייה ריקה נאמרת במילים, לא מצוירת כרצועה ריקה');
+
+  /*
+   * וההגדרות של הסבב — זה החצי השני של הבקשה, והוא נשמר בצורת הכתיבה ולא
+   * בהבטחה: אין מכאן שום מסלול ל-social_campaigns.
+   */
+  const addFn = page.slice(page.indexOf('async function addFromLibrary'), page.indexOf('async function swapPost'));
+  is(addFn.length > 100, 'מסלול ההוספה נמצא');
+  is(/duplicatePost\(post\.id, \{ campaignId: c\.id \}\)/.test(addFn), 'ההוספה היא העתקה אחת של פוסט, שנולדת כבר משויכת לסבב הזה');
+  is(!/social_campaigns|saveCampaign|saveCampaignSchedule|createSchedule|syncWeeklyHours/.test(addFn), 'ושום דבר במסלול הזה לא נוגע בהגדרות של הסבב — לא בימים, לא בשעה, לא במרווח ולא בקבוצות');
+  is(!/addTargetsToQueue|social_queue/.test(addFn), 'ולא נכתבת שום שורה לתור: הפוסט נוסף כטיוטה ומתפרסם רק כשבוחרים בו');
+
+  /* ושההעתקה באמת נולדת במקום הנכון, ולא מתוקנת אחרי. */
+  const dup = client.slice(client.indexOf('export async function duplicatePost'), client.indexOf('\n}\n', client.indexOf('export async function duplicatePost')));
+  is(/\.\.\.\(into \? \{ campaign_id: into\.campaignId \} : \{\}\)/.test(dup), 'השיוך נכנס בהוספה עצמה — עותק שנכתב ואז מתוקן יושב רגע תחת הסבב הלא נכון, והמסך מתרענן בלולאה');
+  is(/status: 'draft'/.test(dup), 'והעותק נולד כטיוטה, כך ששום דבר לא יוצא לפני שבוחרים בו');
   is(/href=\{`\/social\/posts\/\$\{p\.id\}`\}/.test(sheet), 'ו"ערוך" נכנס לפוסט עצמו, שם הטקסט והמדיה');
 
   /* האריח: התמונה היא הדלת, והשורה התחתונה לא גדלה. */

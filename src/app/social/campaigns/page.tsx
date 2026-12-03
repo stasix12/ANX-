@@ -42,6 +42,8 @@ import {
   rescheduleCampaignQueue,
   setCampaignRepeat,
   repeatRefusedText,
+  duplicatePost,
+  listRecentPosts,
   swapCampaignPost,
   syncWeeklyHours,
   stopCampaign,
@@ -52,7 +54,7 @@ import { MIN_REPEAT_HOURS, readRepeat, readSchedule, repeatColumns, repeatFloorF
 import { accountGapLabel } from '@/lib/social/rules';
 import { counted, startOfZonedDay } from '@/lib/social/time';
 import { scheduleReadout, type AccountSpacing } from '@/lib/social/schedule-readout';
-import type { Campaign, ControlSettings, PaceId } from '@/lib/social/types';
+import type { Campaign, ControlSettings, PaceId, Post } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
 import { MegaphoneIcon, SearchIcon } from '@/components/icons';
 
@@ -192,6 +194,22 @@ export default function CampaignsPage() {
    * The same guard, for the same reason, as the launch in PostEditor.
    */
   const swapping = useRef(false);
+  /*
+   * ─── הספרייה, נקראת רק כשצריך אותה ─────────────────────────────────────
+   *
+   *   "בפוסט פרסום חדש, שיהיה ניתן לבחור רק פוסט מהספרייה הקיימת"
+   *
+   * NOT IN load(). This screen polls, and the library is not part of a
+   * round's state — pulling a dozen posts on every tick to draw a strip
+   * nobody has opened is the exact cost listCampaignPosts() was narrowed to
+   * avoid. So it is read ONCE, the first time the sheet is opened, and kept.
+   *
+   * A failed read is an empty library, not a red banner: a shortcut that
+   * cannot load is a shortcut missing, and the sheet says in words where the
+   * posts are instead. Same rule StartFromLibrary follows.
+   */
+  const [library, setLibrary] = useState<Post[] | null>(null);
+  const libraryAsked = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
@@ -963,10 +981,50 @@ export default function CampaignsPage() {
    * on elsewhere — addTargetsToQueue() stops dead on a queue holding rows
    * from several posts. The sheet says so instead of hiding it.
    */
+  useEffect(() => {
+    if (!postsFor || libraryAsked.current) return;
+    libraryAsked.current = true;
+    let alive = true;
+    listRecentPosts()
+      .then((p) => {
+        if (alive) setLibrary(p);
+      })
+      .catch(() => {
+        if (alive) setLibrary([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [postsFor]);
+
   const livePostsOf = useCallback(
     (c: Campaign): string[] => [...new Set(stateOf(c).upcoming.map((r) => r.post_id).filter(Boolean))],
     [stateOf],
   );
+
+  /**
+   * ─── להוסיף לסבב פוסט שכבר קיים בספרייה ──────────────────────────────
+   *
+   *   "שיהיה ניתן לבחור רק פוסט מהספרייה הקיימת, ושימור את ההגדרות שנתנו
+   *    לקמפיין בהתחלה בלבד"
+   *
+   * ONE WRITE, AND IT TOUCHES NOTHING BUT social_posts. The copy is born
+   * attached to this round and as a DRAFT: no schedule is created, no queue
+   * row is written, and the campaign's own columns — its days, its hour, its
+   * gap, its groups — are not read here and not written. That is the second
+   * half of the request, and it is kept by the shape of the write rather than
+   * by a promise: there is no code path from this button to social_campaigns.
+   *
+   * It publishes when he says so, from "פרסם את זה" on its own row, which is
+   * the confirmed swap — same groups, same times.
+   */
+  async function addFromLibrary(c: Campaign, post: Post) {
+    await act(
+      `addpost-${c.id}`,
+      () => duplicatePost(post.id, { campaignId: c.id }),
+      'הפוסט נוסף לסבב כטיוטה. לחצו "פרסם את זה" כדי שהוא יצא במקום הפוסט הנוכחי.',
+    );
+  }
 
   /**
    * ─── להחליף את פוסט הפרסום של הסבב ───────────────────────────────────
@@ -1424,7 +1482,7 @@ export default function CampaignsPage() {
                      inventing a `pace-` key here would be a busy state the
                      page never sets — and unit.test.ts pins that every act()
                      key a card can start appears in a busy= prop. */
-                  busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `swap-${c.id}` || Boolean(scheduleBusy[c.id])}
+                  busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `swap-${c.id}` || busy === `addpost-${c.id}` || Boolean(scheduleBusy[c.id])}
                   globalPaused={control?.paused ?? false}
                 />
               );
@@ -1478,7 +1536,7 @@ export default function CampaignsPage() {
                  * re-opens a confirmation for a campaign that is already being
                  * deleted.
                  */
-                busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `dup-${c.id}` || busy === `open-${c.id}` || busy === `del-${c.id}` || busy === `swap-${c.id}`}
+                busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `dup-${c.id}` || busy === `open-${c.id}` || busy === `del-${c.id}` || busy === `swap-${c.id}` || busy === `addpost-${c.id}`}
                 onPause={() => act(`pause-${c.id}`, () => pauseCampaign(c.id, true), 'הקמפיין נעצר.')}
                 onResume={() => act(`resume-${c.id}`, () => pauseCampaign(c.id, false), 'הקמפיין ממשיך.')}
                 /*
@@ -1644,7 +1702,8 @@ export default function CampaignsPage() {
           campaignName={keep(postsFor.name)}
           posts={posts.filter((p) => p.campaign_id === postsFor.id)}
           livePostIds={livePostsOf(postsFor)}
-          addHref={`/social/posts/new?campaign=${postsFor.id}`}
+          library={library}
+          onAdd={(post) => addFromLibrary(postsFor, post)}
           onSwap={(toPostId) => swapPost(postsFor, toPostId)}
           busy={busy === `swap-${postsFor.id}`}
         />

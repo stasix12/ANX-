@@ -5,9 +5,8 @@ import { t } from '@/lib/social/i18n';
 import Link from 'next/link';
 import { listRecentPosts } from '@/lib/social/client';
 import type { Post } from '@/lib/social/types';
-import { ClipboardListIcon } from '@/components/icons';
-import { PostCover } from './PostCover';
-import { Card, Skeleton } from './ui';
+import { Card } from './ui';
+import { LibraryStrip } from './LibraryStrip';
 
 /**
  * "התחילו מפוסט שכבר יש לכם" — the library, inside the campaign flow.
@@ -63,48 +62,11 @@ export function StartFromLibrary({ onPick, hidden }: { onPick: (post: Post) => v
         </Link>
       }
     >
-      {!posts ? (
-        <div className="flex gap-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 w-20 rounded-xl" />
-          ))}
-        </div>
-      ) : (
-        /*
-         * A horizontal strip, not a grid: this is a shortcut above a form, and
-         * a grid of twelve covers would push the thing they came to do off the
-         * screen. snap-x so a thumb lands on a whole card rather than between
-         * two. -mx-1/px-1 lets the first and last card's focus ring breathe
-         * without the strip inheriting the card's padding as dead space.
-         */
-        <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [&>*]:min-w-0">
-          {posts.map((p) => (
-            <li key={p.id} className="shrink-0 snap-start">
-              <button
-                type="button"
-                onClick={() => onPick(p)}
-                className="block w-20 rounded-xl border border-ink-700 bg-ink-850 p-1.5 text-start transition-colors hover:border-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
-              >
-                {p.media?.length ? (
-                  <PostCover media={p.media} className="h-16 w-full" />
-                ) : (
-                  /* A post with no picture is normal — plenty are text and a
-                     WhatsApp button — so it gets a mark rather than a gap that
-                     reads as a cover that failed to load. */
-                  <span className="grid h-16 w-full place-items-center rounded-lg bg-ink-800 text-ink-500">
-                    <ClipboardListIcon aria-hidden className="h-4 w-4" />
-                  </span>
-                )}
-                {/* dir="auto": a post named in Russian or English inside an RTL
-                    card clips at the wrong end without it. */}
-                <span dir="auto" className="mt-1 block truncate text-[11px] font-bold leading-4 text-mist-100">
-                  {p.title ? <span data-no-translate>{p.title}</span> : t('ללא שם')}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* ONE STRIP, TWO CALLERS — see LibraryStrip. The campaigns screen's
+          posts sheet draws the same covers for the same gesture, and markup
+          copied for a second context is how two screens start disagreeing
+          about what a post looks like. */}
+      <LibraryStrip posts={posts} onPick={onPick} />
     </Card>
   );
 }

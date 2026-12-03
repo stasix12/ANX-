@@ -2,9 +2,12 @@
 
 import { useState } from 'react';
 import { t, keep } from '@/lib/social/i18n';
+import Link from 'next/link';
 import { Badge, Button, ButtonLink, Notice, Sheet } from '@/components/social/ui';
 import { PostCover } from '@/components/social/PostCover';
+import { LibraryStrip } from '@/components/social/LibraryStrip';
 import type { CampaignPostSummary } from '@/lib/social/client';
+import type { Post } from '@/lib/social/types';
 
 /**
  * ─── פוסטי הפרסום של הסבב: לראות, לבחור, להוסיף ולהחליף ───────────────────
@@ -50,7 +53,8 @@ export function CampaignPostsSheet({
   campaignName,
   posts,
   livePostIds,
-  addHref,
+  library,
+  onAdd,
   onSwap,
   busy = false,
 }: {
@@ -70,8 +74,29 @@ export function CampaignPostsSheet({
    * refuses outright, and the sheet says so rather than hiding it.
    */
   livePostIds: string[];
-  /** Where "פוסט חדש לסבב" goes — the page's own `?campaign=` route. */
-  addHref: string;
+  /*
+   * ─── 03.12.2026 · מוסיפים מהספרייה, ולא ממסך ריק ───────────────────────
+   *
+   *   "בפוסט פרסום חדש, שיהיה ניתן לבחור רק פוסט מהספרייה הקיימת, ושימור
+   *    את ההגדרות שנתנו לקמפיין בהתחלה בלבד"
+   *
+   * "פוסט פרסום חדש לסבב" opened the empty post editor — a form with its own
+   * schedule step, its own group picker and its own launch. Filling that in
+   * is setting the round up a second time, and the two answers can differ
+   * from the ones the round already has.
+   *
+   * So the only way in from here is a post the owner already owns. Picking
+   * one COPIES its content into this round as a draft; the round's own
+   * settings — its groups, its days, its hour — are not asked about and not
+   * touched, because nothing in this path writes to the campaign at all.
+   *
+   * null while the page is still reading the library; an empty array is the
+   * real answer for an account with nothing in it, and the sheet then says so
+   * and points at the library rather than drawing an empty strip.
+   */
+  library: Post[] | null;
+  /** Resolves when the copy really landed. Absent → the library is not offered. */
+  onAdd?: (post: Post) => Promise<void>;
   /** Resolves when the swap really landed. Absent → no swap is offered. */
   onSwap?: (toPostId: string) => Promise<void>;
   busy?: boolean;
@@ -79,12 +104,24 @@ export function CampaignPostsSheet({
   /* Which row's button is spinning. The page's `busy` greys the whole sheet;
      this says which of them was pressed, so two rows cannot both look pressed. */
   const [pressed, setPressed] = useState<string | null>(null);
+  /* Which library cover was tapped, so the strip greys as one. */
+  const [adding, setAdding] = useState<string | null>(null);
 
   const live = new Set(livePostIds);
   /* A swap needs a post to swap AWAY from. With nothing waiting in the queue
      there is nothing to replace — he launches the post he wants instead, and
      the sheet offers "ערוך" alone rather than a button that cannot act. */
   const canSwap = Boolean(onSwap) && live.size > 0;
+
+  async function add(post: Post) {
+    if (!onAdd) return;
+    setAdding(post.id);
+    try {
+      await onAdd(post);
+    } finally {
+      setAdding(null);
+    }
+  }
 
   async function swap(id: string) {
     if (!onSwap) return;
@@ -121,7 +158,9 @@ export function CampaignPostsSheet({
                 </span>
               </Notice>
             )}
-            <ul className="flex flex-col gap-2">
+            {/* data-posts: the measured suite counts the round's posts here and
+                the library's covers separately — two lists in one sheet. */}
+            <ul data-posts className="flex flex-col gap-2">
               {posts.map((p, i) => {
                 const isLive = live.has(p.id);
                 const name = p.title?.trim() ? p.title.trim() : `${t('פוסט')} ${i + 1}`;
@@ -154,14 +193,20 @@ export function CampaignPostsSheet({
                     </div>
 
                     <span className="flex shrink-0 flex-col gap-1.5">
-                      <ButtonLink href={`/social/posts/${p.id}`} variant="secondary" size="sm" className="!min-h-10 justify-center !px-3">
+                      {/* min-h-11 AND NOT min-h-10. The floor the measured
+                          suite enforces is `height < 40`, and a box asked for
+                          exactly 40 lands on 39.98 under sub-pixel layout often
+                          enough to fail at a different width on every run — a
+                          flaky guard, which is worse than none. 44 is the size
+                          every other thumb target in this product is. */}
+                      <ButtonLink href={`/social/posts/${p.id}`} variant="secondary" size="sm" className="!min-h-11 justify-center !px-3">
                         {t('ערוך')}
                       </ButtonLink>
                       {canSwap && !isLive && (
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="!min-h-10 justify-center !px-3"
+                          className="!min-h-11 justify-center !px-3"
                           disabled={busy}
                           busy={pressed === p.id}
                           onClick={() => void swap(p.id)}
@@ -177,9 +222,35 @@ export function CampaignPostsSheet({
           </>
         )}
 
-        <ButtonLink href={addHref} variant="secondary" className="justify-center">
-          {t('פוסט פרסום חדש לסבב')}
-        </ButtonLink>
+        {onAdd && (
+          <div data-library className="flex flex-col gap-2 rounded-2xl border border-ink-700 bg-ink-850 px-3 py-3">
+            <span className="flex items-center justify-between gap-2">
+              <span dir="auto" className="text-[13px] font-bold text-mist-100">{t('הוסיפו פוסט מהספרייה')}</span>
+              {/* min-h-11 and px-2: anything a thumb presses clears 40px in both
+                  directions, which campaign-posts-view.test.ts measures at four
+                  widths. The same box StartFromLibrary's own link carries. */}
+              <Link
+                href="/social/library"
+                className="-my-1 inline-flex min-h-11 shrink-0 items-center px-2 text-[12px] font-bold text-brand-400"
+              >
+                {t('כל הספרייה')}
+              </Link>
+            </span>
+            {/* THE PROMISE, IN WORDS. This is the half of the request that is
+                not a control: nothing here asks for groups, days or an hour
+                again, and nothing here writes to the campaign. */}
+            <span dir="auto" className="text-[12px] font-semibold text-mist-300">
+              {t('ההגדרות של הסבב נשארות כפי שהן — אותן קבוצות, אותם ימים ואותה שעה. הפוסט נוסף כטיוטה ומתפרסם רק כשתבחרו בו.')}
+            </span>
+            {library?.length === 0 ? (
+              <span dir="auto" className="text-[12px] font-semibold text-mist-500">
+                {t('הספרייה עדיין ריקה. צרו פוסט בספרייה והוא יופיע כאן.')}
+              </span>
+            ) : (
+              <LibraryStrip posts={library} onPick={(p) => void add(p)} disabled={busy || adding !== null} />
+            )}
+          </div>
+        )}
       </div>
     </Sheet>
   );

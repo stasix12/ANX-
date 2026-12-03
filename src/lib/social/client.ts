@@ -1991,14 +1991,39 @@ export async function refreshQueuedText(postId: string): Promise<{ updated: numb
  * campaign again, and what "templates" mostly means in practice here.
  * The copy starts as a draft so nothing goes out until it is scheduled.
  */
-export async function duplicatePost(id: string): Promise<Post> {
+export async function duplicatePost(id: string, into?: { campaignId: string }): Promise<Post> {
   const source = await getPost(id);
   if (!source) throw new Error('הפוסט לא נמצא.');
   const { id: _id, created_at: _c, updated_at: _u, ...rest } = source;
+  /*
+   * ─── 03.12.2026 · AND WHERE THE COPY LANDS, WHEN THE CALLER SAYS ───────
+   *
+   *   "בפוסט פרסום חדש, שיהיה ניתן לבחור רק פוסט מהספרייה הקיימת"
+   *
+   * `rest` carries the SOURCE's campaign_id, which is right for the library's
+   * own "שכפל" — a copy of a round's post belongs to that round — and wrong
+   * for "add this library post to the round I am looking at": the copy would
+   * be born under somebody else's run.
+   *
+   * ON THE INSERT, NOT AS A PATCH AFTER IT. A copy written first and
+   * re-pointed second sits under the wrong campaign for one round trip, and
+   * the campaigns screen polls — so that window is a thumbnail appearing on
+   * the wrong card. One write, one truth.
+   *
+   * STILL A DRAFT either way. "The copy starts as a draft so nothing goes out
+   * until it is scheduled" is the rule this function was written around, and
+   * adding a post to a round must not start publishing it: that is what
+   * "פרסם את זה" is for, and it is a separate, confirmed decision.
+   */
   const copy = unwrap<Post>(
     await db()
       .from('social_posts')
-      .insert({ ...rest, title: `${source.title || 'פוסט'} — עותק`, status: 'draft' })
+      .insert({
+        ...rest,
+        ...(into ? { campaign_id: into.campaignId } : {}),
+        title: `${source.title || 'פוסט'} — עותק`,
+        status: 'draft',
+      })
       .select('*')
       .single(),
   );

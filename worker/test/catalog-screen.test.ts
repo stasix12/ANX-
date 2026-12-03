@@ -210,6 +210,27 @@ async function main(): Promise<void> {
           .map((x) => [x.replace(/\s*\([\d,]+\)$/, ''), Number((x.match(/\(([\d,]+)\)$/)?.[1] ?? '').replace(/,/g, ''))])
           .filter(([, n]) => Number.isFinite(n as number)),
       ) as Record<string, number>;
+    /*
+     * ─── 03.12.2026 · לחכות לעובדה על העמוד, לא לקוות שהיא כבר שם ────────
+     *
+     * The three selects are drawn from `facets`, which starts null and is
+     * filled by a request of its own (GroupCatalog.tsx:302). Everything above
+     * happened to be measured after it landed; this line was not, and under a
+     * full gate — browser suites back to back, every core busy — it read the
+     * placeholder alone and reported "the dropdown counts every category (1)"
+     * on a screen that was simply still loading. It passed on its own, which
+     * is the worst kind of red: the suite blamed the code for the machine.
+     *
+     * So the measurement waits for the category list to exist, the same way
+     * everything else here waits for a selector rather than for a duration.
+     * A list that never fills still fails — the wait times out — so this
+     * cannot turn a real fault green.
+     */
+    await page.waitForFunction(
+      () => (document.querySelectorAll('[data-group-catalog] select[aria-label="קטגוריה"] option') ?? []).length > 1,
+      undefined,
+      { timeout: 10_000 },
+    );
     const wholeCatalog = await categoryCounts();
     is(Object.keys(wholeCatalog).length > 1, `the dropdown counts every category (${Object.keys(wholeCatalog).length})`);
 

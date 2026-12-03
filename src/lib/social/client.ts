@@ -2826,7 +2826,33 @@ export async function setCampaignRepeat(
 
   unwrap(await db().from('social_campaigns').update(repeatColumns(repeat, floorHours)).eq('id', campaign.id));
 
-  const posts = unwrap<{ id: string }[]>(await db().from('social_posts').select('id').eq('campaign_id', campaign.id));
+  /*
+   * ─── 03.12.2026 · ורק הפוסטים שדלוקים ─────────────────────────────────
+   *
+   *   "שיהיה אופציה להפעיל רק פרסומת אחת ולהסיר את כל האופציות."
+   *
+   * This read took EVERY post of the round and the writes below arm each of
+   * them — `active: true` on the weekly rows, and an inserted weekly row for
+   * any post that has none. Since the posts sheet gained an on/off switch,
+   * 'draft' means "the owner turned this one off", so arming it undoes the
+   * switch from a different screen: he leaves one advert on, later changes
+   * the round's days or hours, and both posts publish to the same groups
+   * again. rules.ts de-duplicates on (post_id, target_id) and would not stop
+   * it — a second post has no history of its own.
+   *
+   * SO: the repeat arms what the round PUBLISHES, which is the 'ready' ones.
+   *
+   * AND THE OLD BEHAVIOUR IS KEPT WHERE IT WAS THE ONLY BEHAVIOUR. A round
+   * whose posts are all 'draft' never had a switch flipped — it was simply
+   * never launched — and arming it is what this function has always done for
+   * that case. Narrowing that too would be a second change wearing this
+   * one's clothes.
+   */
+  const all = unwrap<{ id: string; status: string }[]>(
+    await db().from('social_posts').select('id, status').eq('campaign_id', campaign.id).neq('status', 'archived'),
+  );
+  const ready = all.filter((p) => p.status === 'ready');
+  const posts = ready.length ? ready : all;
   const postIds = posts.map((p) => p.id);
   if (!postIds.length) return { armed: 0, needsLaunch: 0 };
 

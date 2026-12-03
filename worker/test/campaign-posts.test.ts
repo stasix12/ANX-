@@ -294,6 +294,21 @@ import { translate } from '../../src/lib/social/i18n';
   is(/const seq = \(loadSeq\.current \+= 1\);/.test(page), 'וכל קריאה מקבלת מספר');
   eq((page.match(/if \(seq !== loadSeq\.current\) return;/g) ?? []).length, 2, 'ורק האחרונה מציירת — גם בהצלחה וגם בכישלון, אחרת סקר שמת צובע באנר אדום מעל נתונים טריים');
 
+  /*
+   * ─── ומסך אחר לא מבטל את המתג ─────────────────────────────────────────
+   *
+   * setCampaignRepeat קרא את כל פוסטי הסבב בלי סינון סטטוס, ומזרים
+   * active: true לשורות השבועיות שלהם — וגם מוסיף שורה שבועית לפוסט שאין
+   * לו. מאז שיש מתג, 'draft' פירושו "הבעלים כיבה את זה", ולכן זריעה כזאת
+   * מבטלת את המתג ממסך אחר: הוא משאיר מודעה אחת דלוקה, אחר כך משנה את
+   * הימים או השעה של הסבב — ושני הפוסטים מפרסמים שוב לאותן קבוצות.
+   * rules.ts מדדה לפי (post_id, target_id) ולא יעצור את זה.
+   */
+  const repeatFn = client.slice(client.indexOf('export async function setCampaignRepeat'), client.indexOf('\n}\n', client.indexOf('export async function setCampaignRepeat')));
+  is(/const ready = all\.filter\(\(p\) => p\.status === 'ready'\)/.test(repeatFn), 'החזרה היומית חמושת רק את הפוסטים הדלוקים');
+  is(/const posts = ready\.length \? ready : all/.test(repeatFn), 'ובסבב שמעולם לא הושק — שבו שום מתג לא נגע — ההתנהגות הישנה נשמרת');
+  is(/\.neq\('status', 'archived'\)/.test(repeatFn), 'ופוסט בארכיון לא חמוש בשום מקרה');
+
   /* המילים שאסור להן להיות כאן. */
   eq((page.match(/עריכת קמפיין/g) ?? []).length, 0, 'והמסך לא מחזיר את גלריית השמות שהוסרה ממנו');
 }

@@ -2412,4 +2412,4 @@ export const WORKER_VERSION = '4.93.0';
  * לפרסום. גרסה שלא יצאה עדיין נושאת את מה שנוסף לה — העלאה לְ-4.94.0 הייתה
  * מותירה את 4.93.0 בלתי-משוחררת לנצח ומחייבת פרסום של שתיים.
  */
-export const WORKER_FINGERPRINT = 'd9984214569d88c2';
+export const WORKER_FINGERPRINT = '7936eb2e7a7e05d2';

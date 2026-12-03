@@ -27,7 +27,7 @@ const post = (id: string, title: string, status: 'draft' | 'ready', withMedia: b
 
 const POSTS = [
   post('p1', 'ניקוי ספות — מודעה ראשית', 'ready', true),
-  post('p2', 'ניקוי ספות — גרסה קצרה', 'ready', false),
+  post('p2', 'ניקוי ספות — גרסה קצרה', 'draft', false),
   post('p3', '', 'draft', true),
   post('p4', 'מבצע סוף שנה', 'draft', false),
 ];
@@ -35,6 +35,8 @@ const POSTS = [
 const params = new URLSearchParams(location.search);
 const many = params.get('s') === 'many';
 const emptyLibrary = params.get('s') === 'empty';
+/* כולם כבויים — מצב חוקי שהסבב לא יכול לצאת ממנו בעצמו, ולכן נאמר במילים. */
+const allOff = params.get('s') === 'off';
 /* רוסית דרך אותו מתג שהמוצר משתמש בו — החלונית עצמה לא יודעת על שפות, היא
    קוראת ל-t() כמו כל מסך אחר. setLang לפני ה-render, כך שהמעבר אינו תלוי
    ב-bootLang ובהידרציה. */
@@ -74,7 +76,7 @@ root.render(
       open
       onClose={() => undefined}
       campaignName="קמפיין ערד"
-      posts={POSTS}
+      posts={allOff ? POSTS.map((p) => ({ ...p, status: 'draft' as const })) : POSTS}
       /* אחד בתור — המצב הרגיל; שניים — האזהרה שהמוצר מסרב לה במקום אחר. */
       livePostIds={many ? ['p1', 'p2'] : ['p1']}
       library={emptyLibrary ? [] : LIBRARY}
@@ -83,8 +85,8 @@ root.render(
       }}
       /* מה באמת נלחץ — כדי שהבדיקה תוכל להוכיח שהכפתור מפעיל את ההחלפה
          של הפוסט שהוא יושב עליו, ולא של אחר. */
-      onSwap={async (id) => {
-        globalThis.__swapped = id;
+      onSetLive={async (id, live) => {
+        globalThis.__swapped = `${id}:${live ? 'on' : 'off'}`;
       }}
     />
   </div>,

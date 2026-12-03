@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { t, keep } from '@/lib/social/i18n';
 import Link from 'next/link';
-import { Badge, Button, ButtonLink, Notice, Sheet } from '@/components/social/ui';
+import { Badge, Notice, Sheet } from '@/components/social/ui';
+import { PencilIcon } from '@/components/icons';
 import { PostCover } from '@/components/social/PostCover';
 import { LibraryStrip } from '@/components/social/LibraryStrip';
 import type { CampaignPostSummary } from '@/lib/social/client';
@@ -55,7 +56,7 @@ export function CampaignPostsSheet({
   livePostIds,
   library,
   onAdd,
-  onSwap,
+  onSetLive,
   busy = false,
 }: {
   open: boolean;
@@ -97,8 +98,25 @@ export function CampaignPostsSheet({
   library: Post[] | null;
   /** Resolves when the copy really landed. Absent → the library is not offered. */
   onAdd?: (post: Post) => Promise<void>;
-  /** Resolves when the swap really landed. Absent → no swap is offered. */
-  onSwap?: (toPostId: string) => Promise<void>;
+  /*
+   * ─── 03.12.2026 · מתג לכל פוסט, ורק אחד דלוק ───────────────────────────
+   *
+   *   "שיהיה אופציה להפעיל רק פרסומת אחת ולהסיר את כל האופציות
+   *    (לכבות להדליק)"
+   *
+   * "פרסם את זה" הופיע רק כשמשהו כבר המתין בתור — כלומר בסבב שבין סבביו,
+   * עם שני פוסטים ברשימה, לא הייתה שום דרך לומר מי מהם יוצא. מתג עובד תמיד,
+   * כי הוא מתאר מצב ולא פעולה.
+   *
+   * דלוק = status 'ready'. כבוי = 'draft'. זאת אותה מילה שכל שאר המוצר
+   * משתמש בה, והיא גם היחידה שיש: ה-CHECK על social_posts.status מחזיק
+   * שלושה ערכים, ו-'archived' הוא לצמיתות — פוסט שהועבר לארכיון נעלם
+   * מהרשימה הזאת, ואז אין לאן לחזור.
+   *
+   * "מפרסם עכשיו" נשאר סימון נפרד, כי הוא עובדה אחרת: יש לו שורות בתור
+   * ברגע זה. פוסט יכול להיות דלוק בלי שממתין לו כלום בין סבב לסבב.
+   */
+  onSetLive?: (postId: string, live: boolean) => Promise<void>;
   busy?: boolean;
 }) {
   /* Which row's button is spinning. The page's `busy` greys the whole sheet;
@@ -107,11 +125,11 @@ export function CampaignPostsSheet({
   /* Which library cover was tapped, so the strip greys as one. */
   const [adding, setAdding] = useState<string | null>(null);
 
-  const live = new Set(livePostIds);
-  /* A swap needs a post to swap AWAY from. With nothing waiting in the queue
-     there is nothing to replace — he launches the post he wants instead, and
-     the sheet offers "ערוך" alone rather than a button that cannot act. */
-  const canSwap = Boolean(onSwap) && live.size > 0;
+  const queued = new Set(livePostIds);
+  /* How many are switched on right now. Exactly one is the state this sheet
+     exists to keep; zero is legitimate (a round the owner turned off), and
+     more than one is the state the warning below is about. */
+  const onCount = posts.filter((p) => p.status === 'ready').length;
 
   async function add(post: Post) {
     if (!onAdd) return;
@@ -123,11 +141,11 @@ export function CampaignPostsSheet({
     }
   }
 
-  async function swap(id: string) {
-    if (!onSwap) return;
+  async function setLive(id: string, live: boolean) {
+    if (!onSetLive) return;
     setPressed(id);
     try {
-      await onSwap(id);
+      await onSetLive(id, live);
     } finally {
       setPressed(null);
     }
@@ -146,7 +164,7 @@ export function CampaignPostsSheet({
           </p>
         ) : (
           <>
-            {live.size > 1 && (
+            {queued.size > 1 && (
               /* NOT HIDDEN, because the product refuses to act on it elsewhere:
                  addTargetsToQueue() stops dead on a queue holding rows from
                  more than one post, and rules.ts de-duplicates on
@@ -162,13 +180,14 @@ export function CampaignPostsSheet({
                 the library's covers separately — two lists in one sheet. */}
             <ul data-posts className="flex flex-col gap-2">
               {posts.map((p, i) => {
-                const isLive = live.has(p.id);
+                const isOn = p.status === 'ready';
+                const isQueued = queued.has(p.id);
                 const name = p.title?.trim() ? p.title.trim() : `${t('פוסט')} ${i + 1}`;
                 return (
                   <li
                     key={p.id}
                     className={`flex min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5 ${
-                      isLive ? 'border-brand-500/45 bg-brand-500/10' : 'border-ink-700 bg-ink-850'
+                      isOn ? 'border-brand-500/45 bg-brand-500/10' : 'border-ink-700 bg-ink-850'
                     }`}
                   >
                     {p.media?.length ? (
@@ -186,39 +205,77 @@ export function CampaignPostsSheet({
                       <span dir="auto" className="truncate text-[13px] font-bold text-mist-100">
                         {p.title?.trim() ? <span data-no-translate>{keep(p.title.trim())}</span> : name}
                       </span>
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {isLive && <Badge tone="brand">{t('מפרסם עכשיו')}</Badge>}
-                        <Badge tone={p.status === 'ready' ? 'good' : 'neutral'}>{p.status === 'ready' ? t('מוכן') : t('טיוטה')}</Badge>
-                      </span>
+                      {/*
+                        ONE BADGE, NOT TWO — "להסיר את כל האופציות".
+                        מוכן/טיוטה said exactly what the switch beside it now
+                        says, in a second vocabulary, and the two of them side
+                        by side did not fit a 360px row in Russian: the pair
+                        needed 122px in an 82px box, which is a cut label.
+                        What is left is the fact the switch CANNOT say — that
+                        this post has rows waiting in the queue right now. A
+                        round between its rounds is on with nothing waiting,
+                        so the two are genuinely different facts.
+                      */}
+                      {isQueued && (
+                        <span className="flex items-center">
+                          <Badge tone="brand">{t('מפרסם עכשיו')}</Badge>
+                        </span>
+                      )}
                     </div>
 
-                    <span className="flex shrink-0 flex-col gap-1.5">
-                      {/* min-h-11 AND NOT min-h-10. The floor the measured
-                          suite enforces is `height < 40`, and a box asked for
-                          exactly 40 lands on 39.98 under sub-pixel layout often
-                          enough to fail at a different width on every run — a
-                          flaky guard, which is worse than none. 44 is the size
-                          every other thumb target in this product is. */}
-                      <ButtonLink href={`/social/posts/${p.id}`} variant="secondary" size="sm" className="!min-h-11 justify-center !px-3">
-                        {t('ערוך')}
-                      </ButtonLink>
-                      {canSwap && !isLive && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="!min-h-11 justify-center !px-3"
-                          disabled={busy}
-                          busy={pressed === p.id}
-                          onClick={() => void swap(p.id)}
+                    <span className="flex shrink-0 items-center gap-2">
+                      {/*
+                        A PENCIL, NOT THE WORD. "Изменить" is 135px wide and
+                        left the name and its badge 82px at 360 — the row's
+                        own text cut to make room for a label the icon says.
+                        The campaign tile has drawn exactly this pencil for
+                        exactly this destination since it was written.
+                      */}
+                      <Link
+                        href={`/social/posts/${p.id}`}
+                        aria-label={`${t('עריכת הפוסט')} "${keep(name)}"`}
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-ink-700 bg-ink-800 text-mist-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+                      >
+                        <PencilIcon aria-hidden className="h-4 w-4" />
+                      </Link>
+                      {onSetLive && (
+                        /*
+                         * ONE CONTROL PER ROW — "להסיר את כל האופציות".
+                         *
+                         * The same switch the campaign tile uses to pause a
+                         * round, drawn here per post: role="switch" with
+                         * aria-checked, so a screen reader reads a state
+                         * rather than a button, and the name says which post
+                         * it belongs to.
+                         */
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isOn}
+                          aria-label={`${t('פרסום הפוסט')} "${keep(name)}"`}
+                          disabled={busy || pressed !== null}
+                          onClick={() => void setLive(p.id, !isOn)}
+                          className="anxt-switch anxt-switch-lg"
+                          data-on={isOn ? 'yes' : 'no'}
                         >
-                          {t('פרסם את זה')}
-                        </Button>
+                          <span aria-hidden className="anxt-swtrack">
+                            <span aria-hidden className="anxt-swknob" />
+                          </span>
+                        </button>
                       )}
                     </span>
                   </li>
                 );
               })}
             </ul>
+            {onSetLive && onCount === 0 && (
+              /* A legitimate state — he turned them all off — and one the
+                 round cannot recover from by itself, so it is said rather
+                 than left to be noticed when nothing goes out. */
+              <p dir="auto" className="text-[12.5px] font-bold text-mist-300">
+                {t('כל הפוסטים כבויים, ולכן הסבב לא מפרסם כלום. הדליקו אחד.')}
+              </p>
+            )}
           </>
         )}
 

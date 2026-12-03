@@ -55,31 +55,42 @@ const card = src('src/components/social/CampaignCard.tsx');
 /* ══════════ 1. הכתיבה עצמה: swapCampaignPost ═══════════════════════════ */
 
 {
-  const at = client.indexOf('export async function swapCampaignPost');
-  is(at > -1, 'swapCampaignPost קיימת');
+  const at = client.indexOf('export async function setCampaignPostLive');
+  is(at > -1, 'setCampaignPostLive קיימת');
   const body = code(client.slice(at, client.indexOf('\n}\n', at) + 3));
   is(body.length > 1200, 'והפרוסה היא הפונקציה עצמה ולא שורת החתימה');
 
   /* ─ אסור למחוק מידע ─ */
   is(!/\.delete\(\)/.test(body), 'ההחלפה לא קוראת ל-delete על שום טבלה — social_queue.post_id הוא ON DELETE CASCADE, ומחיקת הפוסט הייתה מוחקת גם את מה שכבר פורסם');
-  is(/await archivePost\(fromPostId\)/.test(body), 'הפוסט היוצא מועבר לארכיון דרך הפונקציה הקיימת, לא דרך כתיבה חדשה שתסטה ממנה');
+  /*
+   * כבוי = 'draft', לא ארכיון. ארכיון הוא לצמיתות — listCampaignPosts מסננת
+   * archived החוצה והפוסט נעלם מהרשימה, כלומר אין לאן לחזור. מתג שלא ניתן
+   * להפוך הוא לא מתג.
+   */
+  is(/retirePost\(other, \{ status: 'draft', reason: TURNED_OFF_REASON \}\)/.test(body), 'כיבוי מחזיר את הפוסט ל-draft ומשאיר אותו ברשימה');
+  is(!/archivePost\(/.test(body), 'ולא מעביר אותו לארכיון, שממנו אין דרך חזרה');
+  const retire = code(client.slice(client.indexOf('async function retirePost'), client.indexOf('\n}\n', client.indexOf('async function retirePost'))));
+  is(/update\(\{ status: how\.status \}\)/.test(retire) && /social_schedules/.test(retire) && /'skipped'/.test(retire), 'ועצירה היא שלוש כתיבות יחד — סטטוס, תזמונים, ותור — כי סטטוס לבדו לא עוצר כלום: rules.ts חוסם archived בלבד ו-plan.ts הולך על active=true');
+  is(/\.neq\('step', MAYBE_LIVE_STEP\)/.test(retire), 'ופרסום שאולי כבר על פייסבוק לא נוגע');
 
   /* ─ fail-closed: קודם להוריד, אחר כך לבנות ─ */
-  const archiveAt = body.indexOf('archivePost(fromPostId)');
+  const archiveAt = body.indexOf('retirePost(other,');
   const insertAt = body.indexOf("from('social_queue').insert(");
   const createAt = body.indexOf('createSchedule(');
-  is(archiveAt > -1 && insertAt > -1 && archiveAt < insertAt, 'הארכיון קודם לבנייה מחדש — כשל באמצע משאיר סבב שלא מפרסם, לא סבב שמפרסם פעמיים');
+  is(archiveAt > -1 && insertAt > -1 && archiveAt < insertAt, 'הכיבוי קודם לבנייה מחדש — כשל באמצע משאיר סבב שלא מפרסם, לא סבב שמפרסם פעמיים');
   is(createAt > -1 && archiveAt < createAt, 'וגם קודם להעתקת התזמון');
+  /* "רק פרסומת אחת": הדלקה מכבה את כולם, לא רק את הראשון. */
+  is(/for \(const other of others\) \{\s*retired \+= await retirePost/.test(body), 'הדלקה מכבה את כל שאר הפוסטים של הסבב, ולא רק את הראשון שנמצא');
 
   /* ─ עדכון צר, לא savePost ─ */
-  is(/update\(\{ campaign_id: campaignId, status: 'ready' \}\)/.test(body), 'הפוסט הנכנס מקבל עדכון צר של שתי עמודות');
+  is(/update\(\{ campaign_id: campaignId, status: 'ready' \}\)/.test(body), 'והפוסט שהודלק מקבל עדכון צר של שתי עמודות');
   is(!/savePost\(/.test(body), 'ולא savePost, שכותב כל שדה מוצהר ויכול להחזיר שורה מיושנת על מה שהוקלד במקום אחר');
 
   /* ─ לא לסמוך על ID מהפרונט ─ */
-  is(/const to = await getPost\(toPostId\)/.test(body), 'הפוסט הנכנס נקרא מהשורה עצמה — "לעולם לא לסמוך על ID שמגיע מהפרונט"');
+  is(/const to = await getPost\(postId\)/.test(body), 'הפוסט הנכנס נקרא מהשורה עצמה — "לעולם לא לסמוך על ID שמגיע מהפרונט"');
   is(/to\.status === 'archived'/.test(body), 'ופוסט בארכיון נדחה במקום להפוך לפוסט של סבב פעיל');
   is(/to\.campaign_id && to\.campaign_id !== campaignId/.test(body), 'ופוסט שמשויך לסבב אחר נדחה — rules.ts פותר שורה ממתינה כ-item.campaign_id ?? post.campaign_id, ולכן העברה בין סבבים מותירה את השורות הממתינות נשפטות מול הסבב הקודם');
-  is(/fromPostId === toPostId/.test(body), 'והחלפה של פוסט בעצמו נדחית');
+  is(/if \(!live\) \{/.test(body), 'וכיבוי הוא ענף משלו, שלא קורא כלום ולא בונה כלום');
   is(/!toText\.trim\(\) && !toMedia\.length/.test(body), 'ופוסט בלי טקסט ובלי תמונה נדחה לפני הארכיון — שכפול ריק נמצא לחיצה אחת מכאן, ובלי זה הסבב היה מפרסם ריק לכל קבוצה');
 
   /*
@@ -102,17 +113,17 @@ const card = src('src/components/social/CampaignCard.tsx');
   is(/campaign_id: r\.campaign_id \?\? campaignId/.test(body), 'והשורה נושאת את הסבב שלה — rules.ts פותר שורה ממתינה לפי התווית של השורה');
 
   /* ─ ולא פעמיים לאותה משבצת ─ */
-  is(/\.eq\('post_id', toPostId\)/.test(body) && /'published', \.\.\.OPEN_STATUSES/.test(body), 'המשבצות שהפוסט הנכנס כבר תופס נקראות — אותה שאלה ש-occupiedSlots שואל ב-plan.ts');
-  is(/const fresh = waiting\.filter\(\(r\) => !held\.has\(/.test(body), 'ומה שכבר תפוס לא נכתב שוב: המפתח הייחודי הוא (schedule_id, target_id, scheduled_at) ו-schedule_id כאן NULL, ולכן המסד לא יכול לסרב לתאום');
+  is(/\.eq\('post_id', postId\)/.test(body) && /'published', \.\.\.OPEN_STATUSES/.test(body), 'המשבצות שהפוסט הנכנס כבר תופס נקראות — אותה שאלה ש-occupiedSlots שואל ב-plan.ts');
+  is(/const fresh = waiting\.filter\(/.test(body) && /held\.has\(key\)/.test(body), 'ומה שכבר תפוס לא נכתב שוב: המפתח הייחודי הוא (schedule_id, target_id, scheduled_at) ו-schedule_id כאן NULL, ולכן המסד לא יכול לסרב לתאום');
 
   /* ─ המספר שמדווח הוא המספר שהכתיבה מספקת ─ */
   is(/\.neq\('step', MAYBE_LIVE_STEP\)/.test(body), 'הקריאה מחריגה את השלב שבו הפוסט אולי כבר על פייסבוק — אותה החרגה שב-archivePost');
   is(/\.in\('status', CANCELLABLE\)/.test(body), 'ומשתמשת באותה קבוצת סטטוסים, כדי שהקבוצה שנבנית מחדש היא בדיוק זאת שבוטלה');
-  is(/const truncated = all\.length > SWAP_ROW_LIMIT/.test(body), 'ותקרה נאמרת ולא מוסתרת — "מספר חתוך שמוצג כסך הכול" הוא בדיוק מה שהמוצר אוסר');
+  is(/truncated = all\.length > SWAP_ROW_LIMIT/.test(body), 'ותקרה נאמרת ולא מוסתרת — "מספר חתוך שמוצג כסך הכול" הוא בדיוק מה שהמוצר אוסר');
 
   /* ─ תזמון: רק כשיש, רק כשצריך, ושדה-שדה ─ */
   is(/if \(!keptOwnSchedule\)/.test(body), 'תזמון מועתק רק כשלפוסט הנכנס אין תזמון פעיל משלו');
-  is(/post_id: toPostId,\s*mode: s\.mode/.test(body), 'וההעתקה היא שדה אחרי שדה ולא spread של השורה — listSchedules הוא select(*), ו-spread היה נושא updated_at של השורה שהוחלפה');
+  is(/post_id: postId,\s*mode: sc\.mode/.test(body), 'וההעתקה היא שדה אחרי שדה ולא spread של השורה — listSchedules הוא select(*), ו-spread היה נושא updated_at של השורה שהוחלפה');
   is(/variant_map: \{\}/.test(body), 'ומפת הווריאנטים לא מועתקת: היא מצביעה על הווריאנטים של הפוסט היוצא, שאינם של הנכנס');
 
   is(/logClientActivity\(\s*'info',\s*'campaign_post_swapped'/.test(body), 'וכל החלפה נרשמת ביומן הפעילות');
@@ -202,19 +213,20 @@ import { translate } from '../../src/lib/social/i18n';
   is(/new Set\(/.test(page.slice(page.indexOf('const livePostsOf'), page.indexOf('const livePostsOf') + 400)), 'ומיוחד, כך ששתי שורות של אותו פוסט לא נספרות כשני פוסטים');
 
   /* השאלה נושאת את המספר, ואת ההבטחה שלא נמחק דבר. */
-  const ask = page.slice(page.indexOf('async function swapPost'), page.indexOf('async function removeCampaign'));
+  const ask = page.slice(page.indexOf('async function setPostLive'), page.indexOf('async function removeCampaign'));
   /*
    * המספר הוא של הפוסט היוצא בלבד, ולא של הסבב כולו.
    * cancellableRows(state.progress) סופר את כל השורות הממתינות של הסבב —
    * נכון לדיאלוג המחיקה, שמבטל את הסבב, ולא נכון כאן: החלפה מורידה פוסט
    * אחד. בסבב שמחזיק שני פוסטים הבעלים היה מאשר מספר גדול בהרבה ממה שקרה.
    */
-  is(/state\.upcoming\.filter\(\(r\) => r\.post_id === fromPostId\)\.length/.test(ask), 'השאלה סופרת את השורות הממתינות של הפוסט היוצא בלבד — זה מה שהכתיבה נוגעת בו');
+  is(/state\.upcoming\.filter\(\(r\) => \(live \? r\.post_id !== postId : r\.post_id === postId\)\)\.length/.test(ask), 'השאלה סופרת בדיוק את השורות שהכתיבה נוגעת בהן: של האחרים בהדלקה, ושל הפוסט עצמו בכיבוי');
   is(!/cancellableRows\(state\.progress\)/.test(ask), 'ולא את כל שורות הסבב, שזה מה שדיאלוג המחיקה סופר ובצדק — הוא מבטל את הסבב כולו');
   is(/const atLeast = Boolean\(state\.truncated\)/.test(ask) && /לפחות /.test(ask), 'וכשהקריאה שבנתה את המספרים נחתכה, השאלה אומרת "לפחות" — מספר חתוך שמוצג כסך הכול הוא בדיוק מה שהמוצר אוסר');
-  is(/יועבר לארכיון ולא יימחק/.test(ask), 'והיא אומרת במילים שהפוסט הקודם לא נמחק');
+  is(/נשאר בסבב ואפשר להדליק אותו בחזרה/.test(ask), 'והיא אומרת במילים שפוסט שכובה נשאר ואפשר להחזיר אותו');
+  is(/נשארים ברשימה ואפשר להדליק אותם בחזרה/.test(ask), 'וכך גם אלה שנכבים כשמדליקים אחר');
   is(/confirm\.ask\(/.test(ask), 'ושום החלפה לא קורית בלי אישור על המסך');
-  is(/danger: true/.test(ask), 'והכפתור אדום: זאת הפעולה ההרסנית ביותר במסך אחרי המחיקה עצמה');
+
 
   /*
    * שני פוסטים חיים בסבב — מסורב, לא נפתר על ידי [0].
@@ -222,8 +234,10 @@ import { translate } from '../../src/lib/social/i18n';
    * מוסיפה למצב הכפילות במקום לסיים אותו, מתחת לחלונית שהבאנר שלה אומר
    * "השאירו אחד".
    */
-  is(/if \(livePosts\.length > 1\)/.test(ask), 'סבב שמחזיק יותר מפוסט חי אחד מסרב להחלפה במקום לנחש איזה להוריד');
-  is(!/livePostsOf\(c\)\[0\]/.test(ask), 'ו-[0] לא נבחר בשקט');
+  /* אין יותר סירוב על שני פוסטים חיים: הדלקה מכבה את כולם, וזה בדיוק
+     מה שמוציא את הסבב מהמצב הזה במקום לעצור מולו. */
+  is(!/livePostsOf\(c\)\[0\]/.test(ask), 'ושום [0] לא נבחר בשקט');
+  is(/danger: !live/.test(ask), 'וכיבוי מסומן כהרסני, הדלקה לא — הכיבוי הוא זה שמבטל פרסומים בלי לבנות דבר במקומם');
 
   /* שומר נגד לחיצה כפולה. setBusy הוא state של React ואינו אמת עד
      שרינדור נוחת; שתי לחיצות היו מגיעות שתיהן לכתיבה, והמעבר השני היה
@@ -243,8 +257,16 @@ import { translate } from '../../src/lib/social/i18n';
 
 {
   is(!/from '@\/lib\/social\/client'/.test(code(sheet).replace(/import type[\s\S]*?;/g, '')), 'החלונית לא קוראת כלום בעצמה — כל פוסט וכל סימון מועברים אליה');
-  is(/const canSwap = Boolean\(onSwap\) && live\.size > 0/.test(sheet), 'והיא לא מציעה החלפה כשאין מה להחליף — כפתור שאינו יכול לפעול הוא בדיוק מה שהמוצר אוסר');
-  is(/live\.size > 1 &&/.test(sheet), 'ושני פוסטים חיים באותו סבב נאמרים ולא מוסתרים: addTargetsToQueue מסרב למצב הזה, ו-rules.ts מדדה לפי (post_id, target_id) בלבד');
+  /*
+   * מתג ולא כפתור. "פרסם את זה" הופיע רק כשמשהו כבר המתין בתור, ולכן בסבב
+   * שבין סבביו — עם שני פוסטים ברשימה — לא הייתה שום דרך לומר מי מהם יוצא.
+   * מתג מתאר מצב, ולכן הוא תמיד שם.
+   */
+  is(/role="switch"/.test(sheet) && /aria-checked=\{isOn\}/.test(sheet), 'לכל פוסט מתג שמתאר מצב, ולא כפתור שמופיע רק לפעמים');
+  is(/const isOn = p\.status === 'ready'/.test(sheet), 'ודלוק הוא status ready — אותה מילה שכל שאר המוצר משתמש בה');
+  is(/onSetLive\(id, live\)/.test(sheet), 'והמתג מבקש כיוון, ולא "החלף"');
+  is(/onCount === 0/.test(sheet), 'וכשהכול כבוי זה נאמר — מצב חוקי שהסבב לא יכול לצאת ממנו בעצמו');
+  is(/queued\.size > 1 &&/.test(sheet), 'ושני פוסטים שממתינים להם פרסומים נאמרים ולא מוסתרים: addTargetsToQueue מסרב למצב הזה, ו-rules.ts מדדה לפי (post_id, target_id) בלבד');
   /*
    * ─── 03.12.2026 · מוסיפים מהספרייה, ולא ממסך ריק ───────────────────────
    *
@@ -263,7 +285,7 @@ import { translate } from '../../src/lib/social/i18n';
    * וההגדרות של הסבב — זה החצי השני של הבקשה, והוא נשמר בצורת הכתיבה ולא
    * בהבטחה: אין מכאן שום מסלול ל-social_campaigns.
    */
-  const addFn = page.slice(page.indexOf('async function addFromLibrary'), page.indexOf('async function swapPost'));
+  const addFn = page.slice(page.indexOf('async function addFromLibrary'), page.indexOf('async function setPostLive'));
   is(addFn.length > 100, 'מסלול ההוספה נמצא');
   is(/duplicatePost\(post\.id, \{ campaignId: c\.id \}\)/.test(addFn), 'ההוספה היא העתקה אחת של פוסט, שנולדת כבר משויכת לסבב הזה');
   is(!/social_campaigns|saveCampaign|saveCampaignSchedule|createSchedule|syncWeeklyHours/.test(addFn), 'ושום דבר במסלול הזה לא נוגע בהגדרות של הסבב — לא בימים, לא בשעה, לא במרווח ולא בקבוצות');
@@ -273,7 +295,7 @@ import { translate } from '../../src/lib/social/i18n';
   const dup = client.slice(client.indexOf('export async function duplicatePost'), client.indexOf('\n}\n', client.indexOf('export async function duplicatePost')));
   is(/\.\.\.\(into \? \{ campaign_id: into\.campaignId \} : \{\}\)/.test(dup), 'השיוך נכנס בהוספה עצמה — עותק שנכתב ואז מתוקן יושב רגע תחת הסבב הלא נכון, והמסך מתרענן בלולאה');
   is(/status: 'draft'/.test(dup), 'והעותק נולד כטיוטה, כך ששום דבר לא יוצא לפני שבוחרים בו');
-  is(/href=\{`\/social\/posts\/\$\{p\.id\}`\}/.test(sheet), 'ו"ערוך" נכנס לפוסט עצמו, שם הטקסט והמדיה');
+  is(/href=\{`\/social\/posts\/\$\{p\.id\}`\}/.test(sheet), 'והעיפרון נכנס לפוסט עצמו, שם הטקסט והמדיה');
 
   /* האריח: התמונה היא הדלת, והשורה התחתונה לא גדלה. */
   is(/className="anxt-pic anxt-picbtn"/.test(tile), 'כריכת הקמפיין היא הפקד, כשיש מי שיפתח');

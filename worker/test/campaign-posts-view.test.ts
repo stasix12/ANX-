@@ -141,12 +141,17 @@ async function main() {
             }
             if (b.left < box.left - 1 || b.right > box.right + 1) escaped += 1;
           }
-          let clipped = 0;
+          /* NAMED, NOT COUNTED — the same correction the 40px floor got.
+             "got 1" sends whoever reads it hunting; the node and its words
+             are the answer. */
+          const clipped: string[] = [];
           for (const e of Array.prototype.slice.call(dialog.querySelectorAll('a, button, span, p')) as HTMLElement[]) {
             /* רק צמתים עם טקסט משלהם; `truncate` על שם של פוסט הוא מכוון
                ונמדד למטה בנפרד. */
             if (e.classList.contains('truncate')) continue;
-            if (e.scrollWidth > e.clientWidth + 1) clipped += 1;
+            if (e.scrollWidth > e.clientWidth + 1) {
+              clipped.push(`${e.tagName}.${(e.className || '').slice(0, 44)} ${e.clientWidth}<${e.scrollWidth} "${(e.textContent || '').trim().slice(0, 24)}"`);
+            }
           }
           return {
             rows: dialog.querySelectorAll('[data-posts] li').length,
@@ -161,7 +166,7 @@ async function main() {
         eq(seen.rows, 4, `${w}: כל ארבעת פוסטי הסבב מצוירים`);
         eq(seen.small, [], `${w}: פקד מתחת לרצפת ה-40px`);
         eq(seen.escaped, 0, `${w}: פקד יצא מגבולות החלונית`);
-        eq(seen.clipped, 0, `${w}: כיתוב נחתך`);
+        eq(seen.clipped, [], `${w}: כיתוב נחתך`);
         eq(seen.over, false, `${w}: החלונית הרחיבה את העמוד`);
         is(seen.controls >= 9, `${w}: המדידה מצאה את הפקדים (${seen.controls})`);
         eq(crashes, [], `${w}: החלונית זרקה`);
@@ -182,15 +187,39 @@ async function main() {
       await page.waitForSelector('[role="dialog"]');
       await settled(page);
 
-      /* שלושה כפתורי "פרסם את זה" ולא ארבעה: הפוסט שכבר בתור לא מציע
-         להחליף לעצמו. */
-      eq(await page.getByRole('button', { name: 'פרסם את זה' }).count(), 3, 'רק הפוסטים שאינם בתור מציעים החלפה');
-      eq(await page.getByRole('link', { name: 'ערוך' }).count(), 4, 'ובכל פוסט אפשר להיכנס ולערוך, כולל זה שבתור');
+      /*
+       * ─── מתג לכל פוסט, ורק אחד דלוק ───────────────────────────────────
+       *
+       *   "שיהיה אופציה להפעיל רק פרסומת אחת ולהסיר את כל האופציות
+       *    (לכבות להדליק)"
+       *
+       * מתג ולא כפתור "פרסם את זה": הכפתור הופיע רק כשמשהו כבר המתין בתור,
+       * ולכן בסבב שבין סבביו — עם שני פוסטים ברשימה — לא הייתה שום דרך
+       * לומר מי מהם יוצא. מתג מתאר מצב, ולכן הוא תמיד שם.
+       */
+      const switches = page.locator('[data-posts] [role="switch"]');
+      eq(await switches.count(), 4, 'לכל פוסט בסבב יש מתג');
+      eq(await page.getByRole('button', { name: 'פרסם את זה' }).count(), 0, 'והכפתור הישן, שהופיע רק כשהיה תור, הוסר');
+      eq(await page.locator('[data-posts] a[aria-label^="עריכת הפוסט"]').count(), 4, 'ובכל פוסט אפשר להיכנס ולערוך — עיפרון, כי המילה "Изменить" לקחה 135px משורה של 360');
+      eq(
+        await switches.evaluateAll((els) => els.filter((e) => e.getAttribute('aria-checked') === 'true').length),
+        1,
+        'ובדיוק אחד דלוק — זה מה ש"רק פרסומת אחת" אומר',
+      );
       eq(await page.evaluate(() => globalThis.__swapped ?? null), null, 'ושום לחיצה עוד לא קרתה');
 
-      await page.getByRole('button', { name: 'פרסם את זה' }).nth(1).click();
+      /* הדלקה של אחד שכבוי. */
+      await switches.nth(2).click();
       await page.waitForFunction(() => Boolean(globalThis.__swapped));
-      eq(await page.evaluate(() => globalThis.__swapped), 'p3', 'הלחיצה מבקשת להחליף לפוסט שעליו נלחץ — השלישי ברשימה, השני מבין המוצעים');
+      eq(await page.evaluate(() => globalThis.__swapped), 'p3:on', 'לחיצה על מתג כבוי מבקשת להדליק בדיוק את הפוסט הזה');
+
+      /* וכיבוי של הדלוק — אותו מתג, הכיוון ההפוך. */
+      await page.evaluate(() => {
+        globalThis.__swapped = undefined;
+      });
+      await switches.nth(0).click();
+      await page.waitForFunction(() => Boolean(globalThis.__swapped));
+      eq(await page.evaluate(() => globalThis.__swapped), 'p1:off', 'ולחיצה על מתג דלוק מבקשת לכבות אותו, ולא להדליק אותו שוב');
 
       /*
        * ─── והוספה היא בחירה מהספרייה, לא מסך ריק ───────────────────────
@@ -237,7 +266,25 @@ async function main() {
         (await page.locator('[role="dialog"]').textContent())?.includes('יותר מפוסט אחד'),
         'כששני פוסטים ממתינים בתור, החלונית אומרת שאותה קבוצה עלולה לקבל שניים',
       );
-      eq(await page.getByRole('button', { name: 'פרסם את זה' }).count(), 2, 'ושני החיים אינם מציעים החלפה לעצמם');
+      await page.close();
+    }
+
+    /* ── וכשהכול כבוי, זה נאמר ─────────────────────────────────────────── */
+    {
+      const page = await browser.newPage({ viewport: { width: 390, height: 1000 } });
+      await page.goto(`file://${path.join(dir, 'index.html')}?s=off`);
+      await page.waitForSelector('[role="dialog"]');
+      await settled(page);
+      const sw = page.locator('[data-posts] [role="switch"]');
+      eq(
+        await sw.evaluateAll((els) => els.filter((e) => e.getAttribute('aria-checked') === 'true').length),
+        0,
+        'שום מתג לא דלוק',
+      );
+      is(
+        ((await page.locator('[role="dialog"]').textContent()) ?? '').includes('כל הפוסטים כבויים'),
+        'והחלונית אומרת שהסבב לא מפרסם כלום — מצב חוקי שהוא לא יכול לצאת ממנו בעצמו',
+      );
       await page.close();
     }
   } finally {

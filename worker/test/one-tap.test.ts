@@ -61,11 +61,11 @@ const PATHS: { file: string; what: string; ref: string; handler: string; ends: s
    *   "שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף"
    *
    * The third write on this list, and the one where a double tap is WORSE
-   * than a duplicate: pass one archives the outgoing post, and pass two
-   * finds it already archived, resolves the run's live post to the NEW one,
-   * and archives that too — leaving a campaign that publishes nothing with
-   * both of its posts retired. A duplicate run can be stopped; this cannot
-   * be un-pressed, which is exactly the class of write this file guards.
+   * than a duplicate: pass one turns every OTHER post of the round off, and
+   * pass two — now reading a round whose only live post is the one just
+   * switched on — turns that one off too, leaving a campaign that publishes
+   * nothing with every post retired. A duplicate run can be stopped; this
+   * cannot be un-pressed, which is exactly the class of write this guards.
    *
    * It is also read-then-write, like the two above: the live post is
    * resolved from the state the screen already holds, and the archive is a
@@ -74,9 +74,9 @@ const PATHS: { file: string; what: string; ref: string; handler: string; ends: s
    */
   {
     file: '../../src/app/social/campaigns/page.tsx',
-    what: 'swapping the run\'s advertising post',
+    what: 'switching which post the run publishes',
     ref: 'swapping',
-    handler: 'async function swapPost(',
+    handler: 'async function setPostLive(',
     ends: 'async function removeCampaign(',
   },
 ];

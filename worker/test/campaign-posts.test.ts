@@ -74,7 +74,10 @@ const card = src('src/components/social/CampaignCard.tsx');
   is(!/savePost\(/.test(body), 'ולא savePost, שכותב כל שדה מוצהר ויכול להחזיר שורה מיושנת על מה שהוקלד במקום אחר');
 
   /* ─ לא לסמוך על ID מהפרונט ─ */
-  is(/from\('social_posts'\)\s*\.select\('id, campaign_id, status'\)\s*\.eq\('id', toPostId\)/.test(body.replace(/\s+/g, ' ').replace(/ \./g, '\n.').replace(/\n/g, '\n      ')) || /\.select\('id, campaign_id, status'\)/.test(body), 'הפוסט הנכנס נקרא מהשורה — "לעולם לא לסמוך על ID שמגיע מהפרונט"');
+  is(
+    /from\('social_posts'\)[\s\S]{0,80}\.select\('id, campaign_id, status'\)[\s\S]{0,80}\.eq\('id', toPostId\)/.test(body),
+    'הפוסט הנכנס נקרא מהשורה עצמה — "לעולם לא לסמוך על ID שמגיע מהפרונט"',
+  );
   is(/to\.status === 'archived'/.test(body), 'ופוסט בארכיון נדחה במקום להפוך לפוסט של סבב פעיל');
   is(/to\.campaign_id && to\.campaign_id !== campaignId/.test(body), 'ופוסט שמשויך לסבב אחר נדחה — rules.ts פותר שורה ממתינה כ-item.campaign_id ?? post.campaign_id, ולכן העברה בין סבבים מותירה את השורות הממתינות נשפטות מול הסבב הקודם');
   is(/fromPostId === toPostId/.test(body), 'והחלפה של פוסט בעצמו נדחית');

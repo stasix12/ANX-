@@ -281,6 +281,20 @@ const KIND: Record<string, ActivityKind> = {
      back to whole minutes — but it is a sentence that tells him to run the
      update, so it may not be filed where it can be scrolled past. */
   schedule_column_missing: 'failure',
+  /*
+   * ─── 03.12.2026 · הסבב מפרסם מעכשיו פוסט אחר ───────────────────────────
+   *
+   *   "שיהיה ניתן גם להוסיף פוסט פרסום אחר ולהחליף."
+   *
+   * 'round' ולא 'schedule', למרות שתזמון אכן נוצר כאן: מה שהשורה הזאת
+   * מספרת הוא מה הסבב מפרסם — וזה חייו של הסבב, לצד campaign_stopped
+   * ו-campaign_deleted שיושבים כאן. הקורא שמחפש "למה יצא פתאום פוסט אחר"
+   * מחפש בצ׳יפ "סבבים", לא בצ׳יפ "תזמונים".
+   *
+   * והיא גם השורה היחידה שאומרת כמה פרסומים שהמתינו בוטלו בהחלפה. הטוסט
+   * על המסך אומר מה קרה לתזמון; המספר המדויק חי כאן.
+   */
+  campaign_post_swapped: 'round',
   campaign_deleted: 'round',
   stopped_campaign_swept: 'round',
   worker_run: 'round',

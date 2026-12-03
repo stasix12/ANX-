@@ -153,6 +153,7 @@ const TITLE: Record<string, string> = {
   schedule_column_missing: 'עדכון חסר בבסיס הנתונים',
   campaign_resumed: 'הסבב חודש',
   campaign_stopped: 'הסבב נעצר',
+  campaign_post_swapped: 'פוסט הפרסום של הסבב הוחלף',
   campaign_deleted: 'הסבב נמחק',
   stopped_campaign_swept: 'נוקו פרסומים מסבב שנעצר',
   worker_run: 'סיכום סבב עבודה',

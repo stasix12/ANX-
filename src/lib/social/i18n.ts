@@ -2283,6 +2283,8 @@ const RU: Record<string, string> = {
 
   /* What the screen says once the swap has really landed — each half built
      from what the write returned, so each half is its own sentence. */
+  /* הכותרת של השורה ביומן הפעילות — activity-text.ts. */
+  'פוסט הפרסום של הסבב הוחלף': 'Рекламный пост раунда заменён',
   'הסבב מפרסם מעכשיו את הפוסט החדש.': 'Раунд теперь публикует новый пост.',
   'פרסומים שטרם יצאו יבוטלו': 'публикации, которые ещё не ушли, будут отменены',
   'שני פרסומים שטרם יצאו יבוטלו': 'две публикации, которые ещё не ушли, будут отменены',

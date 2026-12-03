@@ -141,6 +141,7 @@ const EVENT_MARK: Record<string, { icon: React.ComponentType<{ className?: strin
   campaign_paused: { icon: PauseIcon, tone: 'warn' },
   campaign_resumed: { icon: SendIcon, tone: 'good' },
   campaign_stopped: { icon: XCircleIcon, tone: 'warn' },
+  campaign_post_swapped: { icon: RepeatIcon, tone: 'brand' },
   campaign_deleted: { icon: XCircleIcon, tone: 'neutral' },
   stopped_campaign_swept: { icon: XCircleIcon, tone: 'neutral' },
   run_adopted_queue: { icon: RepeatIcon, tone: 'brand' },

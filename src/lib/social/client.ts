@@ -2309,15 +2309,28 @@ export async function swapCampaignPost(input: {
  * is the thing that produced "126 Группы ожидают к комментарию" on the
  * dashboard. See the note on the thin shapes in i18n.ts. The numbers travel in
  * `meta`, which the detail sheet shows and nobody translates.
+ *
+ * ─── AND EVERY ONE OF THEM IS UNDER NINETY CHARACTERS ────────────────────
+ *
+ * plainMessage() (activity-text.ts:257-261) is what the feed CARD shows, and
+ * over 90 characters it cuts the message at its first sentence-ending period.
+ * So a long line never reaches the dictionary whole: what the owner sees is
+ * the opening sentence alone, and unless THAT exact string is in RU the card
+ * stays Hebrew under a translated headline. One of these was 107 characters
+ * and did precisely that. The short opening is in the dictionary too, as the
+ * belt to this brace, and campaign-posts.test.ts walks all six.
+ *
+ * EXPORTED for that walk. It is the only way a test can enumerate every
+ * sentence this function can produce rather than guess at them.
  */
-function swapLogText(r: {
+export function swapLogText(r: {
   retired: number;
   moved: number;
   truncated: boolean;
   keptOwnSchedule: boolean;
   schedulesCopied: number;
 }): string {
-  if (r.truncated) return 'הסבב מפרסם מעכשיו פוסט אחר. חלק מהפרסומים שהמתינו היו מעבר למה שהחלפה אחת מעבירה, והם בוטלו בלי שנבנו מחדש.';
+  if (r.truncated) return 'הסבב מפרסם מעכשיו פוסט אחר. חלק מהפרסומים שהמתינו לא נבנו מחדש — בדקו את התור.';
   if (r.moved && r.keptOwnSchedule) return 'הסבב מפרסם מעכשיו פוסט אחר, באותן הקבוצות ובאותם הזמנים. לפוסט החדש נשמר התזמון שלו.';
   if (r.moved && r.schedulesCopied) return 'הסבב מפרסם מעכשיו פוסט אחר, באותן הקבוצות ובאותם הזמנים, והחזרה של הסבב הועתקה אליו.';
   if (r.moved) return 'הסבב מפרסם מעכשיו פוסט אחר, באותן הקבוצות ובאותם הזמנים.';

@@ -119,6 +119,47 @@ const card = src('src/components/social/CampaignCard.tsx');
   is(/swapLogText\(/.test(body), 'והשורה ביומן נבחרת כמשפט שלם ולא מורכבת משברים — צורת § § היא בדיוק מה שהמילון לא יכול לענות עליו');
 }
 
+/* ══════════ 1ב. כל משפט שהיומן יכול לשמור — קריא גם ברוסית ════════════ */
+
+/*
+ * ─── הבדיקה שהייתה חסרה, ובלעדיה הכרטיס ברוסית נשאר עברי ────────────────
+ *
+ * plainMessage() (activity-text.ts:257-261) הוא מה שהכרטיס ביומן מראה,
+ * ומעל 90 תווים הוא חותך את ההודעה בנקודה הראשונה שלה. כלומר משפט ארוך לא
+ * מגיע למילון בשלמותו: מה שנשאר על המסך הוא הפתיח בלבד, ואם דווקא המחרוזת
+ * הזאת אינה ב-RU — הכרטיס נשאר עברי מתחת לכותרת מתורגמת. אחד המשפטים כאן
+ * היה 107 תווים ועשה בדיוק את זה.
+ *
+ * russian-coverage.test.ts לא יכול לתפוס את זה: הוא הולך על המילון מול
+ * המקור, לא על מה שהחיתוך מייצר. ו-render-activity-feed.tsx לא מחזיק
+ * פיקסצ׳ר לאירוע הזה. אז זה נבדק כאן, על כל שישה הצירופים שהפונקציה
+ * יכולה להחזיר — ולכן היא מיוצאת.
+ */
+import { swapLogText } from '../../src/lib/social/client';
+import { plainMessage } from '../../src/lib/social/activity-text';
+import { translate } from '../../src/lib/social/i18n';
+
+{
+  const every: string[] = [];
+  for (const truncated of [false, true]) {
+    for (const moved of [0, 7]) {
+      for (const keptOwnSchedule of [false, true]) {
+        for (const schedulesCopied of [0, 1]) {
+          every.push(swapLogText({ retired: 7, moved, truncated, keptOwnSchedule, schedulesCopied }));
+        }
+      }
+    }
+  }
+  const sentences = [...new Set(every)];
+  is(sentences.length >= 5, `כל הצירופים נבדקו (${sentences.length} משפטים שונים)`);
+  for (const he of sentences) {
+    const shown = plainMessage(he);
+    is(shown.length <= 90 || shown !== he, `"${shown}" — החיתוך התנהג כצפוי`);
+    is(translate('ru', shown) !== shown, `מה שהכרטיס ביומן באמת מראה חייב להיות במילון: "${shown}"`);
+    is(translate('ru', he) !== he, `וגם ההודעה המלאה, שנפתחת ב"פרטים מלאים": "${he.slice(0, 40)}…"`);
+  }
+}
+
 /* ══════════ 2. הקריאה שהבוחר מצייר ממנה ════════════════════════════════ */
 
 {

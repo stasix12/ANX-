@@ -235,8 +235,15 @@ async function main() {
       eq(await page.evaluate(() => globalThis.__addedPost ?? null), null, 'ושום הוספה עוד לא קרתה');
       /* שלושת כפתורי הספרייה הם האחרונים בחלונית — תמונה, סרטון ופוסט בלי
          מדיה, שלושת המצבים ש-LibraryStrip מצייר. */
+      /*
+       * ─── כל הפוסטים, ובלי דרך החוצה ──────────────────────────────────
+       *
+       *   "שכאן יופיעו על כל הפוסטים שיש ומתוכם אני בוחר"
+       *   "תמחק את הכפתור כל הספריה"
+       */
       const lib = page.locator('[data-library] button');
-      eq(await lib.count(), 3, 'שלושה פוסטים בספרייה, כולל אחד בלי מדיה');
+      eq(await lib.count(), 10, 'כל פוסטי הספרייה מצוירים, ולא שנים-עשר הראשונים');
+      eq(await page.getByRole('link', { name: 'כל הספרייה' }).count(), 0, 'והקישור החוצה הוסר — אין לאן לצאת כשהכול כאן');
       await lib.nth(1).click();
       await page.waitForFunction(() => Boolean(globalThis.__addedPost));
       eq(await page.evaluate(() => globalThis.__addedPost), 'L2', 'ולחיצה מוסיפה בדיוק את הפוסט שנלחץ');
@@ -252,7 +259,7 @@ async function main() {
       await settled(page);
       const text = (await page.locator('[role="dialog"]').textContent()) ?? '';
       is(text.includes('הספרייה עדיין ריקה'), 'חשבון בלי שום פוסט מקבל משפט, לא רצועה ריקה');
-      is(text.includes('כל הספרייה'), 'ועדיין יש לו דרך להגיע לספרייה כדי ליצור אחד');
+      eq(await page.getByRole('link', { name: 'כל הספרייה' }).count(), 0, 'וגם כאן אין קישור החוצה — המשפט אומר לאן ללכת');
       await page.close();
     }
 

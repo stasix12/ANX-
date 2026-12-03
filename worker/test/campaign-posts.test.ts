@@ -278,7 +278,13 @@ import { translate } from '../../src/lib/social/i18n';
    * ושתי התשובות יכולות להיות שונות מאלה שלסבב כבר יש.
    */
   is(!/addHref/.test(sheet), 'הקישור למסך הפוסט הריק הוסר מהחלונית — הדרך היחידה להוסיף היא פוסט שכבר קיים');
-  is(/<LibraryStrip/.test(sheet), 'ובמקומו רצועת הספרייה');
+  is(/<LibraryStrip/.test(sheet) && /layout="grid"/.test(sheet), 'ובמקומו הספרייה עצמה, כרשת שנשברת לשורות — רצועה של שלושים כריכות היא שלושים החלקות עד האחרונה');
+  /* code() ולא sheet: ההערות בקובץ מצטטות בכוונה את מה שהן החליפו, ובדיקה
+     שלילית שקוראת אותן נכשלת על התיעוד של עצמה. */
+  is(!/כל הספרייה/.test(code(sheet)), 'ואין קישור החוצה: כל הפוסטים כאן, ואין לאן לצאת');
+  const covers = client.slice(client.indexOf('export async function listLibraryCovers'), client.indexOf('\n}\n', client.indexOf('export async function listLibraryCovers')));
+  is(!/base_text/.test(code(covers)), 'והקריאה לא מורידה את גוף הפוסטים — זה מה שעשה את listPosts() יקרה במסך הזה');
+  is(/\.limit\(LIBRARY_COVER_LIMIT \+ 1\)/.test(covers) && /truncated/.test(covers), 'ויש לה תקרה משלה שנאמרת: בלי limit, PostgREST מחיל תקרה משלו ושותק');
   is(/library\?\.length === 0/.test(sheet), 'וספרייה ריקה נאמרת במילים, לא מצוירת כרצועה ריקה');
 
   /*

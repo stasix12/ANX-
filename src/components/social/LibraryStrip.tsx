@@ -1,7 +1,7 @@
 'use client';
 
 import { t } from '@/lib/social/i18n';
-import type { Post } from '@/lib/social/types';
+import type { MediaItem } from '@/lib/social/types';
 import { ClipboardListIcon } from '@/components/icons';
 import { PostCover } from './PostCover';
 import { Skeleton } from './ui';
@@ -30,35 +30,64 @@ import { Skeleton } from './ui';
  * loading, empty when there is nothing to offer — so the two callers keep
  * their own very different answers to "what does an empty library mean here".
  */
-export function LibraryStrip({
+/** What the strip needs of a post: a cover, a name, and something to hand back. */
+export interface StripPost {
+  id: string;
+  title: string;
+  media?: MediaItem[] | null;
+}
+
+export function LibraryStrip<T extends StripPost>({
   posts,
   onPick,
   disabled = false,
+  layout = 'strip',
 }: {
   /** null = still loading. */
-  posts: Post[] | null;
-  onPick: (post: Post) => void;
+  posts: T[] | null;
+  onPick: (post: T) => void;
   /** Greyed while the caller's own write is in flight. */
   disabled?: boolean;
+  /*
+   * ─── 03.12.2026 · TWO SHAPES, ONE MARKUP ───────────────────────────────
+   *
+   *   "שכאן יופיעו על כל הפוסטים שיש ומתוכם אני בוחר"
+   *
+   * 'strip' is what this always was: one scrolling line, for the shortcut
+   * that sits ABOVE a form the owner came to fill — a grid of covers there
+   * pushes the form off the screen, which is what its own note says.
+   *
+   * 'grid' is for the posts sheet, where the library is not a shortcut past
+   * something else but the only way in. A rail of thirty covers is thirty
+   * swipes to reach the last one; wrapped, they are all on screen at once
+   * and the sheet scrolls as it already does.
+   */
+  layout?: 'strip' | 'grid';
 }) {
+  const list =
+    layout === 'grid'
+      ? 'grid grid-cols-3 gap-2 [&>*]:min-w-0 sm:grid-cols-4'
+      : '-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [&>*]:min-w-0';
+  const item = layout === 'grid' ? 'min-w-0' : 'shrink-0 snap-start';
+  const card = layout === 'grid' ? 'w-full' : 'w-20';
   if (!posts) {
     return (
-      <div className="flex gap-2">
+      <div className={layout === 'grid' ? 'grid grid-cols-3 gap-2 [&>*]:min-w-0 sm:grid-cols-4' : 'flex gap-2'}>
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-24 w-20 rounded-xl" />
+          <Skeleton key={i} className={layout === 'grid' ? 'h-24 w-full rounded-xl' : 'h-24 w-20 rounded-xl'} />
         ))}
       </div>
     );
   }
   return (
-    <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [&>*]:min-w-0">
+    <ul className={list}>
       {posts.map((p) => (
-        <li key={p.id} className="shrink-0 snap-start">
+        <li key={p.id} className={item}>
           <button
             type="button"
             onClick={() => onPick(p)}
             disabled={disabled}
-            className="block w-20 rounded-xl border border-ink-700 bg-ink-850 p-1.5 text-start transition-colors hover:border-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:opacity-55"
+            className={`block ${card} rounded-xl border border-ink-700 bg-ink-850 p-1.5 text-start transition-colors hover:border-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:opacity-55`}
           >
             {p.media?.length ? (
               <PostCover media={p.media} className="h-16 w-full" />

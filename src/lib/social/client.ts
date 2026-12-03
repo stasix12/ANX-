@@ -1865,6 +1865,49 @@ export async function listRecentPosts(limit = 12): Promise<Post[]> {
   );
 }
 
+/**
+ * ─── כל הספרייה, בשביל הבוחר — ובלי גוף הפוסטים ─────────────────────────
+ *
+ *   "שכאן יופיעו על כל הפוסטים שיש ומתוכם אני בוחר"        03.12.2026
+ *
+ * The posts sheet offered listRecentPosts(), which is twelve. Twelve is right
+ * for a shortcut above a form — you glance at it and get on with typing — and
+ * wrong for the only way in: the thirteenth post was unreachable from the
+ * screen that is now supposed to offer all of them.
+ *
+ * SO: EVERY NON-ARCHIVED POST, AND FOUR COLUMNS. The picker draws a cover and
+ * a name and hands back an id; `base_text` is what made listPosts() expensive
+ * on this screen in the first place and performance.test.ts holds the
+ * campaigns screen to that line by name.
+ *
+ * AND A CEILING OF OUR OWN, SAID OUT LOUD. Without `.limit()` PostgREST
+ * applies its own and says nothing — "a capped number presented as a total"
+ * is the fault this codebase has a field for on every other read. This one is
+ * high enough that no real library reaches it, and when one does the caller
+ * is told rather than quietly shown a shorter library.
+ */
+export const LIBRARY_COVER_LIMIT = 500;
+
+export interface LibraryCover {
+  id: string;
+  title: string;
+  media: MediaItem[];
+  updated_at: string;
+}
+
+export async function listLibraryCovers(): Promise<{ posts: LibraryCover[]; truncated: boolean }> {
+  const rows = unwrap<LibraryCover[]>(
+    await db()
+      .from('social_posts')
+      .select('id, title, media, updated_at')
+      .neq('status', 'archived')
+      .order('updated_at', { ascending: false })
+      .limit(LIBRARY_COVER_LIMIT + 1),
+  );
+  const truncated = rows.length > LIBRARY_COVER_LIMIT;
+  return { posts: truncated ? rows.slice(0, LIBRARY_COVER_LIMIT) : rows, truncated };
+}
+
 export async function listPostsForCampaign(campaignId: string): Promise<Post[]> {
   return unwrap<Post[]>(
     await db().from('social_posts').select('*').eq('campaign_id', campaignId).neq('status', 'archived').order('updated_at', { ascending: false }),

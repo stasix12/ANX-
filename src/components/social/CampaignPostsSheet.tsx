@@ -1,14 +1,14 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useState } from 'react';
 import { t, keep } from '@/lib/social/i18n';
-import Link from 'next/link';
 import { Badge, Notice, Sheet } from '@/components/social/ui';
 import { PencilIcon } from '@/components/icons';
 import { PostCover } from '@/components/social/PostCover';
 import { LibraryStrip } from '@/components/social/LibraryStrip';
-import type { CampaignPostSummary } from '@/lib/social/client';
-import type { Post } from '@/lib/social/types';
+import type { CampaignPostSummary, LibraryCover } from '@/lib/social/client';
 
 /**
  * ─── פוסטי הפרסום של הסבב: לראות, לבחור, להוסיף ולהחליף ───────────────────
@@ -55,6 +55,7 @@ export function CampaignPostsSheet({
   posts,
   livePostIds,
   library,
+  libraryTruncated = false,
   onAdd,
   onSetLive,
   busy = false,
@@ -95,9 +96,11 @@ export function CampaignPostsSheet({
    * real answer for an account with nothing in it, and the sheet then says so
    * and points at the library rather than drawing an empty strip.
    */
-  library: Post[] | null;
+  library: LibraryCover[] | null;
+  /** True when the library is larger than one read returns — said, never hidden. */
+  libraryTruncated?: boolean;
   /** Resolves when the copy really landed. Absent → the library is not offered. */
-  onAdd?: (post: Post) => Promise<void>;
+  onAdd?: (post: LibraryCover) => Promise<void>;
   /*
    * ─── 03.12.2026 · מתג לכל פוסט, ורק אחד דלוק ───────────────────────────
    *
@@ -131,7 +134,7 @@ export function CampaignPostsSheet({
      more than one is the state the warning below is about. */
   const onCount = posts.filter((p) => p.status === 'ready').length;
 
-  async function add(post: Post) {
+  async function add(post: LibraryCover) {
     if (!onAdd) return;
     setAdding(post.id);
     try {
@@ -281,18 +284,14 @@ export function CampaignPostsSheet({
 
         {onAdd && (
           <div data-library className="flex flex-col gap-2 rounded-2xl border border-ink-700 bg-ink-850 px-3 py-3">
-            <span className="flex items-center justify-between gap-2">
-              <span dir="auto" className="text-[13px] font-bold text-mist-100">{t('הוסיפו פוסט מהספרייה')}</span>
-              {/* min-h-11 and px-2: anything a thumb presses clears 40px in both
-                  directions, which campaign-posts-view.test.ts measures at four
-                  widths. The same box StartFromLibrary's own link carries. */}
-              <Link
-                href="/social/library"
-                className="-my-1 inline-flex min-h-11 shrink-0 items-center px-2 text-[12px] font-bold text-brand-400"
-              >
-                {t('כל הספרייה')}
-              </Link>
-            </span>
+            {/*
+              NO "כל הספרייה" LINK — "תמחק את הכפתור כל הספריה".
+              It was the way out to the full library because this strip only
+              held twelve. The strip holds all of them now, so the link was an
+              exit from a screen he has no reason to leave: picking a post
+              here is the whole job.
+            */}
+            <span dir="auto" className="text-[13px] font-bold text-mist-100">{t('הוסיפו פוסט מהספרייה')}</span>
             {/* THE PROMISE, IN WORDS. This is the half of the request that is
                 not a control: nothing here asks for groups, days or an hour
                 again, and nothing here writes to the campaign. */}
@@ -304,7 +303,15 @@ export function CampaignPostsSheet({
                 {t('הספרייה עדיין ריקה. צרו פוסט בספרייה והוא יופיע כאן.')}
               </span>
             ) : (
-              <LibraryStrip posts={library} onPick={(p) => void add(p)} disabled={busy || adding !== null} />
+              <>
+                <LibraryStrip posts={library} onPick={(p) => void add(p)} disabled={busy || adding !== null} layout="grid" />
+                {libraryTruncated && (
+                  /* A ceiling, said rather than shown as a shorter library. */
+                  <span dir="auto" className="text-[12px] font-semibold text-mist-500">
+                    {t('מוצגים הפוסטים שנערכו לאחרונה. אם חסר לכם פוסט ישן, פתחו אותו מהספרייה.')}
+                  </span>
+                )}
+              </>
             )}
           </div>
         )}

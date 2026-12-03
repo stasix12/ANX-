@@ -31,6 +31,7 @@ import {
   listCampaignPosts,
   countPublishedSince,
   type CampaignPostSummary,
+  type LibraryCover,
   listWorkers,
   pauseCampaign,
   queueCampaignComment,
@@ -43,7 +44,7 @@ import {
   setCampaignRepeat,
   repeatRefusedText,
   duplicatePost,
-  listRecentPosts,
+  listLibraryCovers,
   setCampaignPostLive,
   syncWeeklyHours,
   stopCampaign,
@@ -54,7 +55,7 @@ import { MIN_REPEAT_HOURS, readRepeat, readSchedule, repeatColumns, repeatFloorF
 import { accountGapLabel } from '@/lib/social/rules';
 import { counted, startOfZonedDay } from '@/lib/social/time';
 import { scheduleReadout, type AccountSpacing } from '@/lib/social/schedule-readout';
-import type { Campaign, ControlSettings, PaceId, Post } from '@/lib/social/types';
+import type { Campaign, ControlSettings, PaceId } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
 import { MegaphoneIcon, SearchIcon } from '@/components/icons';
 
@@ -208,7 +209,8 @@ export default function CampaignsPage() {
    * cannot load is a shortcut missing, and the sheet says in words where the
    * posts are instead. Same rule StartFromLibrary follows.
    */
-  const [library, setLibrary] = useState<Post[] | null>(null);
+  const [library, setLibrary] = useState<LibraryCover[] | null>(null);
+  const [libraryTruncated, setLibraryTruncated] = useState(false);
   const libraryAsked = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -985,9 +987,11 @@ export default function CampaignsPage() {
     if (!postsFor || libraryAsked.current) return;
     libraryAsked.current = true;
     let alive = true;
-    listRecentPosts()
-      .then((p) => {
-        if (alive) setLibrary(p);
+    listLibraryCovers()
+      .then((r) => {
+        if (!alive) return;
+        setLibrary(r.posts);
+        setLibraryTruncated(r.truncated);
       })
       .catch(() => {
         if (alive) setLibrary([]);
@@ -1018,7 +1022,7 @@ export default function CampaignsPage() {
    * It publishes when he says so, from "פרסם את זה" on its own row, which is
    * the confirmed swap — same groups, same times.
    */
-  async function addFromLibrary(c: Campaign, post: Post) {
+  async function addFromLibrary(c: Campaign, post: LibraryCover) {
     await act(
       `addpost-${c.id}`,
       () => duplicatePost(post.id, { campaignId: c.id }),
@@ -1690,6 +1694,7 @@ export default function CampaignsPage() {
           posts={posts.filter((p) => p.campaign_id === postsFor.id)}
           livePostIds={livePostsOf(postsFor)}
           library={library}
+          libraryTruncated={libraryTruncated}
           onAdd={(post) => addFromLibrary(postsFor, post)}
           onSetLive={(postId, live) => setPostLive(postsFor, postId, live)}
           busy={busy === `swap-${postsFor.id}`}

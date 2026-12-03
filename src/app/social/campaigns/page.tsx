@@ -196,6 +196,22 @@ export default function CampaignsPage() {
    */
   const swapping = useRef(false);
   /*
+   * ─── READS LAND IN THE ORDER THEY WERE ASKED FOR, OR NOT AT ALL ────────
+   *
+   *   "מתג כיבוי הדלקה לא עובד."
+   *
+   * This screen re-reads itself every sixty seconds, and act() re-reads it
+   * again the moment a write lands. Nothing sequenced the two. A poll that
+   * started BEFORE the write and came back AFTER it repainted the pre-write
+   * posts over the fresh ones — the switch flipped and then flipped back on
+   * its own, which is indistinguishable from a switch that never worked.
+   *
+   * Every load takes a ticket; only the newest one is allowed to paint. An
+   * older answer is dropped rather than shown, which is the honest direction:
+   * a stale truth is still stale.
+   */
+  const loadSeq = useRef(0);
+  /*
    * ─── הספרייה, נקראת רק כשצריך אותה ─────────────────────────────────────
    *
    *   "בפוסט פרסום חדש, שיהיה ניתן לבחור רק פוסט מהספרייה הקיימת"
@@ -218,6 +234,7 @@ export default function CampaignsPage() {
   const confirm = useConfirm();
 
   const load = useCallback(async () => {
+    const seq = (loadSeq.current += 1);
     try {
       /* getBusiness() used to be read here too — for the service and city
          lists in the editing sheet, and for nothing else. The sheet is gone,
@@ -253,6 +270,9 @@ export default function CampaignsPage() {
            null, and the strip then prints a dash rather than a zero. */
         countPublishedSince(startOfZonedDay(new Date()).toISOString()).catch(() => null),
       ]);
+      /* Overtaken while this one was in flight — drop it rather than paint
+         it. The newer read is already on its way to the same setStates. */
+      if (seq !== loadSeq.current) return;
       setFloorHours(repeatFloorFrom(lim));
       setPace(lim.pace);
       setSpacing({
@@ -276,6 +296,9 @@ export default function CampaignsPage() {
          never be what the next visit opens on. */
       writeSnapshot<CampaignsSnapshot>(SNAPSHOT.campaigns, { campaigns: c, posts: p, states: st, control: ctrl, workerOnline: online });
     } catch (err) {
+      /* A stale FAILURE may not paint either: a poll that died while a newer
+         read was already succeeding would put a red banner over fresh data. */
+      if (seq !== loadSeq.current) return;
       setError(friendlyMessage(err, 'טעינה נכשלה.'));
     }
   }, []);
@@ -1060,7 +1083,23 @@ export default function CampaignsPage() {
       /* Rows about to be cancelled: the OTHER posts' when switching one on,
          this post's own when switching it off. */
       const waiting = state.upcoming.filter((r) => (live ? r.post_id !== postId : r.post_id === postId)).length;
-      const ok = await confirm.ask({
+      /*
+       * ─── 03.12.2026 · שאלה רק כשיש מה לאבד ────────────────────────────
+       *
+       *   "מתג כיבוי הדלקה לא עובד."
+       *
+       * A SWITCH THAT OPENS A QUESTION IS NOT A SWITCH. His round had nothing
+       * in the queue — 0 בתור on the card — so the dialog asked him to approve
+       * cancelling nothing, and a control that answers a tap with a modal
+       * instead of moving reads as a control that did not work.
+       *
+       * The question exists for ONE reason: this write cancels publications
+       * that are already queued. With none waiting there is nothing to
+       * cancel, nothing to undo and nothing to warn about — the switch flips,
+       * and the toast says what happened. With rows waiting it still asks,
+       * with the real number, because that is the case it was written for.
+       */
+      const ok = waiting === 0 ? true : await confirm.ask({
         title: live ? 'להדליק את הפוסט הזה לסבב?' : 'לכבות את הפוסט הזה?',
         body: live ? (
           <>

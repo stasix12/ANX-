@@ -3910,22 +3910,6 @@ html[dir='ltr'] .anxt-switch[data-on="yes"] .anxt-swknob { transform: translateX
 }
 .anxt-icon svg { width: 17px; height: 17px; }
 
-.anxt-back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 40px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--color-brand-500) 35%, transparent);
-  background: color-mix(in srgb, var(--color-brand-500) 10%, transparent);
-  font-size: clamp(11.5px, 3.2vw, 13px);
-  font-weight: 800;
-  color: var(--color-brand-400);
-}
-.anxt-back svg { flex: none; width: 16px; height: 16px; }
-.anxt-back:disabled { opacity: 0.55; }
 
 /* ── THE SCREEN'S ACTION ROW, ON THE NARROWEST PHONE ─────────────────────
  *

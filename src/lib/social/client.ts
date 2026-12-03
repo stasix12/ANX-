@@ -1820,13 +1820,31 @@ export interface CampaignPostSummary {
    */
   title: string;
   status: Post['status'];
+  /*
+   * ─── 03.12.2026 · ועמודה שלא זזה ───────────────────────────────────────
+   *
+   *   "מתג כיבוי הדלקה לא עובד."
+   *
+   * This read is ordered by `updated_at`, and social_posts has a BEFORE
+   * UPDATE trigger that bumps it (supabase/social-schema.sql:139-142). So
+   * every tap of the posts sheet's on/off switch REORDERS the list: the post
+   * he switched jumps to the top, the ones switched off jump after it, and
+   * the row under his finger becomes a different post. Tapping twice toggles
+   * two different posts. That is a switch that does not work.
+   *
+   * The order itself has to stay — the campaigns screen takes [0] as "the
+   * post last worked on", which is what the pencil opens — so the sheet sorts
+   * by this instead, and `created_at` is the one column a status write cannot
+   * move.
+   */
+  created_at: string;
 }
 
 export async function listCampaignPosts(): Promise<CampaignPostSummary[]> {
   return unwrap<CampaignPostSummary[]>(
     await db()
       .from('social_posts')
-      .select('id, campaign_id, title, status, media, updated_at')
+      .select('id, campaign_id, title, status, media, updated_at, created_at')
       .neq('status', 'archived')
       .not('campaign_id', 'is', null)
       /* The same order listPosts() used, because the caller takes [0] as "the
@@ -2225,6 +2243,8 @@ export async function setCampaignPostLive(input: {
   /** How many posts were turned off to make room for this one. */
   turnedOff: number;
   schedulesCopied: number;
+  /** Repeating schedules of this post that a previous OFF had switched off. */
+  schedulesRevived: number;
   keptOwnSchedule: boolean;
 }> {
   const { campaignId, postId, live } = input;
@@ -2241,7 +2261,7 @@ export async function setCampaignPostLive(input: {
         : 'פוסט בסבב כובה. שום פרסום שלו לא המתין בתור.',
       { campaignId, postId, live: false, retired: stopped },
     );
-    return { retired: stopped, moved: 0, truncated: false, turnedOff: 1, schedulesCopied: 0, keptOwnSchedule: false };
+    return { retired: stopped, moved: 0, truncated: false, turnedOff: 1, schedulesCopied: 0, schedulesRevived: 0, keptOwnSchedule: false };
   }
 
   /* ── 1. הפוסט שמדליקים, מהשורה עצמה ────────────────────────────────── */
@@ -2303,7 +2323,28 @@ export async function setCampaignPostLive(input: {
   const slot = (t: string, at: string) => `${t}|${new Date(at).toISOString()}`;
   const held = new Set(((heldRes.data ?? []) as { target_id: string; scheduled_at: string }[]).map((r) => slot(r.target_id, r.scheduled_at)));
 
-  const keptOwnSchedule = (await listSchedules(postId)).some((sc) => sc.active);
+  /*
+   * ─── וההדלקה חייבת להחזיר את מה שהכיבוי כיבה ───────────────────────────
+   *
+   *   "מתג כיבוי הדלקה לא עובד."
+   *
+   * retirePost deactivates EVERY schedule of the post it turns off. Nothing
+   * here ever wrote `active: true` back, and the copy below only takes
+   * schedules that are still live on the OTHER posts — which, once they have
+   * been turned off too, is none. So off-then-on left the round with a post
+   * marked 'ready', no schedule and no queue: a switch that moved and a round
+   * that published nothing.
+   *
+   * ONLY THE REPEATING KINDS COME BACK. plan.ts retires 'now', 'once' and
+   * 'drip' the moment it has planned them (plan.ts:651-653, plan.ts:1403) —
+   * they are spent, and switching one back on would re-plan a round that
+   * already went out, at new instants, to the same groups. 'weekly' and
+   * 'interval' are the two that are inactive ONLY because the switch turned
+   * them off, and they are exactly what "tomorrow" depends on.
+   */
+  const ownSchedules = await listSchedules(postId);
+  const revivable = ownSchedules.filter((sc) => !sc.active && (sc.mode === 'weekly' || sc.mode === 'interval'));
+  const keptOwnSchedule = ownSchedules.some((sc) => sc.active) || revivable.length > 0;
 
   /* ── 3. מכבים את כל האחרים ──────────────────────────────────────────── */
   let retired = 0;
@@ -2343,7 +2384,13 @@ export async function setCampaignPostLive(input: {
     moved = unwrap<{ id: string }[]>(await db().from('social_queue').insert(rows).select('id')).length;
   }
 
-  /* ── 6. והחזרה של הסבב, אם הייתה ────────────────────────────────────── */
+  /* ── 6. והחזרה של הסבב, אם הייתה ──────────────────────────────────────
+     קודם שלו, אם כובתה; ורק אם אין לו — של מי שכובה עכשיו. */
+  let schedulesRevived = 0;
+  for (const sc of revivable) {
+    unwrap(await db().from('social_schedules').update({ active: true }).eq('id', sc.id));
+    schedulesRevived += 1;
+  }
   let schedulesCopied = 0;
   if (!keptOwnSchedule) {
     for (const sc of live_schedules) {
@@ -2374,10 +2421,10 @@ export async function setCampaignPostLive(input: {
     'info',
     'campaign_post_swapped',
     swapLogText({ retired, moved, truncated, keptOwnSchedule, schedulesCopied }),
-    { campaignId, postId, live: true, retired, moved, truncated, turnedOff, schedulesCopied, keptOwnSchedule },
+    { campaignId, postId, live: true, retired, moved, truncated, turnedOff, schedulesCopied, schedulesRevived, keptOwnSchedule },
   );
 
-  return { retired, moved, truncated, turnedOff, schedulesCopied, keptOwnSchedule };
+  return { retired, moved, truncated, turnedOff, schedulesCopied, schedulesRevived, keptOwnSchedule };
 }
 
 /**

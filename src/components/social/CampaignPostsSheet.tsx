@@ -128,6 +128,22 @@ export function CampaignPostsSheet({
   /* Which library cover was tapped, so the strip greys as one. */
   const [adding, setAdding] = useState<string | null>(null);
 
+  /*
+   * ─── סדר שלא זז מתחת לאצבע ─────────────────────────────────────────────
+   *
+   *   "מתג כיבוי הדלקה לא עובד."
+   *
+   * The list arrives ordered by `updated_at` — right for the screen behind
+   * this sheet, which takes [0] as the post last worked on — and every tap
+   * of a switch writes `status`, which the table's trigger turns into a new
+   * `updated_at`. So the row he just tapped jumped to the top and a DIFFERENT
+   * post took its place under his finger. Two taps toggled two posts.
+   *
+   * `created_at` is the one column a status write cannot move, and the order
+   * it gives is the one a person expects anyway: the order they were added
+   * to the round, with the newest at the end where they put it.
+   */
+  const ordered = [...posts].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
   const queued = new Set(livePostIds);
   /* How many are switched on right now. Exactly one is the state this sheet
      exists to keep; zero is legitimate (a round the owner turned off), and
@@ -182,7 +198,7 @@ export function CampaignPostsSheet({
             {/* data-posts: the measured suite counts the round's posts here and
                 the library's covers separately — two lists in one sheet. */}
             <ul data-posts className="flex flex-col gap-2">
-              {posts.map((p, i) => {
+              {ordered.map((p, i) => {
                 const isOn = p.status === 'ready';
                 const isQueued = queued.has(p.id);
                 const name = p.title?.trim() ? p.title.trim() : `${t('פוסט')} ${i + 1}`;

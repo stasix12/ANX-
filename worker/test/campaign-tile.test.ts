@@ -75,9 +75,25 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
   is(/\{onHours \? \(/.test(tile), 'and falls back to a plain line when there is no sheet to open');
   is(/aria-label=\{`ימים ושעות לקמפיין/.test(tile), 'the button says what it opens, and for which campaign');
 
-  /* The way back exists only where there is something to come back from. */
-  is(/\{!running && onResume && \(/.test(tile), 'the way back is drawn only for a campaign that is actually held');
-  is(/חזרה לפעילות/.test(tile), 'in the reference’s own words');
+  /*
+   * ─── 03.12.2026 · "חזרה לפעילות" הוסר ───────────────────────────────────
+   *
+   *   "כפתור חזרה לפעילות? למה אם גם ככה הקמפיין עובד - למחוק."
+   *
+   * It was added when the tile had no visible way to start a held round. It
+   * has one now — the switch in the action row, calling the SAME onResume —
+   * and two controls for one write is what this file's own notes call out.
+   * As a full-width band under every finished round it was most of his list.
+   *
+   * ASSERTED AS ITS ABSENCE, not left unmentioned: a band that comes back
+   * should fail here and be argued for again.
+   */
+  is(!/חזרה לפעילות/.test(tile), 'the second way back is gone — the switch above it is the one control for that write');
+  is(!/anxt-back/.test(tile), 'and its band with it');
+  is(
+    /disabled=\{busy \|\| \(running \? !onPause : !onResume\)\}/.test(tile),
+    'and the switch is still live on a held round, so nothing was lost with it',
+  );
 
   /*
    * ─── 03.12.2026 · A VIDEO COVER HAS TO PAINT SOMETHING ─────────────────
@@ -349,11 +365,10 @@ async function main(): Promise<void> {
       eq(seen.clipped, 0, `${w}: a figure or label is cut off`);
       eq(seen.escaped, 0, `${w}: a control left its own tile`);
       eq(seen.rtl, 'rtl', `${w}: the tile is not laid out right-to-left`);
-      /* Three, and the number is the tile's own rule rather than a count of
-         paused campaigns: the button is `!running && onResume`, so the one
-         held campaign and the two finished ones all offer it. That rule is
-         untouched by the 26.11.2026 status change — only the fixture grew. */
-      eq(seen.back, 3, `${w}: every campaign that is not running offers the way back`);
+      /* ZERO since 03.12.2026 — the band is gone and the switch is the way
+         back. Kept as a measurement rather than deleted: it is what would
+         catch the band being reintroduced by a merge. */
+      eq(seen.back, 0, `${w}: the removed "חזרה לפעילות" band is really gone`);
       eq(crashes, [], `${w}: the grid threw`);
 
       if (width < 1280) {

@@ -23,6 +23,9 @@ const post = (id: string, title: string, status: 'draft' | 'ready', withMedia: b
     ? ([{ kind: 'image', url: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#1f6feb"/></svg>') }] as CampaignPostSummary['media'])
     : ([] as CampaignPostSummary['media']),
   updated_at: '2026-12-01T08:00:00.000Z',
+  /* created_at ממש לא בסדר ה-updated_at, בכוונה: החלונית ממיינת לפיו, ואם
+     היא בטעות תמיין לפי updated_at הסדר שייצא כאן יהיה הפוך והבדיקה תיפול. */
+  created_at: `2026-11-0${id.replace('p', '')}T08:00:00.000Z`,
 });
 
 const POSTS = [

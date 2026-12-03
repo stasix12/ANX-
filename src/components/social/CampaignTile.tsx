@@ -536,15 +536,23 @@ export function CampaignTile({
            is the answer to "למה במסך קמפיינים אין כפתור להדלקת קמפיינים" and
            leaves a running card exactly as the reference draws it.
       */}
-      {!running && onResume && (
-        <button type="button" className="anxt-back" onClick={() => onResume()} disabled={busy}>
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="9.2" />
-            <path d="M10 8.3v7.4l6-3.7z" fill="currentColor" stroke="none" />
-          </svg>
-          חזרה לפעילות
-        </button>
-      )}
+      {/*
+        ─── 03.12.2026 · "חזרה לפעילות" הוסר ────────────────────────────────
+        
+          "כפתור חזרה לפעילות? למה אם גם ככה הקמפיין עובד - למחוק."
+        
+        It was added for "למה במסך קמפיינים אין כפתור להדלקת קמפיינים" — at the
+        time the tile had no visible way to start a held round. It has one now:
+        the switch in the action row above, which calls the SAME onResume. Two
+        controls for one write is the thing this file's own notes call out
+        ("one control per view"), and the second one was a full-width band
+        under every finished round — which is most of his list.
+        
+        NOTHING IS LOST. The switch is enabled whenever onResume is passed
+        (`disabled={busy || (running ? !onPause : !onResume)}`), so a held or
+        finished round is still one tap from publishing again, in the place the
+        reference draws it.
+      */}
     </div>
   );
 }

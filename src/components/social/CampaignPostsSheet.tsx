@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 import { useState } from 'react';
 import { t, keep } from '@/lib/social/i18n';
-import { Badge, Notice, Sheet } from '@/components/social/ui';
+import { Badge, Notice, Sheet, Toggle } from '@/components/social/ui';
 import { PencilIcon } from '@/components/icons';
 import { PostCover } from '@/components/social/PostCover';
 import { LibraryStrip } from '@/components/social/LibraryStrip';
@@ -122,9 +122,6 @@ export function CampaignPostsSheet({
   onSetLive?: (postId: string, live: boolean) => Promise<void>;
   busy?: boolean;
 }) {
-  /* Which row's button is spinning. The page's `busy` greys the whole sheet;
-     this says which of them was pressed, so two rows cannot both look pressed. */
-  const [pressed, setPressed] = useState<string | null>(null);
   /* Which library cover was tapped, so the strip greys as one. */
   const [adding, setAdding] = useState<string | null>(null);
 
@@ -160,14 +157,11 @@ export function CampaignPostsSheet({
     }
   }
 
-  async function setLive(id: string, live: boolean) {
-    if (!onSetLive) return;
-    setPressed(id);
-    try {
-      await onSetLive(id, live);
-    } finally {
-      setPressed(null);
-    }
+  /* Returns the promise so Toggle knows the caller is telling it when the
+     write is done — that is what shortens its optimistic window from five
+     seconds to a frame, and what lets it roll the knob back if it fails. */
+  function setLive(id: string, live: boolean): Promise<void> {
+    return onSetLive ? onSetLive(id, live) : Promise.resolve();
   }
 
   return (
@@ -205,14 +199,20 @@ export function CampaignPostsSheet({
                 return (
                   <li
                     key={p.id}
-                    className={`flex min-w-0 items-center gap-3 rounded-2xl border px-3 py-2.5 ${
+                    /* px-2.5 and gap-2.5, not px-3/gap-3: at 360 in Russian the
+                       "Публикуем сейчас" badge needed 122px in a 120px box —
+                       two pixels, and a cut label is a missing label. The words
+                       are not ours to shorten: that string is the queue's own
+                       header on ten other screens. So the row gives the name
+                       its column back instead. */
+                    className={`flex min-w-0 items-center gap-2.5 rounded-2xl border px-2.5 py-2.5 ${
                       isOn ? 'border-brand-500/45 bg-brand-500/10' : 'border-ink-700 bg-ink-850'
                     }`}
                   >
                     {p.media?.length ? (
-                      <PostCover media={p.media} className="h-14 w-14" />
+                      <PostCover media={p.media} className="h-12 w-12" />
                     ) : (
-                      <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border border-ink-700 bg-ink-800 text-mist-500">
+                      <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-ink-700 bg-ink-800 text-mist-500">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="h-5 w-5">
                           <rect x="3" y="4" width="18" height="16" rx="3" />
                           <path d="m6 16 3.5-4 3 3L16 11l2 2.5" />
@@ -242,7 +242,7 @@ export function CampaignPostsSheet({
                       )}
                     </div>
 
-                    <span className="flex shrink-0 items-center gap-2">
+                    <span className="flex shrink-0 items-center gap-1">
                       {/*
                         A PENCIL, NOT THE WORD. "Изменить" is 135px wide and
                         left the name and its badge 82px at 360 — the row's
@@ -259,28 +259,37 @@ export function CampaignPostsSheet({
                       </Link>
                       {onSetLive && (
                         /*
-                         * ONE CONTROL PER ROW — "להסיר את כל האופציות".
+                         * ─── 03.12.2026 · THE PRODUCT'S OWN SWITCH ────────
                          *
-                         * The same switch the campaign tile uses to pause a
-                         * round, drawn here per post: role="switch" with
-                         * aria-checked, so a screen reader reads a state
-                         * rather than a button, and the name says which post
-                         * it belongs to.
+                         *   "מתג כיבוי הדלקה לא עובד."
+                         *
+                         * This was a hand-rolled role="switch" whose knob was
+                         * driven by `p.status === 'ready'` ALONE — a value
+                         * that cannot change until the write AND a nine-query
+                         * reload have both come back. So the knob stayed
+                         * exactly where it was for a second or more, and the
+                         * only thing the tap changed was every switch in the
+                         * sheet fading to 55%. A greyed switch that has not
+                         * moved is indistinguishable from a dead one.
+                         *
+                         * Toggle is the answer this product already wrote to
+                         * this exact report — "המתג צריך להגיב מיד מבחינה
+                         * חזותית, אבל אין להציג פעולה כאילו נשמרה בשרת לפני
+                         * שהתקבל אישור" — and it carries all three halves of
+                         * it: the knob moves on the tap from a local guess,
+                         * the guess is dropped the moment the server agrees
+                         * (or rolled back, with the error, when it does not),
+                         * and a second tap while the first is in flight is
+                         * ignored by a ref rather than by a render.
+                         *
+                         * It was the only switch in the product not using it.
                          */
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isOn}
-                          aria-label={`${t('פרסום הפוסט')} "${keep(name)}"`}
-                          disabled={busy || pressed !== null}
-                          onClick={() => void setLive(p.id, !isOn)}
-                          className="anxt-switch anxt-switch-lg"
-                          data-on={isOn ? 'yes' : 'no'}
-                        >
-                          <span aria-hidden className="anxt-swtrack">
-                            <span aria-hidden className="anxt-swknob" />
-                          </span>
-                        </button>
+                        <Toggle
+                          checked={isOn}
+                          label={`${t('פרסום הפוסט')} "${keep(name)}"`}
+                          disabled={busy}
+                          onChange={(next) => setLive(p.id, next)}
+                        />
                       )}
                     </span>
                   </li>

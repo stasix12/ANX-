@@ -3818,15 +3818,6 @@ button.anxt-picbtn { padding: 0; position: relative; cursor: pointer; }
   background: none;
   border: 0;
 }
-/* ─── THE SAME SWITCH, WITH A THUMB-SIZED BOX ───────────────────────────
-   .anxt-switch is 44x40, and 40 is the exact value the measured floor tests
-   with `height < 40` — a box asked for 40 lands on 39.98 under sub-pixel
-   layout often enough to fail at a random width on a random run. The tile's
-   row is measured at a pinned card height, so its switch is left alone; the
-   sheet's rows are not, and theirs gets the extra four pixels. The track and
-   the knob are children and do not move. */
-.anxt-switch-lg { height: 44px; }
-
 .anxt-swtrack {
   display: block;
   width: 44px;

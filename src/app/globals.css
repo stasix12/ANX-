@@ -3637,6 +3637,34 @@ button.anxf-row {
    contrast.test.ts already measures as "label on the primary button", in
    every one of the four themes. */
 button.anxt-picbtn { padding: 0; position: relative; cursor: pointer; }
+/* The play mark over a video cover — the same signal PostCover draws, so a
+   video reads as a video even on a device that paints no frame. Centred by
+   the grid the cover already is; `pointer-events: none` so it never takes the
+   press away from the button under it. */
+.anxt-pic { position: relative; }
+.anxt-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: var(--color-mist-100);
+}
+/* A DARK DISC AND A WHITE ARROW, written as literal colours rather than as
+   theme tokens: this mark sits on top of the owner's own footage, which can
+   be any colour in either theme, and a token that resolves to near-black in
+   the light palette would vanish over a dark frame. The same shape PostCover
+   draws for the same reason. */
+.anxt-play > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.anxt-play svg { width: 15px; height: 15px; margin-inline-start: 1px; }
 .anxt-picmark {
   position: absolute;
   inset-block-end: 5px;

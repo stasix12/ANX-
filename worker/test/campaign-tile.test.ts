@@ -78,6 +78,22 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
   /* The way back exists only where there is something to come back from. */
   is(/\{!running && onResume && \(/.test(tile), 'the way back is drawn only for a campaign that is actually held');
   is(/חזרה לפעילות/.test(tile), 'in the reference’s own words');
+
+  /*
+   * ─── 03.12.2026 · A VIDEO COVER HAS TO PAINT SOMETHING ─────────────────
+   *
+   *   "שיניתי פוסט בפרסומת רוסים למה הריבוע צבוע בלבן ולא בתמונה של /
+   *    סרטון שמתפרסם"
+   *
+   * preload="metadata" fetches the header only. Without a time fragment iOS
+   * Safari has no frame to show and paints the box EMPTY — a white square
+   * where the advert should be, on the screen he actually opens. PostCover
+   * has carried `#t=0.1` since it was written; this tile never did, and it
+   * was drawn with media={null} in every fixture, so no measurement here had
+   * ever seen a video at all.
+   */
+  is(/#t=0\.1/.test(tile), 'a video cover asks for a frame — without #t=0.1 iOS paints an empty box');
+  is(/anxt-play/.test(tile), 'and carries a play mark, so a video still reads as a video if the frame does not paint');
 }
 
 /* ══════════ 2. THE PAGE KEEPS BOTH VIEWS ══════════════════════════════ */
@@ -107,6 +123,25 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
   is(/<CampaignTabs/.test(page), 'the summary row is the campaigns screen\u2019s own tabs');
   is(!/<StatStrip/.test(page), 'and the shared strip is no longer on this screen, so restyling it here cannot redraw the dashboard');
   is(/activeKey="campaigns"/.test(page), 'with the screen you are on marked');
+
+  /*
+   * ─── WHICH PICTURE, AND WHOSE ───────────────────────────────────────────
+   *
+   * This screen held the ONLY blind `media[0]` in the product: PostCover,
+   * CampaignCard, the content grid and the quick-publish sheet all take the
+   * first IMAGE and fall back to whatever exists, and the comment above
+   * coverOf() has warned since it was written that picking [0] makes the same
+   * post look different here than in the library. It also picked the first
+   * post of the run with ANY media — the one last EDITED — rather than the
+   * one the queue is actually waiting on, which after a post swap is a
+   * different post by definition.
+   */
+  is(/media=\{coverOf\(face\?\.media\)\}/.test(page), 'the grid tile gets the cover through the shared rule, not media[0]');
+  is(!/\.media\?\.\[0\]/.test(page), 'and the blind pick is gone from this screen');
+  is(
+    /const face = mine\.find\(\(p\) => live\.includes\(p\.id\) && p\.media\?\.length\)/.test(page),
+    'and the face of the run is the post that is PUBLISHING, with the newest one only as the fallback',
+  );
 }
 
 /* ══════════ 2b. THE SHEET: ONE HOUR, AND IT SAVES BEFORE IT SAYS SO ════ */
@@ -271,7 +306,16 @@ async function main(): Promise<void> {
           );
           pills.push(((t.querySelector('.anxt-pill') || { textContent: '' }).textContent || '').trim());
         }
+        /* THE VIDEO COVER, MEASURED: videoWidth is non-zero only once the
+           browser has a frame to show. An empty box reads 0 here — which is
+           exactly what the owner saw. */
+        const vids = Array.prototype.slice.call(document.querySelectorAll('.anxt-pic video')) as HTMLVideoElement[];
         return {
+          videos: vids.length,
+          videoPainted: vids.filter((v) => v.videoWidth > 0).length,
+          videoSrcHasFrame: vids.filter((v) => v.getAttribute('src')!.indexOf('#t=') > -1).length,
+          plays: document.querySelectorAll('.anxt-play').length,
+          images: document.querySelectorAll('.anxt-pic img').length,
           count: tiles.length,
           rows: Object.keys(tops).map((k) => tops[k]),
           over: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -291,6 +335,14 @@ async function main(): Promise<void> {
          the two endings the finished-round pill is about — a round that
          completed having lost a little, and one that published nothing. */
       eq(seen.count, 6, `${w}: every fixture campaign is drawn at once`);
+      /* One fixture carries a real mp4 and one a real image — see coverFor()
+         in mount-tile.tsx. Before 03.12.2026 every fixture passed media={null}
+         and this whole branch of the component was unmeasured. */
+      eq(seen.videos, 1, `${w}: the video cover is drawn`);
+      eq(seen.videoSrcHasFrame, 1, `${w}: and asks for a frame (#t=), without which iOS paints an empty box`);
+      eq(seen.videoPainted, 1, `${w}: and the browser really has a frame for it — 0 here is the white square he reported`);
+      eq(seen.plays, 1, `${w}: with a play mark over it, and only over it`);
+      eq(seen.images, 1, `${w}: and the image cover is drawn as an image`);
       eq(seen.over, false, `${w}: the grid widened the page`);
       eq(seen.small, 0, `${w}: a control under the 40px floor`);
       is(seen.targets >= 20, `${w}: the measurement found the controls (${seen.targets})`);

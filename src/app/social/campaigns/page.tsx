@@ -9,6 +9,7 @@ import { CampaignHoursSheet } from '@/components/social/CampaignHoursSheet';
 import { QueueTunerSheet } from '@/components/social/QueueTunerSheet';
 import { CampaignCommentSheet, runLabelOf, useLastRunScope } from '@/components/social/CampaignCommentSheet';
 import { CampaignPostsSheet } from '@/components/social/CampaignPostsSheet';
+import { coverOf } from '@/components/social/PostCover';
 import { SocialShell } from '@/components/social/SocialShell';
 import {
   Button,
@@ -1356,13 +1357,38 @@ export default function CampaignsPage() {
             {visible.map((c) => {
               const state = stateOf(c);
               const mine = posts.filter((p) => p.campaign_id === c.id);
+              /*
+               * ─── THE FACE OF THE RUN IS THE POST THAT IS PUBLISHING ────
+               *
+               *   "למה הריבוע צבוע בלבן ולא בתמונה של / סרטון שמתפרסם"
+               *
+               * It used to be "the first post of this run that has any media
+               * at all", in updated_at order — which is the post last EDITED,
+               * not the post going out. On a run holding two posts those are
+               * different posts, and after a swap they are different by
+               * definition. `livePostsOf` reads which post the queue is
+               * actually waiting on, off rows this screen already has, so the
+               * square shows what the groups are about to receive.
+               *
+               * The old rule stays as the fallback, for a round between its
+               * rounds with nothing waiting: then there is no publishing post
+               * to prefer and the newest one is the honest answer.
+               */
+              const live = livePostsOf(c);
+              const face = mine.find((p) => live.includes(p.id) && p.media?.length) ?? mine.find((p) => p.media?.length) ?? null;
               return (
                 <CampaignTile
                   key={c.id}
                   campaign={c}
                   ordinal={ordinals[c.id] ?? 1}
                   state={state}
-                  media={mine.find((p) => p.media?.length)?.media?.[0] ?? null}
+                  /* coverOf, NOT media[0]: the first IMAGE and failing that
+                     whatever exists — the rule PostCover, the content grid
+                     and the quick-publish sheet all follow. This line was the
+                     only place in the product that picked blindly, so a post
+                     whose first item is a video drew a <video> here and its
+                     picture everywhere else. */
+                  media={coverOf(face?.media)}
                   /* The groups this round really writes to — the distinct
                      targets of its own queue, which is the number the card
                      beside it has always printed. */
@@ -1415,6 +1441,10 @@ export default function CampaignsPage() {
             const ended: 'stopped' | 'completed' | null =
               state.state === 'stopped' || state.state === 'completed' ? state.state : null;
             const mine = posts.filter((p) => p.campaign_id === c.id);
+            /* The same face the grid tile shows — the post that is publishing,
+               and the newest one only when nothing is waiting. */
+            const live = livePostsOf(c);
+            const face = mine.find((p) => live.includes(p.id) && p.media?.length) ?? mine.find((p) => p.media?.length) ?? null;
             return (
               <CampaignCard
                 key={c.id}
@@ -1429,7 +1459,7 @@ export default function CampaignsPage() {
                 defaultOpen={i === 0}
                 /* The cover of the run's post, and the next group's own
                    picture — both already loaded, neither was being shown. */
-                media={mine.find((p) => p.media?.length)?.media ?? null}
+                media={face?.media ?? null}
                 nextTargetImage={state.upcoming.find((r) => r.target?.image_url)?.target?.image_url ?? null}
                 hasPost={mine.length > 0}
                 postCount={mine.length}

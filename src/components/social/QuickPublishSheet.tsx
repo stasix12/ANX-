@@ -15,6 +15,7 @@ import {
 } from '@/lib/social/library';
 import { agree, counted, formatDayMonthHe, formatInstantHe, zonedDateISO, zonedToUtc } from '@/lib/social/time';
 import { Stamp } from './DateTime';
+import { coverOf } from './PostCover';
 import type { MediaItem } from '@/lib/social/types';
 import { SchedulePlanPreview, type SchedulePlan } from './SchedulePicker';
 import { MIN_GAP_SECONDS, gapChoiceLabel } from '@/lib/social/campaign-schedule';
@@ -237,7 +238,7 @@ export function QuickPublishSheet({
 
   const post = item.post;
   const media = post.media as MediaItem[];
-  const cover = media.find((m) => m.kind === 'image') ?? media[0] ?? null;
+  const cover = coverOf(media);
   const postTitle = post.title || post.base_text.slice(0, 60) || 'ללא כותרת';
   /*
    * ─── THE POST ITSELF IS NOT OURS TO REWRITE ─────────────────────────────

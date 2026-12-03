@@ -7,6 +7,7 @@ import type { LibraryPost } from '@/lib/social/library';
 import { agree, formatDayMonthHe } from '@/lib/social/time';
 import type { MediaItem } from '@/lib/social/types';
 import { Badge, Button, OverflowMenu, type MenuAction } from './ui';
+import { coverOf } from './PostCover';
 
 /** m:ss, from the file the browser already has the header of. */
 function clock(seconds: number): string {
@@ -63,7 +64,7 @@ export function ContentCard({
    * `find(kind === 'image')` alone is the bug this grid exists to fix — a
    * video-only post then has no subject at all.
    */
-  const cover = media.find((m) => m.kind === 'image') ?? media[0] ?? null;
+  const cover = coverOf(media);
   /*
    * What KIND of post this is, said in one word instead of left for the
    * thumbnail to imply. Read straight off the media that is already loaded —

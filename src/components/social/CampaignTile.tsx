@@ -209,9 +209,36 @@ export function CampaignTile({
   /* ONE PICTURE, TWO WRAPPERS. Written once so the button and the plain span
      can never drift into drawing a different cover — the box, the radius and
      the object-fit are the class's, which is why only the wrapper changes. */
+  /*
+   * ─── 03.12.2026 · A VIDEO HAS TO PAINT A FRAME ────────────────────────
+   *
+   *   "שיניתי פוסט בפרסומת רוסים למה הריבוע צבוע בלבן ולא בתמונה של /
+   *    סרטון שמתפרסם"
+   *
+   * `#t=0.1` AND A PLAY MARK, which is what PostCover has drawn since it was
+   * written and this tile never did. preload="metadata" fetches the header
+   * only; without a time fragment iOS Safari has no frame to show and paints
+   * the box EMPTY — a white square where the owner's advert should be, on the
+   * screen he actually opens. The fragment asks for a tenth of a second in,
+   * which is enough for a frame and still only the header plus one keyframe.
+   *
+   * AND THE PLAY MARK STAYS WHATEVER HAPPENS, for the case the frame still
+   * does not paint: a video then reads as a video rather than as a picture
+   * that failed to load. PostCover's own note says the same — "never a stock
+   * image standing in for the owner's video".
+   */
   const cover =
     media?.kind === 'video' ? (
-      <video aria-hidden src={media.url} muted playsInline preload="metadata" />
+      <>
+        <video aria-hidden src={`${media.url}#t=0.1`} muted playsInline preload="metadata" />
+        <span aria-hidden className="anxt-play">
+          <span>
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5.5v13l11-6.5z" />
+            </svg>
+          </span>
+        </span>
+      </>
     ) : media ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img aria-hidden src={media.url} alt="" loading="lazy" />

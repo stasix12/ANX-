@@ -36,7 +36,7 @@ import {
   TrophyIcon,
 } from '@/components/icons';
 import { CampaignSchedulePanel } from './CampaignSchedulePanel';
-import { PostCover } from './PostCover';
+import { PostCover, coverOf } from './PostCover';
 import { Badge, Button, ButtonLink, OverflowMenu, TONE_FILL, type MenuAction, type Tone } from './ui';
 
 /**
@@ -1187,7 +1187,7 @@ function Stat({ value, label, icon, tone }: { value: number; label: string; icon
 
 /** Same rule as the library card: the first IMAGE, and failing that whatever
     media exists — picking media[0] blindly leaves a post whose first item is a
-    video looking different here than it does in the library. */
-function cover(media?: MediaItem[] | null): MediaItem | null {
-  return (media ?? []).find((m) => m.kind === 'image') ?? (media ?? [])[0] ?? null;
-}
+    video looking different here than it does in the library. ONE COPY NOW,
+    in PostCover: this file held the third of four, and the campaigns grid
+    held none at all, which is how its tile came up white over a video. */
+const cover = coverOf;

@@ -13,8 +13,26 @@ import type { MediaItem } from '@/lib/social/types';
  * frame instead of a black box. If it does not paint, the neutral tile and the
  * play mark remain — never a stock image standing in for the owner's video.
  */
+/**
+ * ─── WHICH ITEM OF A POST IS ITS FACE ────────────────────────────────────
+ *
+ *   "שיניתי פוסט בפרסומת רוסים למה הריבוע צבוע בלבן ולא בתמונה של / סרטון
+ *    שמתפרסם"                                                03.12.2026
+ *
+ * THE RULE ITSELF, EXPORTED — because it was written out four times (here,
+ * CampaignCard, ContentCard, QuickPublishSheet) and the fifth place did not
+ * write it at all: the campaigns screen handed its grid tile `media[0]`. A
+ * post whose first item is a VIDEO therefore showed as a video there and as
+ * its image everywhere else, which is exactly what the comment under this
+ * one has warned about since it was written. Four copies of a rule is how a
+ * fifth place comes to have none.
+ */
+export function coverOf(media?: MediaItem[] | null): MediaItem | null {
+  return (media ?? []).find((m) => m.kind === 'image') ?? (media ?? [])[0] ?? null;
+}
+
 export function PostCover({ media, className = 'h-28 w-28' }: { media?: MediaItem[] | null; className?: string }) {
-  const cover = (media ?? []).find((m) => m.kind === 'image') ?? (media ?? [])[0] ?? null;
+  const cover = coverOf(media);
   if (!cover) return null;
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-xl bg-ink-800 ${className}`}>

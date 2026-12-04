@@ -449,7 +449,14 @@ async function main(): Promise<void> {
        * token, or a theme change leaves this card behind.
        */
       const css = readFileSync(new URL('../../src/app/globals.css', import.meta.url), 'utf8');
-      const block = css.slice(css.lastIndexOf('THE ANX ASSISTANT'));
+      /* COMMENTS STRIPPED FIRST, as every other negative assertion in this
+         repo does (§ further down this file reads `code` the same way). A
+         note that says WHICH colour a token resolves to — "--color-ink-900
+         is #ffffff in the theme /social runs in" — is the reason a reader
+         can check the token without opening the palette, and it paints
+         nothing. Scanning it as if it were a declaration made the guard
+         report the comment and not the card. */
+      const block = css.slice(css.lastIndexOf('THE ANX ASSISTANT')).replace(/\/\*[\s\S]*?\*\//g, '');
       const hexes = [...block.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]).filter((h) => h !== '#1877f2' && h !== '#fff');
       eq(hexes, [], `every colour on the card comes from a theme token — found ${hexes.join(', ')}`);
     }

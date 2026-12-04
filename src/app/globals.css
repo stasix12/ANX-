@@ -3768,12 +3768,37 @@ button.anxt-picbtn { padding: 0; position: relative; cursor: pointer; }
    exception is measured and deliberate — see the 520px rule at the end of
    this block, where the chip alone takes a second line rather than print two
    letters of a six-letter week. */
-.anxt-foot { display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+.anxt-foot { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+/* ── 04.12.2026 · THE SENTENCE TAKES THE LINE, AT EVERY WIDTH ────────────
+ *
+ *   "איפה שרשום 11:00, שיהיה רשום הקמפיין יפורסם כל יום בשעה 11:00."
+ *
+ * The chip used to share the row above 520 and take its own line below it,
+ * because a chip of five marks was 119px and could be squeezed. A SENTENCE
+ * CANNOT BE SQUEEZED: "הקמפיין יפורסם כל יום בשעה 11:00" measures about 200
+ * and its Russian about 290, against the 120 the row has left beside four
+ * controls on a two-column desk layout. So the one measured exception
+ * becomes the rule — `order: 9` puts it under the controls wherever it is
+ * drawn, and `flex: 1 0 100%` gives it the whole width, which is also what
+ * the owner's own reference draws on a phone. */
+/* The words between the days and the hour. `nowrap` per part rather than on
+   the line: a sentence that has to break breaks BETWEEN its parts, never
+   through "בשעה". */
+.anxt-whensay { flex: none; white-space: nowrap; }
 
 /* when it publishes */
 .anxt-when {
+  /* The whole width, under the controls, at every width — see the note on
+     .anxt-foot above. */
+  order: 9;
+  flex: 1 0 100%;
   display: flex;
   align-items: center;
+  /* WRAPS BETWEEN ITS PARTS. Each part of the sentence is nowrap, and the
+     line it sits on is the card's full width, so the only way a long
+     Russian lead can land is on a second line of its own row — never cut,
+     and never pushing the row wider than the card. */
+  flex-wrap: wrap;
   gap: 3px;
   min-width: 0;
   font-size: clamp(11px, 3vw, 12px);
@@ -3781,23 +3806,22 @@ button.anxt-picbtn { padding: 0; position: relative; cursor: pointer; }
   color: var(--color-mist-100);
 }
 .anxt-when svg { flex: none; width: 13px; height: 13px; color: var(--color-brand-400); }
-.anxt-days { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* lowercase BECAUSE THE DAYS ARE NOW INSIDE A SENTENCE. "כל יום" is a label
+   of its own on other screens and its Russian is capitalised for those —
+   "Каждый день" — which read as a new sentence in the middle of this one:
+   "Кампания публикуется Каждый день в 08:00". The dictionary entry is shared
+   and stays as it is; the case is this line's own business. Hebrew has no
+   case and is untouched, and a Russian week reads "вс,пн,вт" here. */
+.anxt-days { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: lowercase; }
 .anxt-hour { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* The divider the reference draws between the days and the hour. A border on
-   an empty span rather than a "|" character, so it sits where the two groups
-   meet whatever the words beside it measure. */
-.anxt-sep {
-  flex: none;
-  width: 1px;
-  height: 15px;
-  margin: 0 2px;
-  background: var(--color-ink-700);
-}
+/* The hairline that used to stand between the days and the hour went with
+   the chip on 04.12.2026: a sentence does not need a divider inside it. */
 /* The same line, as a button — "ימים ושעות". Blue wash and a blue hairline,
    which is what the brief asks for and what every soft control on this
    screen already wears. */
+/* No `flex` here: .anxt-when above owns the row this sits on, and a second
+   declaration later in the file would quietly win over it. */
 .anxt-whenbtn {
-  flex: 1 1 auto;
   min-width: 0;
   min-height: 40px;
   padding: 5px 7px;
@@ -3808,48 +3832,119 @@ button.anxt-picbtn { padding: 0; position: relative; cursor: pointer; }
 }
 .anxt-whenbtn:disabled { opacity: 0.6; }
 
-.anxt-switch {
-  flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  place-items: center;
-  width: 44px;
-  height: 40px;
-  background: none;
-  border: 0;
-}
-.anxt-swtrack {
-  display: block;
-  width: 44px;
-  height: 25px;
+/* ─── 04.12.2026 · כפתור ההדלקה, לפי הפרומט העיצובי ─────────────────────
+ *
+ *   "פרומט עיצובי מחייב לכפתור ההדלקה."
+ *
+ * A TRACK AND A KNOB SAY NOTHING. What stood here was 44×25 of blue with a
+ * disc on it — the same shape as the two sliders in הגדרות — and a person
+ * looking at a card had to know in advance that the disc on the right meant
+ * the campaign was publishing. The reference draws the control as two halves
+ * in words: the live one filled green with the disc against the outer edge,
+ * the other grey beside it. It says what the campaign IS and what it WOULD
+ * BE, without being touched.
+ *
+ * GREEN IS THE STATUS COLOUR THIS CARD ALREADY USES. The pill above it says
+ * "פעיל" in --color-success-400 with white words, and contrast.test.ts
+ * carries that pair at 5.7; the switch is the same statement about the same
+ * thing, so it is the same green rather than a second answer in brand blue.
+ * Blue on this card means a destination — the pencil, the chart, the day
+ * line — and this control is the only one that changes what the account
+ * does.
+ *
+ * 44 AND NOT 37. The reference's own container measures about 37 CSS px, and
+ * every control in this product has a 40px floor that campaign-tile.test.ts
+ * measures at four widths. 44 clears it with the two pixels that a box asked
+ * for exactly 40 loses to sub-pixel rounding (39.98 failed this suite once
+ * already).
+ */
+.anxt-pow {
+  /* GROWS TO ITS WORDS AND NO FURTHER. `1 1 auto` was measured at 1280 and
+     the pill swallowed every spare pixel of a two-column card — 300px of
+     green for two words. The free space belongs to the row, not to this
+     control, and .anxt-stats below hands it to the gap before the chart
+     button so the ends of the row stay where the reference draws them. */
+  flex: 0 1 auto;
+  min-width: 132px;
+  display: flex;
+  align-items: center;
+  /* SPACE BETWEEN, NOT TWO EQUAL HALVES. Equal halves were measured and the
+     off one lost: it carries a word, a glyph AND the disc while the live one
+     carries a word and the disc, so an even split gave both 60px where one
+     of them needed 63 in Hebrew and 111 in Russian, and the words spilled
+     over the pill's own edge. Each half takes what its words take, and the
+     space the control has over them falls between the two — which is also
+     how the reference draws it, with the live half the wider of the two. */
+  justify-content: space-between;
+  gap: 2px;
+  height: 44px;
+  padding: 4px;
   border-radius: 999px;
-  background: var(--color-ink-700);
-  transition: background 140ms ease;
+  border: 1px solid var(--color-ink-700);
+  background: var(--color-ink-800);
+  cursor: pointer;
 }
-.anxt-switch[data-on="yes"] .anxt-swtrack { background: var(--color-brand-500); }
-.anxt-swknob {
-  display: block;
-  width: 19px;
-  height: 19px;
-  margin: 3px;
+.anxt-powside {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+  padding: 0 3px;
+  border-radius: 999px;
+  font-size: clamp(11px, 3vw, 12.5px);
+  font-weight: 800;
+  white-space: nowrap;
+  /* The half that is NOT the state: readable, and plainly not the one that
+     is on. mist-500 on ink-800 is the fine-print pair contrast.test.ts
+     already measures. */
+  color: var(--color-mist-500);
+  transition: background 150ms ease, color 150ms ease;
+}
+.anxt-powoff svg { flex: none; width: 14px; height: 14px; }
+/*
+ * THE DISC IS WHITE AND IT IS LITERAL. --color-ink-900 is #ffffff in the
+ * theme /social runs in, which is what the reference draws, and it stays the
+ * lightest surface in any theme — the same token the switch it replaces used
+ * for its knob.
+ *
+ * ONE PER HALF, SHOWN ONLY ON THE LIVE ONE, which is how the disc ends up
+ * against the outer edge of the control in both states without a transform:
+ * the halves are mirrored, so "last child of the half at the inline end" and
+ * "first child of the half at the inline start" are both the outside. The
+ * knob this replaces used translateX and had to be written out four times to
+ * mirror itself for Russian, and still pushed the Russian disc 16px off its
+ * own track once.
+ */
+.anxt-powknob {
+  display: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
   background: var(--color-ink-900);
-  /* ON PARKS AT THE RIGHT END OF THE TRACK, which is what the reference
-     draws: a blue track with the white knob against its right edge.
-     WRITTEN OUT BECAUSE translateX CANNOT MIRROR ITSELF. The knob rests at
-     the track's inline START — the right in Hebrew, the left in Russian — so
-     the same offset moves it in opposite directions. Hebrew: OFF slides 19px
-     to the left, ON sits still. Russian: OFF sits still, ON slides 19px to
-     the right. Both end with the knob on the right while it is running, and
-     with it inside its own track: the single rule this replaces pushed the
-     Russian knob 16px past the track, onto the speed control beside it. */
-  transform: translateX(-19px);
-  transition: transform 140ms ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
 }
-.anxt-switch[data-on="yes"] .anxt-swknob { transform: translateX(0); }
-html[dir='ltr'] .anxt-swknob { transform: translateX(0); }
-html[dir='ltr'] .anxt-switch[data-on="yes"] .anxt-swknob { transform: translateX(19px); }
-.anxt-switch:disabled { opacity: 0.55; }
+.anxt-pow[data-on="yes"] .anxt-powon {
+  background: var(--color-success-400);
+  color: var(--color-on-state);
+}
+/* The off state is a FILL TOO, not an absence: a control whose only "off"
+   signal is the lack of one reads as broken, which is what this card was
+   reported for. Neutral rather than red — nothing is wrong with a paused
+   campaign. */
+.anxt-pow[data-on="no"] .anxt-powoff {
+  background: var(--color-ink-700);
+  color: var(--color-mist-100);
+}
+.anxt-pow[data-on="yes"] .anxt-powon .anxt-powknob,
+.anxt-pow[data-on="no"] .anxt-powoff .anxt-powknob { display: block; }
+/* The glow the reference draws around the live half. A shadow, so it costs
+   no layout — getBoundingClientRect() is what the measured suite reads. */
+.anxt-pow[data-on="yes"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success-400) 16%, transparent); }
+.anxt-pow:disabled { opacity: 0.55; cursor: default; }
 
 .anxt-pace {
   flex: 0 1 auto;
@@ -3863,8 +3958,10 @@ html[dir='ltr'] .anxt-switch[data-on="yes"] .anxt-swknob { transform: translateX
      to, and campaign-tile.test.ts caught all four of them at 360px. The row
      centres its items, so the two extra pixels are invisible beside the 40px
      icon buttons. */
-  height: 42px;
-  min-width: 88px;
+  /* 44 since 04.12.2026, matching the switch beside it: the pill holds two
+     lines now and the row reads as one band rather than three heights. */
+  height: 44px;
+  min-width: 84px;
   padding: 0 6px;
   border-radius: 12px;
   border: 1px solid var(--color-ink-700);
@@ -3886,6 +3983,38 @@ html[dir='ltr'] .anxt-switch[data-on="yes"] .anxt-swknob { transform: translateX
   font-weight: 800;
   color: var(--color-mist-100);
 }
+/* ─── 04.12.2026 · "מהיר" אינו אומר דבר בלי השם שלו ─────────────────────
+ *
+ *   "איפה שרשום מהיר לרשום קצב פרסום שאני ישדעו בכלל מה זה."
+ *
+ * The pill printed a value with no name — a gauge glyph and the word "מהיר",
+ * which could as easily have been the campaign's own speed, the connection,
+ * or a filter. The name goes ABOVE the value rather than beside it: beside
+ * it costs the row 60px it does not have at 320, and stacked costs nothing —
+ * the pill was already 44 tall for the thumb floor and the two lines measure
+ * 25 of it. */
+.anxt-pacestack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.15;
+}
+.anxt-pacelabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--color-mist-500);
+}
+
+/* The chart button is the far end of the row in the reference, at every
+   width. An auto margin rather than space-between on the row: the controls
+   before it stay packed together, which is also what the reference draws. */
+.anxt-stats { margin-inline-start: auto; }
 
 .anxt-icon {
   flex: none;
@@ -3939,9 +4068,15 @@ html[dir='ltr'] .anxt-switch[data-on="yes"] .anxt-swknob { transform: translateX
  * measured for both languages, and russian-layout checks the same spans it
  * always did.
  */
-@media (max-width: 520px) {
-  .anxt-foot { flex-wrap: wrap; }
-  .anxt-whenbtn { order: 9; flex: 1 0 100%; }
+/* SINCE 04.12.2026 THIS IS NO LONGER A PHONE RULE — see .anxt-when above,
+   which gives the line its own row at every width now that it carries a
+   whole sentence. What stays width-scoped is the SWITCH: with its two words
+   on it, the four controls need about 290px and a 320px phone has 272
+   inside the card, so there the switch takes the row under them rather than
+   pushing the chart button onto a line of its own. "במכשירים צרים מותר
+   לבצע התאמות מינימליות כדי למנוע … חיתוך כפתורים, בלי להסתיר פעולות." */
+@media (max-width: 359px) {
+  .anxt-pow { order: 8; flex: 1 0 100%; }
 }
 
 /* ─── לוג ההצטרפות, בתוך כרטיס הקבוצה הפעילה ──────────────────────────────

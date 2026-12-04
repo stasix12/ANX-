@@ -186,6 +186,72 @@ function hoursText(schedule: CampaignSchedule): string {
   return schedule.start || '08:00';
 }
 
+/**
+ * ─── 04.12.2026 · השורה אומרת מה היא אומרת ────────────────────────────────
+ *
+ *   "איפה שרשום 11:00, שיהיה רשום הקמפיין יפורסם כל יום בשעה 11:00."
+ *
+ * The chip was a calendar, "כל יום", a hairline, a clock and "11:00" — five
+ * marks that a person has to assemble into a sentence themselves, and two of
+ * them were icons standing in for the words. It reads as a sentence now.
+ *
+ * BUILT FROM PARTS, NOT AS ONE STRING, for two reasons that are the same
+ * reason: the days are the only piece that can be long (a custom week of six
+ * separate letters), so they keep the one class the measured suite watches
+ * for a cut, and each fixed phrase stays a dictionary key of its own instead
+ * of a `§ § §` skeleton the Russian cannot answer.
+ *
+ * `בימים` ONLY WHEN THERE IS A LIST. "יפורסם כל יום" is a sentence;
+ * "יפורסם בימים כל יום" is not, and "יפורסם א׳-ה׳" is not either.
+ */
+function scheduleSentence(schedule: CampaignSchedule): {
+  lead: string;
+  days: string | null;
+  mid: string | null;
+  hour: string | null;
+} {
+  const days = daysText(schedule);
+  if (days === 'לא נבחרו ימים') return { lead: t('לא נבחרו ימים לפרסום'), days: null, mid: null, hour: null };
+  /* The window is off: the engine publishes on any day at any hour, and a
+     sentence with "בשעה 08:00" in it would be inventing one. Still four
+     parts rather than one long string — see the line below about what a
+     part is for. */
+  if (!schedule.enabled) {
+    return { lead: t('הקמפיין יפורסם'), days: t('בכל יום'), mid: t('ובכל שעה'), hour: null };
+  }
+  /* t() HERE RATHER THAN INSIDE daysText(), which is the branch above: that
+     helper's "כל יום" is read as a value two lines up, and a translated one
+     would stop matching the moment the app is in Russian. The letters it
+     returns for a custom week are translated per letter, there. */
+  const whole = days === 'כל יום';
+  return {
+    lead: whole ? t('הקמפיין יפורסם') : t('הקמפיין יפורסם בימים'),
+    days: whole ? t('כל יום') : days,
+    mid: t('בשעה'),
+    hour: hoursText(schedule),
+  };
+}
+
+/**
+ * THE SENTENCE, AS SPANS — one line, four parts, each one a box of its own.
+ *
+ * `.anxt-days` and `.anxt-hour` keep the classes campaign-tile.test.ts sweeps
+ * for a cut, and the words around them join that sweep: the sentence is the
+ * part of this card a person reads rather than recognises, and half a
+ * sentence is worse than the chip it replaced.
+ */
+function WhenWords({ schedule }: { schedule: CampaignSchedule }) {
+  const said = scheduleSentence(schedule);
+  return (
+    <>
+      <span className="anxt-whensay">{said.lead}</span>
+      {said.days ? <span className="anxt-days" title={said.days}>{said.days}</span> : null}
+      {said.mid ? <span className="anxt-whensay">{said.mid}</span> : null}
+      {said.hour ? <span className="anxt-hour" dir="ltr">{said.hour}</span> : null}
+    </>
+  );
+}
+
 export function CampaignTile({
   campaign,
   ordinal,
@@ -442,19 +508,7 @@ export function CampaignTile({
               <rect x="3" y="5" width="18" height="16" rx="3" />
               <path d="M3 10h18M8 3v4M16 3v4" />
             </svg>
-            {/* `title` BECAUSE THIS ONE CAN STILL CLIP. Up to 520 the chip
-                has a line to itself and nothing is cut; above it the row is
-                the reference's single line, and a custom week of six separate
-                days can still end in an ellipsis there. The hour never
-                shrinks, so what a cut costs is the days, and the title hands
-                them back on hover and on a long press. */}
-            <span className="anxt-days" title={daysText(schedule)}>{daysText(schedule)}</span>
-            <span className="anxt-sep" aria-hidden />
-            <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <circle cx="12" cy="12" r="8.6" />
-              <path d="M12 7.6V12l3 1.8" />
-            </svg>
-            <span className="anxt-hour" dir="ltr">{hoursText(schedule)}</span>
+            <WhenWords schedule={schedule} />
           </button>
         ) : (
           <p className="anxt-when">
@@ -462,13 +516,7 @@ export function CampaignTile({
               <rect x="3" y="5" width="18" height="16" rx="3" />
               <path d="M3 10h18M8 3v4M16 3v4" />
             </svg>
-            <span className="anxt-days" title={daysText(schedule)}>{daysText(schedule)}</span>
-            <span className="anxt-sep" aria-hidden />
-            <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <circle cx="12" cy="12" r="8.6" />
-              <path d="M12 7.6V12l3 1.8" />
-            </svg>
-            <span className="anxt-hour" dir="ltr">{hoursText(schedule)}</span>
+            <WhenWords schedule={schedule} />
           </p>
         )}
 
@@ -499,14 +547,56 @@ export function CampaignTile({
           רגיל" on one line, which is exactly what russian-rendered.test.ts
           calls a half-translated sentence.
         */}
-        <p className="anxt-pace" aria-label={`${t('מהירות פרסום')}: ${profile ? t(profile.label) : t('לא נבחר')}`}>
+        {/*
+          ─── 04.12.2026 · ומה "מהיר" בכלל אומר ────────────────────────────
+
+            "איפה שרשום מהיר לרשום קצב פרסום שאני ישדעו בכלל מה זה."
+
+          The pill printed the VALUE alone — "מהיר", "רגיל" — with nothing
+          naming what it is the value of. The word was already in the aria
+          label, where only a screen reader ever met it; the sighted owner
+          got one adjective floating between a pencil and a switch.
+
+          STACKED, NOT JOINED BY A DOT. "קצב פרסום: מהיר" on one line is
+          about 110px in Hebrew and half as much again in Russian, and this
+          row has four controls on it at 360. The label above the value is
+          the shape this product already uses wherever a figure needs naming
+          (Fact on the campaign screen, the three figures in the box above),
+          and it costs the row nothing.
+        */}
+        <p className="anxt-pace" aria-label={`${t('קצב פרסום')}: ${profile ? t(profile.label) : t('לא נבחר')}`}>
           <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 21a9 9 0 1 1 9-9" />
             <path d="m12 12 4.5-3" />
           </svg>
-          <span dir="auto" className="anxt-pacename">{profile ? profile.label : t('לא נבחר')}</span>
+          <span className="anxt-pacestack">
+            <span dir="auto" className="anxt-pacelabel">{t('קצב פרסום')}</span>
+            <span dir="auto" className="anxt-pacename">{profile ? profile.label : t('לא נבחר')}</span>
+          </span>
         </p>
 
+        {/*
+          ─── 04.12.2026 · מתג ההדלקה, לפי הפרומט העיצובי ──────────────────
+
+            "פרומט עיצובי מחייב לכפתור ההדלקה."
+
+          THE WORDS ARE THE POINT. It was a bare track and a knob — the same
+          shape as the two sliders in הגדרות, with nothing on it saying what
+          it switches or which way is on. The reference draws both states in
+          words, side by side: the live half filled, carrying the knob, and
+          the other half greyed beside it, so the control says what it IS and
+          what it WOULD BE without being touched.
+
+          GREEN, NOT BRAND BLUE, and only here. Every other blue on this card
+          is a destination — the pencil, the chart, the day chip — and this
+          is the one control that changes whether the account publishes at
+          all. The reference gives it the status colour the pill above it
+          already uses for "פעיל", which is the same answer this card gives
+          twice now instead of two different ones.
+
+          data-on CARRIES THE STATE, as it did, so the CSS owns the whole
+          appearance and this file owns none of it.
+        */}
         <button
           type="button"
           role="switch"
@@ -514,15 +604,31 @@ export function CampaignTile({
           aria-label={`פרסום בקמפיין "${keep(campaign.name)}"`}
           disabled={busy || (running ? !onPause : !onResume)}
           onClick={() => (running ? onPause?.() : onResume?.())}
-          className="anxt-switch"
+          className="anxt-pow"
           data-on={running ? 'yes' : 'no'}
         >
-          <span aria-hidden className="anxt-swtrack">
-            <span aria-hidden className="anxt-swknob" />
+          {/* THE ORDER IS THE REFERENCE'S, and it is the order of the
+              language: the live half sits at the inline START — the right in
+              Hebrew, the left in Russian — with the knob against the outer
+              edge of the control, and the other half beside it. Each half
+              carries its own knob and only the live one shows it, so the
+              disc is always at the end the state is on and the switch reads
+              as a switch in both states rather than only in one. */}
+          <span aria-hidden className="anxt-powside anxt-powon">
+            <span className="anxt-powknob" />
+            {t('דולק')}
+          </span>
+          <span aria-hidden className="anxt-powside anxt-powoff">
+            {t('כבוי')}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M12 4v8" />
+              <path d="M18.4 7.6a9 9 0 1 1-12.8 0" />
+            </svg>
+            <span className="anxt-powknob" />
           </span>
         </button>
 
-        <Link className="anxt-icon" href={statsHref} aria-label={`סטטיסטיקה לקמפיין "${keep(campaign.name)}"`}>
+        <Link className="anxt-icon anxt-stats" href={statsHref} aria-label={`סטטיסטיקה לקמפיין "${keep(campaign.name)}"`}>
           <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M5 19V11M12 19V5M19 19v-6" />
           </svg>

@@ -110,6 +110,28 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
    */
   is(/#t=0\.1/.test(tile), 'a video cover asks for a frame — without #t=0.1 iOS paints an empty box');
   is(/anxt-play/.test(tile), 'and carries a play mark, so a video still reads as a video if the frame does not paint');
+
+  /*
+   * ─── 04.12.2026 · שלושת השינויים שהוא ביקש בכרטיס ─────────────────────
+   *
+   *   "פרומט עיצובי מחייב לכפתור ההדלקה, איפה שרשום מהיר לרשום קצב פרסום
+   *    שאני ישדעו בכלל מה זה. איפה שרשום 11:00, שיהיה רשום הקמפיין יפורסם
+   *    כל יום בשעה 11:00."
+   *
+   * Three separate complaints with one root: the row was drawn in symbols —
+   * a bare track, a value with no name, a calendar and a clock — and a
+   * person had to already know what each one meant. All three are words
+   * now. Pinned at the source as well as measured below, because the fix is
+   * the WORDS and a silent return to glyphs would still measure fine.
+   */
+  is(/role="switch"/.test(tile), 'the on/off control is still a switch to a screen reader');
+  is(/t\('דולק'\)/.test(tile) && /t\('כבוי'\)/.test(tile), 'and says both of its states out loud, in the owner’s own two words');
+  is(!/anxt-switch/.test(tile), 'the bare track it replaces is gone');
+  is(/anxt-pacelabel/.test(tile) && /t\('קצב פרסום'\)/.test(tile), 'the pace carries its own name over the value — "שאני ישדעו בכלל מה זה"');
+  is(!/מהירות פרסום/.test(tile), 'and the name is his, not the one the settings screen uses for the picker');
+  is(/t\('הקמפיין יפורסם'\)/.test(tile), 'the schedule line opens as a sentence about the campaign');
+  is(/anxt-days/.test(tile) && /anxt-hour/.test(tile), 'with the days and the hour still their own boxes, so a long week can be cut without taking the sentence with it');
+  is(!/anxt-sep/.test(tile), 'and the hairline between them is gone — a sentence needs no divider');
 }
 
 /* ══════════ 2. THE PAGE KEEPS BOTH VIEWS ══════════════════════════════ */
@@ -297,7 +319,16 @@ async function main(): Promise<void> {
              foot that may shrink, and with the five controls on one line it
              shrank to nothing — 111 assertions stayed green over a chip
              rendered as a bare "א". A cut label is a missing label. */
-          document.querySelectorAll('.anxt-fig span, .anxt-fig b, .anxt-of, .anxt-pctchip, .anxt-pill, .anxt-no, .anxt-days, .anxt-hour'),
+          /* .anxt-powside, .anxt-whensay AND .anxt-pacelabel JOINED ON
+             04.12.2026, and the first of them caught a real one the moment
+             it did: the two halves of the switch were an even split, and
+             the half carrying a word, a glyph and the disc needed 63px of
+             the 60 it was given — in Russian, 111 of 100. They spilled over
+             the pill's own edge rather than being cut, which is why nothing
+             else here saw it. */
+          document.querySelectorAll(
+            '.anxt-fig span, .anxt-fig b, .anxt-of, .anxt-pctchip, .anxt-pill, .anxt-no, .anxt-days, .anxt-hour, .anxt-powside, .anxt-whensay, .anxt-pacelabel, .anxt-pacename',
+          ),
         )) {
           if (e.scrollWidth > e.clientWidth + 1) clipped += 1;
         }
@@ -326,7 +357,46 @@ async function main(): Promise<void> {
            browser has a frame to show. An empty box reads 0 here — which is
            exactly what the owner saw. */
         const vids = Array.prototype.slice.call(document.querySelectorAll('.anxt-pic video')) as HTMLVideoElement[];
+        /* THE WORDS ON THE ROW, read off the rendered page rather than off
+           the source: the switch's two labels and which half is filled, the
+           pace's name, and the schedule as the sentence a person reads. */
+        const pow = Array.prototype.slice.call(document.querySelectorAll('.anxt-pow')).map((b) => {
+          const on = b.getAttribute('data-on');
+          const live = b.querySelector(on === 'yes' ? '.anxt-powon' : '.anxt-powoff') as HTMLElement;
+          const dim = b.querySelector(on === 'yes' ? '.anxt-powoff' : '.anxt-powon') as HTMLElement;
+          const knobs = Array.prototype.slice
+            .call(b.querySelectorAll('.anxt-powknob'))
+            .filter((k) => (k as HTMLElement).getBoundingClientRect().width > 0) as HTMLElement[];
+          const bb = (b as HTMLElement).getBoundingClientRect();
+          const kb = knobs.length === 1 ? knobs[0].getBoundingClientRect() : null;
+          return {
+            on,
+            words: Array.prototype.slice.call(b.querySelectorAll('.anxt-powside')).map((e) => ((e as HTMLElement).textContent || '').trim()),
+            fill: getComputedStyle(live).backgroundColor,
+            dimFill: getComputedStyle(dim).backgroundColor,
+            knobs: knobs.length,
+            knobLive: knobs.length === 1 && live.contains(knobs[0]),
+            /* RTL: on parks against the right edge of the control, off
+               against the left. Russian mirrors both, and russian-layout
+               measures that run. */
+            knobEdge: kb ? Math.round(on === 'yes' ? bb.right - kb.right : kb.left - bb.left) : -1,
+          };
+        });
+        const liveTone = document.querySelector('.anxt-pill[data-tone="live"]');
         return {
+          pow,
+          pillLive: liveTone ? getComputedStyle(liveTone).backgroundColor : '',
+          paceLabels: Array.prototype.slice.call(document.querySelectorAll('.anxt-pacelabel')).map((e) => ((e as HTMLElement).textContent || '').trim()),
+          /* Part by part, joined with the space the flex gap draws: the DOM
+             has no whitespace between the spans, so textContent alone would
+             read "הקמפיין יפורסםכל יוםבשעה08:00". */
+          whens: Array.prototype.slice.call(document.querySelectorAll('.anxt-when')).map((e) =>
+            Array.prototype.slice
+              .call(e.children)
+              .map((c) => ((c as HTMLElement).textContent || '').trim())
+              .filter(Boolean)
+              .join(' '),
+          ),
           videos: vids.length,
           videoPainted: vids.filter((v) => v.videoWidth > 0).length,
           videoSrcHasFrame: vids.filter((v) => v.getAttribute('src')!.indexOf('#t=') > -1).length,
@@ -433,6 +503,67 @@ async function main(): Promise<void> {
         seen.pills,
         ['פעיל', 'פעיל', 'מושהה', 'פעיל', 'הסבב הושלם', 'הסתיים בלי פרסומים'],
         `${w}: three publishing, one held, one finished and one that produced nothing`,
+      );
+
+      /*
+       * ─── 04.12.2026 · THE ROW SAYS WHAT IT DOES ────────────────────────
+       *
+       * Six switches, each carrying BOTH words whatever state it is in, so
+       * the card says what the campaign is and what it would be. The green
+       * is asserted as the SAME green as the "פעיל" pill rather than as a
+       * hex: one statement about one thing, in one colour, and a theme is
+       * free to change what that colour is.
+       */
+      eq(seen.pow.length, 6, `${w}: every campaign carries the switch`);
+      eq(
+        seen.pow.map((p) => p.on),
+        ['yes', 'yes', 'no', 'yes', 'no', 'no'],
+        `${w}: and the switch stands where the round does`,
+      );
+      eq(
+        seen.pow.map((p) => p.words.join('/')),
+        Array(6).fill('דולק/כבוי'),
+        `${w}: both states are written on it, in both positions`,
+      );
+      eq(seen.pow.filter((p) => p.knobs === 1 && p.knobLive).length, 6, `${w}: exactly one disc, and on the half that is the state`);
+      is(
+        seen.pow.every((p) => p.knobEdge >= 0 && p.knobEdge <= 10),
+        `${w}: the disc sits at the end the state is on — got ${seen.pow.map((p) => p.knobEdge).join('/')}`,
+      );
+      eq(
+        seen.pow.filter((p) => p.on === 'yes').map((p) => p.fill),
+        Array(3).fill(seen.pillLive),
+        `${w}: a live switch is the same green as the "פעיל" pill above it`,
+      );
+      is(
+        seen.pow.every((p) => p.fill !== p.dimFill),
+        `${w}: the half that is the state is filled and the other is not`,
+      );
+
+      /*
+       * "איפה שרשום מהיר לרשום קצב פרסום שאני ישדעו בכלל מה זה." The name
+       * is on every tile, not only where the value is unusual.
+       */
+      eq(seen.paceLabels, Array(6).fill('קצב פרסום'), `${w}: the pace says what it is on every card`);
+
+      /*
+       * "איפה שרשום 11:00, שיהיה רשום הקמפיין יפורסם כל יום בשעה 11:00."
+       *
+       * All six read as sentences, and the three shapes are all here: a
+       * whole week, a custom one, and a campaign whose publishing window was
+       * never switched on — which may not claim an hour it does not have.
+       */
+      eq(
+        seen.whens,
+        [
+          'הקמפיין יפורסם כל יום בשעה 08:00',
+          'הקמפיין יפורסם כל יום בשעה 08:00',
+          'הקמפיין יפורסם בכל יום ובכל שעה',
+          'הקמפיין יפורסם בימים א׳,ב׳,ג׳,ד׳,ה׳,ש׳ בשעה 08:00',
+          'הקמפיין יפורסם כל יום בשעה 08:00',
+          'הקמפיין יפורסם כל יום בשעה 08:00',
+        ],
+        `${w}: the schedule reads as a sentence — got ${seen.whens.join(' | ')}`,
       );
 
       const shot = path.join(dir, `grid-${width}.png`);

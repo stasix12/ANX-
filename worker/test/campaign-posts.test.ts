@@ -388,8 +388,16 @@ import { translate } from '../../src/lib/social/i18n';
   is(/className="anxt-pic anxt-picbtn"/.test(tile), 'כריכת הקמפיין היא הפקד, כשיש מי שיפתח');
   is(/\{onPosts \? \(/.test(tile) && /<span className="anxt-pic" aria-hidden>/.test(tile), 'ובלי handler היא התמונה הדקורטיבית שהייתה — אריח שמצויר במקום בלי חלונית לא מאבד דבר');
   is(/postCount > 1 && <b>\{postCount\}<\/b>/.test(tile), 'והמספר על הכריכה מופיע משניים ומעלה, כי בסבב עם פוסט אחד אין מה לספור');
-  const foot = tile.slice(tile.indexOf('<div className="anxt-foot">'), tile.indexOf('{!running && onResume &&'));
-  eq((foot.match(/className="anxt-icon"/g) ?? []).length, 2, 'ושורת הפעולות נשארה בדיוק בשני כפתורי האייקון שהיא נמדדת איתם ב-360/390/430 — פקד שישי שם היה לוקח את רוחבו מצ׳יפ הימים, שהוא היחיד שמותר לו להתכווץ');
+  /* הגבול נקרא מה-DOM ולא מטקסט שהיה פעם בקובץ: הסוגר הזה היה
+     '{!running && onResume &&' — הבאנר שהוסר ב-03.12.2026 — ומאז indexOf
+     החזיר 1-, כלומר הפרוסה נמשכה עד סוף הקובץ וספרה כפתורים שאינם בשורה.
+     בשורה עצמה אין אף <div> פנימי, ולכן הסגירה הראשונה היא שלה. */
+  const footStart = tile.indexOf('<div className="anxt-foot">');
+  is(footStart > -1, 'שורת הפעולות קיימת בקובץ');
+  const foot = tile.slice(footStart, tile.indexOf('</div>', footStart));
+  /* הסיומת פתוחה כי כפתור הסטטיסטיקה נושא מאז 04.12.2026 גם anxt-stats —
+     השוליים שדוחפים אותו לקצה השורה. הספירה היא של הפקדים, לא של האיות. */
+  eq((foot.match(/className="anxt-icon[ "]/g) ?? []).length, 2, 'ושורת הפעולות נשארה בדיוק בשני כפתורי האייקון שהיא נמדדת איתם ב-360/390/430 — פקד שישי שם היה לוקח את רוחבו ממתג ההדלקה או מצ׳יפ הימים, שהם היחידים שמותר להם להתכווץ');
   is(!/anxt-picbtn/.test(foot), 'והדלת החדשה אינה בשורה הזאת בכלל');
 
   /* הכרטיס: שורה בתפריט, ולא פקד על התמונה שלו — התמונה הזאת היא כבר

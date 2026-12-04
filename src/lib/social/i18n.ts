@@ -1452,6 +1452,31 @@ const RU: Record<string, string> = {
   'ידניים': 'ручные',
   'יומיים': 'два дня',
   'כל יום': 'Каждый день',
+
+  /* ── כרטיס הקמפיין: מתג ההדלקה, שם הקצב, ומשפט התזמון (04.12.2026) ──
+   *
+   * THREE OF THESE ARE SHORT ON PURPOSE AND THE RUSSIAN HAS TO STAY SHORT
+   * WITH THEM. They sit inside the tile's one action row, which holds four
+   * controls in 272px on a 320px phone; russian-layout measures that row at
+   * six widths. "Темп" rather than "Темп публикации" for exactly that
+   * reason — the value under it ("Быстро") says what kind of tempo, and a
+   * label that has to be cut off says less than a short one.
+   *
+   * THE SCHEDULE IS A SENTENCE IN PARTS, so the parts have to join up in
+   * Russian too: "Кампания публикуется" + "Каждый день" + "в" + "11:00",
+   * and with the window off, + "Каждый день" + "и в любое время". */
+  /* "Вкл."/"Выкл." AND NOT "Включено"/"Выключено", WHICH WAS MEASURED:
+     the two long forms make the switch 211px wide against the 132 the
+     Hebrew needs, and at 360 that pushed the chart button onto a line of
+     its own and the card from 299px to 354. The short forms are what a
+     Russian switch is labelled with anyway. */
+  'דולק': 'Вкл.',
+  'קצב פרסום': 'Темп',
+  'הקמפיין יפורסם': 'Кампания публикуется',
+  'הקמפיין יפורסם בימים': 'Кампания публикуется по дням',
+  'בכל יום': 'каждый день',
+  'ובכל שעה': 'и в любое время',
+  'לא נבחרו ימים לפרסום': 'Дни публикации не выбраны',
   'לא יצא': 'Не вышло',
   'לטיפול': 'К обработке',
   'ללא שם': 'Без имени',
@@ -2080,7 +2105,11 @@ const RU: Record<string, string> = {
   'המחשב מחובר — פרטי החיבור': 'ПК подключён — сведения о подключении',
   'המחשב לא מחובר — פרטי החיבור': 'ПК не подключён — сведения о подключении',
   'פעיל': 'Активно',
-  'כבוי': 'Выключено',
+  /* Shortened on 04.12.2026 from "Выключено" for the campaign tile's power
+     switch — see 'דולק'. The other two places this word renders are a badge
+     on the target picker and the PC's status chip in the header, where the
+     short form is no less clear and strictly narrower. */
+  'כבוי': 'Выкл.',
   'יציאה מהחשבון': 'Выйти из аккаунта',
   'לצאת מהחשבון?': 'Выйти из аккаунта?',
   'יוצא…': 'Выходим…',

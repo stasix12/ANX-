@@ -1485,7 +1485,12 @@ export default function CampaignsPage() {
                   onPause={() => act(`pause-${c.id}`, () => pauseCampaign(c.id, true), 'הקמפיין נעצר.')}
                   onResume={() => act(`resume-${c.id}`, () => pauseCampaign(c.id, false), 'הקמפיין ממשיך.')}
                   editHref={mine.length ? `/social/posts/${mine[0].id}` : `/social/posts/new?campaign=${c.id}`}
-                  statsHref={`/social/campaigns/${c.id}`}
+                  /* ─── 10.12.2026 · כפתור הגרף פותח את הביצועים ─────────
+                     "שדרוג עמוד ביצועי הקמפיין." הוא הצביע על מסך הבקרה של
+                     הסבב, שהוא המקום שבו מפעילים אותו — השהיה, עצירה, תגובה,
+                     התור שורה-שורה. הביצועים הם מסך משלהם מאז, ומסך הבקרה לא
+                     נגע: הוא שורה בתפריט ⋯ שלמטה. */
+                  statsHref={`/social/campaigns/${c.id}/stats`}
                   /*
                    * ─── כל מה שהיה בכרטיס המורחב, בשורה אחת של תפריט ─────
                    *
@@ -1502,6 +1507,17 @@ export default function CampaignsPage() {
                     ...(state.progress.published > 0
                       ? [{ label: 'תגובה לפרסומים', icon: <MessageIcon className="h-4 w-4" />, onSelect: () => setCommentFor(c) }]
                       : []),
+                    {
+                      /* THE CONTROL CENTRE, which the chart button used to
+                         open — pause, stop, the queue row by row. It is the
+                         card's own first menu row, kept where the card's
+                         rows went. */
+                      label: 'פרטי הקמפיין',
+                      icon: <ClipboardListIcon className="h-4 w-4" />,
+                      onSelect: () => {
+                        window.location.href = `/social/campaigns/${c.id}`;
+                      },
+                    },
                     { label: 'פוסטי הפרסום של הסבב', icon: <ClipboardListIcon className="h-4 w-4" />, onSelect: () => setPostsFor(c) },
                     {
                       label: 'הוסף פוסט',

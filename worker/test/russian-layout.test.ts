@@ -49,6 +49,7 @@ const SCREENS = [
   { m: 'scene', what: 'the dashboard hero and its scenes' },
   { m: 'schedule', what: 'the campaign schedule panel' },
   { m: 'swiper', what: 'the campaign card swiper' },
+  { m: 'stats', what: 'the campaign performance screen' },
   { m: 'tile', what: 'the campaign tile' },
   { m: 'timepick', what: 'the time picker' },
   { m: 'toggle', what: 'the switches' },

@@ -7343,3 +7343,167 @@ export async function addTargetsToQueue(targetIds: string[], opts: { campaignId?
   );
   return inserted.length;
 }
+
+/* ═══════════════ ביצועי הקמפיין — הקריאה ═══════════════════════════════
+ *
+ * "שדרוג עמוד ביצועי הקמפיין · שימוש בנתוני אמת בלבד מתוך מסד הנתונים
+ *  הקיים · אין לספור פרסומים שממתינים לאישור · מניעת ספירה כפולה בעקבות
+ *  ניסיונות חוזרים."                                        10.12.2026
+ *
+ * ─── שעון אחד לשני הפסים, וזה ההחלטה היחידה שיש כאן ─────────────────────
+ *
+ * הצלחה היא status='published' וכישלון הוא status='failed' — שתי העובדות
+ * האלה כתובות ב-status.ts ונקראות ממנו, לא מוכרעות כאן (QUEUE_LIFECYCLE).
+ * אבל לכישלון אין חותמת זמן משלו: ל-social_queue יש published_at ואין
+ * failed_at, ואין finished_at ואין terminal_at. מה שיש הוא step_at
+ * ו-updated_at, ושניהם "הכתיבה האחרונה" — כלומר כל נגיעה מאוחרת בשורה
+ * מזיזה אותם.
+ *
+ * לכן שני הפסים נספרים לפי scheduled_at: העמודה היחידה ששתי התוצאות תמיד
+ * מחזיקות, שאף כתיבה מאוחרת אינה מזיזה, ושהמוצר כבר סופר לפיה — התצוגה
+ * social_campaign_counts סופרת את "היום" בדיוק כך
+ * (supabase/social-latest.sql:1785). פס ירוק ופס אדום שנמדדים בשני שעונים
+ * שונים הם שני גרפים זה על זה: שורה שנכשלה ב-00:10 על משבצת של 23:50
+ * הייתה נופלת ליום אחר מזו שהצליחה לידה. יום אחד, שאלה אחת: "מתוך מה
+ * שתוכנן ליום הזה — מה יצא ומה לא".
+ *
+ * ─── מה לא נספר, ולמה זה בא כמעט בחינם ─────────────────────────────────
+ *
+ * שורה שממתינה לאישור (awaiting_confirmation, manual_pending,
+ * needs_attention, scheduled, paused) ושורה שעובד מחזיק עכשיו (publishing)
+ * אינן הצלחה ואינן כישלון — הן פשוט לא נופלות לאף אחד משני הדליים.
+ * ו'skipped' גם לא: שם נוחתת מניעת הכפילויות, וקריאה לזה "נכשל" הייתה
+ * הופכת הגנה שעבדה לתקלה. היא נספרת בנפרד ומוצגת בחלונית של היום.
+ *
+ * וספירה כפולה אינה אפשרית כאן: ניסיון חוזר אינו יוצר שורה חדשה אלא מעלה
+ * attempts על אותה שורה (worker/social-worker.ts:3757), ושורה אחת מחזיקה
+ * סטטוס אחד. ספירת שורות היא לכן ספירת פרסומים, פעם אחת כל אחד. המשמעות
+ * השנייה: שורה שנכשלה והושקה מחדש חוזרת ל-'scheduled' ו-error מתאפס
+ * (client.ts:3283) — כלומר האדום הוא "מה שנכשל ולא תוקן", מצב נוכחי ולא
+ * היסטוריית ניסיונות. זאת גם התשובה הנכונה לשאלה "כמה נכשלו".
+ *
+ * ─── התקרה של PostgREST, שהמוצר כבר נכווה ממנה פעמיים ───────────────────
+ *
+ * קריאה מחזירה 1000 שורות לכל היותר, וחודש של הבעלים הוא יותר מזה. לכן
+ * הקריאה מדפדפת, ושואלת count מדויק בבקשה הראשונה כדי לדעת אם היא ראתה
+ * הכל. אם לא — שלוש ספירות head מדויקות (שאינן כפופות לתקרה) מתקנות את
+ * המספרים הגדולים, ו-truncated נדלק כדי שהמסך יאמר שהגרף חלקי במקום
+ * להציג חלק ולקרוא לו הכל. "28/28" היה בדיוק זה.
+ */
+export interface PerformanceDay {
+  /** היום בלוח השנה המקומי, YYYY-MM-DD. */
+  date: string;
+  published: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface CampaignPerformance {
+  published: number;
+  failed: number;
+  skipped: number;
+  /** ממתינות לאישור, בתור, או שעובד מחזיק אותן עכשיו — לא הצלחה ולא כישלון. */
+  waiting: number;
+  /** ניסיונות שהוכרעו: הצלחות ועוד כישלונות. הוא המכנה של אחוז ההצלחה. */
+  attempts: number;
+  /** אחוז ההצלחה, או null כשעוד לא הוכרע דבר — אפס מתוך אפס אינו 0%. */
+  rate: number | null;
+  days: PerformanceDay[];
+  /** נקראו פחות שורות ממה שיש: הגרף חלקי והמסך חייב לומר זאת. */
+  truncated: boolean;
+}
+
+const PERF_PAGE = 1000;
+/** 12,000 שורות הן כחמישה חודשים של הסבב הגדול ביותר שלו. */
+const PERF_MAX_PAGES = 12;
+
+export async function readCampaignPerformance(
+  campaignId: string,
+  fromISO: string,
+  toISO: string,
+): Promise<CampaignPerformance> {
+  const days = new Map<string, PerformanceDay>();
+  const bump = (iso: string, key: 'published' | 'failed' | 'skipped') => {
+    const date = zonedDateISO(new Date(iso));
+    const day = days.get(date) ?? { date, published: 0, failed: 0, skipped: 0 };
+    day[key] += 1;
+    days.set(date, day);
+  };
+
+  let published = 0;
+  let failed = 0;
+  let skipped = 0;
+  let waiting = 0;
+  let seen = 0;
+  let total: number | null = null;
+
+  for (let page = 0; page < PERF_MAX_PAGES; page += 1) {
+    const at = page * PERF_PAGE;
+    const res = await db()
+      .from('social_queue')
+      .select('status, scheduled_at', page === 0 ? { count: 'exact' } : undefined)
+      .eq('campaign_id', campaignId)
+      .gte('scheduled_at', fromISO)
+      .lt('scheduled_at', toISO)
+      .order('scheduled_at', { ascending: true })
+      .range(at, at + PERF_PAGE - 1);
+    if (res.error) throw friendlyError(res.error);
+    const rows = (res.data ?? []) as { status: QueueStatus; scheduled_at: string }[];
+    if (page === 0) total = res.count ?? null;
+    for (const row of rows) {
+      seen += 1;
+      if (row.status === 'published') {
+        published += 1;
+        bump(row.scheduled_at, 'published');
+      } else if (row.status === 'failed') {
+        failed += 1;
+        bump(row.scheduled_at, 'failed');
+      } else if (row.status === 'skipped') {
+        skipped += 1;
+        bump(row.scheduled_at, 'skipped');
+      } else {
+        /* כל השאר — ממתין או בטיפול עכשיו. QUEUE_LIFECYCLE הוא הסמכות,
+           ולכן גם ערך שיתווסף למסד מחר ייפול לכאן ולא לאחד הדליים. */
+        waiting += 1;
+      }
+    }
+    if (rows.length < PERF_PAGE) break;
+  }
+
+  const truncated = total !== null && seen < total;
+  if (truncated) {
+    /* הספירות הגדולות מדויקות גם כשהגרף חלקי: head לא מחזיר שורות ואינו
+       כפוף לתקרה. הגרף עצמו נשאר מה שנקרא, והמסך אומר זאת. */
+    const exact = async (status: QueueStatus): Promise<number> => {
+      const res = await db()
+        .from('social_queue')
+        .select('id', { count: 'exact', head: true })
+        .eq('campaign_id', campaignId)
+        .eq('status', status)
+        .gte('scheduled_at', fromISO)
+        .lt('scheduled_at', toISO);
+      if (res.error) throw friendlyError(res.error);
+      return res.count ?? 0;
+    };
+    published = await exact('published');
+    failed = await exact('failed');
+    skipped = await exact('skipped');
+    /* AND THE WAITING COUNT WITH THEM, FROM THE TOTAL — otherwise it alone
+       stays the partial number the pages happened to see, printed beside
+       three exact ones. It costs no request: `total` is the exact count the
+       first page already asked for. */
+    waiting = Math.max(0, (total ?? 0) - published - failed - skipped);
+  }
+
+  const attempts = published + failed;
+  return {
+    published,
+    failed,
+    skipped,
+    waiting,
+    attempts,
+    rate: attempts > 0 ? (published / attempts) * 100 : null,
+    days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    truncated,
+  };
+}

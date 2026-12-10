@@ -479,9 +479,18 @@ export default function CampaignControlCenter() {
     <SocialShell
       title={campaign.name}
       headerAction={
-        <ButtonLink href={`/social/posts/new?campaign=${campaign.id}`}>
-          + פוסט
-        </ButtonLink>
+        /* ─── 10.12.2026 · והדלת לביצועים ─────────────────────────────────
+           The performance screen is new and this screen is where a person
+           already is when they ask how the round is doing. One link, beside
+           the button that was here; nothing else on this screen moves. */
+        <span className="flex items-center gap-2">
+          <ButtonLink href={`/social/campaigns/${campaign.id}/stats`} variant="secondary">
+            ביצועים
+          </ButtonLink>
+          <ButtonLink href={`/social/posts/new?campaign=${campaign.id}`}>
+            + פוסט
+          </ButtonLink>
+        </span>
       }
       paused={control?.paused ?? null}
       onControlChanged={load}

@@ -4306,3 +4306,280 @@ html[dir='ltr'] .anx-ru-wrap {
 html[dir='ltr'] .anx-ru-rows {
   flex-wrap: wrap;
 }
+
+/* ═══════════════ ביצועי הקמפיין ═══════════════════════════════════════════
+ *
+ * "שדרוג עמוד ביצועי הקמפיין – רפרנס עיצובי מחייב … רקע בגוון תכלת בהיר,
+ *  כרטיסים לבנים עם פינות מעוגלות וצל עדין."                 10.12.2026
+ *
+ * THE GROUND AND THE CARDS ARE ALREADY THE REFERENCE'S, and that is worth
+ * saying because it is why no colour is invented here: in .social-theme
+ * --color-ink-950 is #eaf1fd (the pale sky-blue the page sits on) and
+ * --color-ink-850 is #ffffff (the white card). Every rule below names a token.
+ *
+ * ITS OWN NAMESPACE (anxp-*), like the campaign tile's anxt-*: this screen
+ * draws a stacked column, a ring and the one scroller on the page allowed to
+ * move sideways, and none of them may be restyled by an edit meant for a card
+ * somewhere else.
+ */
+.anxp-page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.anxp-card {
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--color-ink-850);
+  box-shadow: 0 10px 26px -18px rgba(13, 26, 45, 0.45);
+}
+.anxp-h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-mist-100);
+}
+
+/* ── the campaign's own line ─────────────────────────────────────────────── */
+.anxp-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.anxp-pic {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-ink-700);
+  background: var(--color-ink-800);
+  color: var(--color-mist-500);
+}
+.anxp-pic img { width: 100%; height: 100%; object-fit: cover; }
+.anxp-pic svg { width: 22px; height: 22px; }
+.anxp-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.anxp-who b {
+  font-size: clamp(15px, 4.2vw, 18px);
+  font-weight: 800;
+  color: var(--color-mist-100);
+  overflow-wrap: anywhere;
+}
+.anxp-no { font-size: 12px; font-weight: 700; color: var(--color-mist-500); font-variant-numeric: tabular-nums; }
+
+/* ── the four figures ────────────────────────────────────────────────────── */
+.anxp-totals {
+  display: grid;
+  /* TWO ON A PHONE, FOUR ON A DESK — and never an implicit `auto` track: the
+     longest label here is "סה״כ ניסיונות" and an auto column would widen the
+     page rather than wrap. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.anxp-fig {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--color-ink-700);
+  background: var(--color-ink-900);
+}
+.anxp-fig b {
+  font-size: clamp(18px, 5.4vw, 24px);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-mist-100);
+}
+.anxp-fig span { font-size: 11px; font-weight: 700; color: var(--color-mist-500); }
+/* THE COLOURS THE BRIEF NAMES: green for what went out, red for what did not,
+   blue for the rate. The 400 step of each is the TEXT step in this palette —
+   success-400 is 5.69:1 on a white card and error-400 is 6.57 — so a figure
+   in it is read, not decoded. */
+.anxp-fig[data-tone="good"] b { color: var(--color-success-400); }
+.anxp-fig[data-tone="bad"] b { color: var(--color-error-400); }
+.anxp-fig[data-tone="brand"] b { color: var(--color-brand-400); }
+
+/* ── the ring ────────────────────────────────────────────────────────────── */
+.anxp-ring { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.anxp-ring svg { width: min(180px, 60vw); height: auto; }
+.anxp-ringbad { stroke: var(--color-error-400); }
+.anxp-ringgood { stroke: var(--color-success-400); }
+.anxp-ringmid {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: min(180px, 60vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.anxp-ringmid b { font-size: clamp(20px, 6vw, 26px); font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
+.anxp-ringmid span { font-size: 11px; font-weight: 700; color: var(--color-mist-500); }
+.anxp-key { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.anxp-key li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-mist-300);
+}
+.anxp-key b { margin-inline-start: auto; font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
+.anxp-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.anxp-dot[data-tone="good"] { background: var(--color-success-400); }
+.anxp-dot[data-tone="bad"] { background: var(--color-error-400); }
+.anxp-dot[data-tone="skip"] { background: var(--color-mist-500); }
+
+/* ── the daily chart ─────────────────────────────────────────────────────── */
+.anxp-chart { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.anxp-legend { display: flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 700; color: var(--color-mist-300); }
+.anxp-axis li { line-height: 1; }
+.anxp-legend span { display: flex; align-items: center; gap: 6px; }
+/*
+ * THE ONE THING ON THIS PAGE THAT MOVES SIDEWAYS.
+ *
+ * "במובייל יש לאפשר גלילה אופקית בתוך הגרף בלבד." A month is 31 columns and
+ * a phone is 390 pixels; the alternative to a scroller is columns four pixels
+ * wide. `min-width: 0` is what keeps the scroller itself shrinkable — without
+ * it the track cannot be narrower than its content and the PAGE scrolls
+ * instead, which is the fault this rule exists to prevent.
+ */
+.anxp-scroll { overflow-x: auto; overflow-y: hidden; min-width: 0; padding-bottom: 4px; }
+/*
+ * THE AXIS AND THE PLOT, SIDE BY SIDE — the scale stands still while the days
+ * move. Two columns, declared: an implicit `auto` track would let the plot
+ * push the figures off the card.
+ */
+/*
+ * ltr ON THE WHOLE CHART BLOCK, and this is the line that decides where the
+ * month starts. The page is right-to-left, so an RTL scroller opens at its
+ * RIGHT edge — the 31st — and the owner would have to drag backwards to find
+ * the first of the month. The reference draws the axis on the left and the
+ * days running away from it; both come from this one declaration, and the
+ * words above and below the chart keep the page's own direction.
+ */
+.anxp-grid { direction: ltr; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; min-width: 0; }
+.anxp-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  /* 11 for the figure above the columns, 150 for the track, 15 for the day
+     under it — the axis lines up with the track and not with the button. */
+  height: 176px;
+  margin: 0;
+  padding: 11px 0 15px;
+  list-style: none;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-mist-500);
+  font-variant-numeric: tabular-nums;
+}
+/*
+ * THE DAYS RUN LEFT TO RIGHT INSIDE AN OTHERWISE RIGHT-TO-LEFT PAGE, which is
+ * what the reference draws and what every calendar axis does: time moves one
+ * way and the first of the month is where a reader starts looking for it.
+ * Scoped to the plot alone — the figures, the legend and the sheet stay RTL.
+ */
+.anxp-plot { direction: ltr; display: flex; align-items: flex-end; gap: 0; width: max-content; min-width: 100%; }
+.anxp-col {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  /* 40 IS THE PRODUCT'S TAP FLOOR and a column is a button: tapping one opens
+     the day. A 34px column fits more of the month on screen and is not a
+     target a thumb can hit. */
+  width: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.anxp-sum {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-mist-100);
+  font-variant-numeric: tabular-nums;
+  min-height: 11px;
+}
+.anxp-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  width: 26px;
+  height: 150px;
+  /* NO TRACK BEHIND THE COLUMN. A filled 150px box behind every day draws a
+     bar that is always full height and reads as data; the reference has
+     nothing there, and the axis beside it is what says how tall the scale is. */
+  background: none;
+}
+.anxp-bar { display: block; width: 100%; }
+.anxp-bar[data-tone="good"] { background: var(--color-success-400); border-radius: 5px 5px 0 0; }
+.anxp-bar[data-tone="bad"] { background: var(--color-error-400); border-radius: 0 0 5px 5px; }
+.anxp-stack[data-top="bad"] .anxp-bar[data-tone="bad"] { border-radius: 5px; }
+.anxp-day { font-size: 11px; font-weight: 700; color: var(--color-mist-500); font-variant-numeric: tabular-nums; }
+.anxp-none, .anxp-warn { margin: 0; font-size: 12px; font-weight: 700; color: var(--color-mist-500); }
+.anxp-warn { color: var(--color-warning-400); }
+
+/* ── the controls, and the day's sheet ───────────────────────────────────── */
+.anxp-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.anxp-month {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--color-ink-700);
+  background: var(--color-ink-850);
+}
+.anxp-month b {
+  min-width: 112px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--color-mist-100);
+}
+.anxp-month button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--color-brand-400);
+}
+.anxp-month button svg { width: 18px; height: 18px; }
+.anxp-month button:disabled { opacity: 0.45; cursor: default; }
+.anxp-rows { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 8px; list-style: none; }
+.anxp-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-mist-300);
+  border-bottom: 1px solid var(--color-ink-800);
+}
+.anxp-rows b { font-size: 16px; font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
+.anxp-rows b[data-tone="good"] { color: var(--color-success-400); }
+.anxp-rows b[data-tone="bad"] { color: var(--color-error-400); }
+.anxp-rows b[data-tone="skip"] { color: var(--color-mist-500); }
+.anxp-rows b[data-tone="brand"] { color: var(--color-brand-400); }
+.anxp-note { margin: 0; font-size: 11px; font-weight: 600; line-height: 1.5; color: var(--color-mist-500); }
+.anxp-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+/* THE DESK, where the reference was drawn: the chart takes the room and the
+   ring sits beside it, and four figures stand on one line. */
+@media (min-width: 900px) {
+  .anxp-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .anxp-two { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); }
+}

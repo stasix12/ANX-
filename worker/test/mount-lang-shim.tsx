@@ -56,6 +56,7 @@ void (async () => {
   else if (which === 'scene') await import('./mount-scene');
   else if (which === 'schedule') await import('./mount-schedule-panel');
   else if (which === 'swiper') await import('./mount-swiper');
+  else if (which === 'stats') await import('./mount-stats');
   else if (which === 'tile') await import('./mount-tile');
   else if (which === 'timepick') await import('./mount-timepick');
   else if (which === 'toggle') await import('./mount-toggle');

@@ -1470,6 +1470,11 @@ const RU: Record<string, string> = {
      Hebrew needs, and at 360 that pushed the chart button onto a line of
      its own and the card from 299px to 354. The short forms are what a
      Russian switch is labelled with anyway. */
+  /* שתי שורות התפריט שהחליפו את מתג החזרה היומית שהיה בכרטיס המורחב
+     (10.12.2026): שורת תפריט אינה מראה מצב, ולכן היא אומרת מה הלחיצה
+     תעשה. */
+  'כבה חזרה יומית': 'Выключить ежедневный повтор',
+  'הדלק חזרה יומית': 'Включить ежедневный повтор',
   'דולק': 'Вкл.',
   'קצב פרסום': 'Темп',
   'הקמפיין יפורסם': 'Кампания публикуется',

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { t, keep } from '@/lib/social/i18n';
 import { campaignIdentity } from '@/components/social/CampaignCard';
+import { OverflowMenu, type MenuAction } from '@/components/social/ui';
 import { paceProfile } from '@/lib/social/rules';
 import type { PaceId } from '@/lib/social/types';
 import { readRepeat, type CampaignSchedule } from '@/lib/social/campaign-schedule';
@@ -44,7 +45,7 @@ import type { Campaign } from '@/lib/social/types';
  *   — for the same reason and in the reference's own spelling.
  *
  * NO HANDLER, href OR CONDITION BELOW IS NEW. onPause, onResume,
- * onMenu, onHours, editHref and statsHref are the props this tile already had
+ * onHours, editHref and statsHref are the props this tile already had
  * and the page already wired; the ⋯, the switch, the speed select, the days
  * button, the pencil and the chart all call exactly what they called before.
  * "100% שימור פונקציונליות."
@@ -80,7 +81,24 @@ export interface CampaignTileProps {
   /** Where the chart goes: the campaign's own screen, with its queue. */
   statsHref: string;
   /** The ⋯ — the page owns the menu, the tile owns the button. */
-  onMenu?: () => void;
+  /*
+   * ─── 10.12.2026 · כל מה שהיה בכרטיס המורחב, בתפריט של האריח ───────────
+   *
+   *   "במסך קמפיינים תמחק את 2 הקוביות האלה אין בהם שימוש."
+   *
+   * The two squares were the switch between this tile and the expanded card,
+   * and the expanded card was the only place in the product carrying שכפול,
+   * מחיקה, החזרה לפעילות, מכוון התור and the daily-repeat switch. Deleting
+   * the toggle without them would have deleted five tools with it, so they
+   * arrive here: one ⋯ , the same OverflowMenu the card used, built by the
+   * page from the handlers it already had.
+   *
+   * A LIST AND NOT A HANDLER. `onMenu` opened one sheet and the ⋯ claimed
+   * `aria-haspopup="menu"` over it — a button that says menu and opens a
+   * comment form. The tile draws whatever rows it is handed and none if it
+   * is handed none.
+   */
+  actions?: MenuAction[];
   /** "ימים ושעות" — opens the sheet the page owns. */
   onHours?: () => void;
   /*
@@ -264,7 +282,7 @@ export function CampaignTile({
   onResume,
   editHref,
   statsHref,
-  onMenu,
+  actions,
   onHours,
   onPosts,
   postCount = 0,
@@ -412,14 +430,19 @@ export function CampaignTile({
                 hard against the start corner, with the name ending to its
                 left. FIRST in the row, because in a right-to-left card the
                 first child is the right-hand one. */}
-            {onMenu && (
-              <button type="button" className="anxt-more" onClick={onMenu} aria-haspopup="menu" aria-label={`עוד פעולות לקמפיין "${keep(campaign.name)}"`}>
-                <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
-                  <circle cx="5" cy="12" r="1.9" />
-                  <circle cx="12" cy="12" r="1.9" />
-                  <circle cx="19" cy="12" r="1.9" />
-                </svg>
-              </button>
+            {actions && actions.length > 0 && (
+              <OverflowMenu
+                className="anxt-more"
+                label={`עוד פעולות לקמפיין "${keep(campaign.name)}"`}
+                actions={actions}
+                glyph={
+                  <svg aria-hidden viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="1.9" />
+                    <circle cx="12" cy="12" r="1.9" />
+                    <circle cx="19" cy="12" r="1.9" />
+                  </svg>
+                }
+              />
             )}
             <span className="anxt-words">
               <span className="anxt-name" dir="auto" data-no-translate>{campaign.name}</span>

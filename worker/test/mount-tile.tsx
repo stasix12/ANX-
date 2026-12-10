@@ -181,7 +181,18 @@ if (new URLSearchParams(location.search).get('s') === 'sheet') {
           onResume={() => undefined}
           editHref="/social/posts/new"
           statsHref={`/social/campaigns/${f.c.id}`}
-          onMenu={() => undefined}
+          /* THE ⋯ CARRIES THE TOOLS THE EXPANDED CARD USED TO CARRY
+             (10.12.2026). Four rows here rather than the page's eight: the
+             measurement is of the trigger in the card's corner and of the
+             sheet opening, and a row that only calls a stub proves nothing
+             extra by being eight. The danger row IS here, because it is the
+             one that renders in another colour. */
+          actions={[
+            { label: 'פוסטי הפרסום של הסבב', onSelect: () => undefined },
+            { label: 'הגדרות תור מתקדמות', onSelect: () => undefined },
+            { label: 'שכפל קמפיין', onSelect: () => undefined },
+            { label: 'מחק קמפיין', onSelect: () => undefined, danger: true },
+          ]}
           onHours={() => undefined}
           /*
            * ─── THE COVER IS A CONTROL NOW, SO IT IS MEASURED AS ONE ───────

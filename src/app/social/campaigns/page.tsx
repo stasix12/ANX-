@@ -57,7 +57,17 @@ import { counted, startOfZonedDay } from '@/lib/social/time';
 import { scheduleReadout, type AccountSpacing } from '@/lib/social/schedule-readout';
 import type { Campaign, ControlSettings, PaceId } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
-import { MegaphoneIcon, SearchIcon } from '@/components/icons';
+import {
+  ClipboardListIcon,
+  CopyIcon,
+  MegaphoneIcon,
+  MessageIcon,
+  PlayIcon,
+  PlusIcon,
+  RepeatIcon,
+  SearchIcon,
+  TrashIcon,
+} from '@/components/icons';
 
 /*
  * FOUR BUCKETS, AND THE REFERENCE DRAWS THREE.
@@ -157,12 +167,20 @@ export default function CampaignsPage() {
    */
   const [tuner, setTuner] = useState<{ campaignId?: string } | null>(null);
   const [filter, setFilter] = useState<Filter>('live');
-  /* GRID IS THE COMPACT TILE, LIST IS THE CARD THIS SCREEN ALREADY HAD. The
-     reference carries the toggle in its corner and §7 asks for both views —
-     "תצוגה קומפקטית: לניהול מהיר" and "תצוגה מורחבת: לעריכה מלאה". Keeping
-     both is also what makes the redesign additive: CampaignCard is untouched
-     and every test that measures it goes on measuring the same card. */
-  const [view, setView] = useState<'grid' | 'list'>('grid');
+  /*
+   * ─── 10.12.2026 · תצוגה אחת, כי השנייה לא הייתה בשימוש ─────────────────
+   *
+   *   "במסך קמפיינים תמחק את 2 הקוביות האלה אין בהם שימוש."
+   *
+   * The screen carried two views and a toggle between them. The `view` state
+   * and the whole expanded-card list went with the toggle; what did NOT go
+   * with it is a single tool, which is the only reason this is a deletion
+   * and not a loss: שכפול, מחיקה, החזרה לפעילות, מכוון התור and the
+   * daily-repeat switch lived on that card alone, and they are rows of the
+   * tile's own ⋯ now. CampaignCard itself is untouched — campaignIdentity
+   * still comes from it and campaign-card.test.ts still measures it — it is
+   * simply no longer a second way to look at this list.
+   */
   const [query, setQuery] = useState('');
   /* Published across the whole account since midnight — the one figure in the
      summary strip that no per-campaign state can answer, because those counts
@@ -1374,33 +1392,6 @@ export default function CampaignsPage() {
               className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-mist-100 placeholder:text-mist-500 focus:outline-none"
             />
           </label>
-          {/* TWO VIEWS, ONE SCREEN — see the note on `view`. The icons carry
-              the names so a thumb knows which is which before tapping. */}
-          {(['grid', 'list'] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setView(v)}
-              aria-pressed={view === v}
-              aria-label={v === 'grid' ? 'תצוגת כרטיסים' : 'תצוגת רשימה'}
-              className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl border transition-colors ${
-                view === v ? 'border-transparent bg-brand-500 text-on-brand' : 'border-ink-700 bg-ink-850 text-mist-300'
-              }`}
-            >
-              {v === 'grid' ? (
-                <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                  <rect x="3" y="3" width="8" height="8" rx="2" />
-                  <rect x="13" y="3" width="8" height="8" rx="2" />
-                  <rect x="3" y="13" width="8" height="8" rx="2" />
-                  <rect x="13" y="13" width="8" height="8" rx="2" />
-                </svg>
-              ) : (
-                <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                  <path d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              )}
-            </button>
-          ))}
         </div>
 
         {!campaigns && !error && (
@@ -1440,10 +1431,15 @@ export default function CampaignsPage() {
           TWO TO A ROW ONLY FROM `xl`, where a single column would stretch a
           card to 1,152px and leave its picture stranded at one end.
         */}
-        {view === 'grid' && campaigns && visible.length > 0 && (
+        {campaigns && visible.length > 0 && (
           <div className="grid grid-cols-1 gap-2.5 xl:grid-cols-2 [&>*]:min-w-0">
             {visible.map((c) => {
               const state = stateOf(c);
+              /* Which kind of "over" this round is, or null when it is not
+                 over at all — the reopen row's message depends on the
+                 answer, exactly as it did on the card. */
+              const ended: 'stopped' | 'completed' | null =
+                state.state === 'stopped' || state.state === 'completed' ? state.state : null;
               const mine = posts.filter((p) => p.campaign_id === c.id);
               /*
                * ─── THE FACE OF THE RUN IS THE POST THAT IS PUBLISHING ────
@@ -1490,7 +1486,50 @@ export default function CampaignsPage() {
                   onResume={() => act(`resume-${c.id}`, () => pauseCampaign(c.id, false), 'הקמפיין ממשיך.')}
                   editHref={mine.length ? `/social/posts/${mine[0].id}` : `/social/posts/new?campaign=${c.id}`}
                   statsHref={`/social/campaigns/${c.id}`}
-                  onMenu={() => setCommentFor(c)}
+                  /*
+                   * ─── כל מה שהיה בכרטיס המורחב, בשורה אחת של תפריט ─────
+                   *
+                   *   "תמחק את 2 הקוביות האלה אין בהם שימוש."
+                   *
+                   * The toggle is gone and the expanded card with it, so
+                   * every tool that lived only there is a row here. Built
+                   * from the handlers this page already had — the same
+                   * act() keys, the same confirmations, the same writes —
+                   * and gated exactly as the card gated them: a row that
+                   * cannot act is worse than a row that is not drawn.
+                   */
+                  actions={[
+                    ...(state.progress.published > 0
+                      ? [{ label: 'תגובה לפרסומים', icon: <MessageIcon className="h-4 w-4" />, onSelect: () => setCommentFor(c) }]
+                      : []),
+                    { label: 'פוסטי הפרסום של הסבב', icon: <ClipboardListIcon className="h-4 w-4" />, onSelect: () => setPostsFor(c) },
+                    {
+                      label: 'הוסף פוסט',
+                      icon: <PlusIcon className="h-4 w-4" />,
+                      /* The same navigation the card's row did, and for the
+                         same reason: a MenuAction carries a handler and not
+                         an href, and a router push inside a closing sheet
+                         races its own unmount. */
+                      onSelect: () => {
+                        window.location.href = `/social/posts/new?campaign=${c.id}`;
+                      },
+                    },
+                    { label: 'הגדרות תור מתקדמות', icon: <RepeatIcon className="h-4 w-4" />, onSelect: () => setTuner({ campaignId: c.id }) },
+                    {
+                      /* THE SWITCH THE CARD DREW, AS A SENTENCE. A menu row
+                         has no state of its own to show, so it says what the
+                         tap will DO rather than what is stored — and the
+                         tile's own line underneath already prints the
+                         schedule this repeat feeds. */
+                      label: readRepeat(c, floorHours).enabled ? 'כבה חזרה יומית' : 'הדלק חזרה יומית',
+                      icon: <RepeatIcon className="h-4 w-4" />,
+                      onSelect: () =>
+                        void changeRepeat(c, { ...readRepeat(c, floorHours), enabled: !readRepeat(c, floorHours).enabled }),
+                    },
+                    { label: 'שכפל קמפיין', icon: <CopyIcon className="h-4 w-4" />, onSelect: () => act(`dup-${c.id}`, () => duplicateCampaign(c.id), 'העתק נוצר.') },
+                    ...(ended ? [{ label: 'החזר לפעילות', icon: <PlayIcon className="h-4 w-4" />, onSelect: () => void reopen(c, ended) }] : []),
+                    { label: 'מחק קמפיין', icon: <TrashIcon className="h-4 w-4" />, onSelect: () => void removeCampaign(c, state), danger: true },
+                  ]}
                   onHours={() => setHoursFor(c)}
                   /*
                    * ─── THE COVER OPENS THE RUN'S POSTS ──────────────────
@@ -1512,7 +1551,20 @@ export default function CampaignsPage() {
                      inventing a `pace-` key here would be a busy state the
                      page never sets — and unit.test.ts pins that every act()
                      key a card can start appears in a busy= prop. */
-                  busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `swap-${c.id}` || busy === `addpost-${c.id}` || Boolean(scheduleBusy[c.id])}
+                  busy={
+                    busy === `pause-${c.id}` ||
+                    busy === `resume-${c.id}` ||
+                    busy === `swap-${c.id}` ||
+                    busy === `addpost-${c.id}` ||
+                    /* THE THREE THAT CAME WITH THE MENU. unit.test.ts pins
+                       that every act() key a card can start appears in a
+                       busy= prop, and these three were in the expanded
+                       card's list until the card went. */
+                    busy === `dup-${c.id}` ||
+                    busy === `open-${c.id}` ||
+                    busy === `del-${c.id}` ||
+                    Boolean(scheduleBusy[c.id])
+                  }
                   globalPaused={control?.paused ?? false}
                 />
               );
@@ -1520,146 +1572,7 @@ export default function CampaignsPage() {
           </div>
         )}
 
-        <div className={`grid gap-4 lg:grid-cols-2 [&>*]:min-w-0${view === 'grid' ? ' hidden' : ''}`}>
-          {visible.map((c, i) => {
-            const state = stateOf(c);
-            /* Which kind of "over" this round is, or null when it is not over
-               at all — see the note on onReopen below. Narrowed here because
-               the handler's message depends on the answer. */
-            const ended: 'stopped' | 'completed' | null =
-              state.state === 'stopped' || state.state === 'completed' ? state.state : null;
-            const mine = posts.filter((p) => p.campaign_id === c.id);
-            /* The same face the grid tile shows — the post that is publishing,
-               and the newest one only when nothing is waiting. */
-            const live = livePostsOf(c);
-            const face = mine.find((p) => live.includes(p.id) && p.media?.length) ?? mine.find((p) => p.media?.length) ?? null;
-            return (
-              <CampaignCard
-                key={c.id}
-                campaign={c}
-                state={state}
-                ordinal={ordinals[c.id] ?? 1}
-                /* The reference opens the first card and leaves the rest
-                   summarised. `i` is the position in THIS list, so the card
-                   at the top of whatever the owner is looking at is the open
-                   one — which is the run that is actually publishing, since
-                   that is what this list sorts first. */
-                defaultOpen={i === 0}
-                /* The cover of the run's post, and the next group's own
-                   picture — both already loaded, neither was being shown. */
-                media={face?.media ?? null}
-                nextTargetImage={state.upcoming.find((r) => r.target?.image_url)?.target?.image_url ?? null}
-                hasPost={mine.length > 0}
-                postCount={mine.length}
-                globalPaused={control?.paused ?? false}
-                workerOnline={workerOnline}
-                /*
-                 * `del-` IS IN THIS LIST AND IT WAS NOT, which an audit of my
-                 * own change caught before the owner did.
-                 *
-                 * removeCampaign() runs under act(`del-${c.id}`) — a
-                 * stopCampaign, a deleteCampaign and then a full eight-query
-                 * reload. Every other key the card can start is here, so the
-                 * card greys out while they run; `del-` was missing, so the
-                 * one control that is now VISIBLE on the card stayed live
-                 * through the slowest write on the screen. A second tap on it
-                 * re-opens a confirmation for a campaign that is already being
-                 * deleted.
-                 */
-                busy={busy === `pause-${c.id}` || busy === `resume-${c.id}` || busy === `dup-${c.id}` || busy === `open-${c.id}` || busy === `del-${c.id}` || busy === `swap-${c.id}` || busy === `addpost-${c.id}`}
-                onPause={() => act(`pause-${c.id}`, () => pauseCampaign(c.id, true), 'הקמפיין נעצר.')}
-                onResume={() => act(`resume-${c.id}`, () => pauseCampaign(c.id, false), 'הקמפיין ממשיך.')}
-                /*
-                 * THE SAME HANDLERS THAT USED TO SIT IN A ROW UNDER THE CARD,
-                 * handed to it instead. Not one of them is new or rewritten —
-                 * duplicateCampaign, reopenCampaign, setCommentFor and
-                 * removeCampaign are exactly the functions this page
-                 * already called; only the place they are drawn has moved,
-                 * from between two cards into the border of the one they act
-                 * on. A red "מחק" a thumb-width from "שכפל", belonging to
-                 * neither card visibly, is what that row was.
-                 */
-                addPostHref={`/social/posts/new?campaign=${c.id}`}
-                /* The same sheet the grid tile's cover opens. A row in the
-                   ⋯ menu rather than a control on the picture, because this
-                   card's picture is already a link to the run and
-                   campaign-card.test.ts fails any control that overlaps it. */
-                onPosts={() => setPostsFor(c)}
-                /* "תוסיף כאן הגדרות תור מתקדם כמו בעמוד ראשי" — the same sheet
-                   the dashboard's run card opens, scoped to this round. It is
-                   the only control in the product that re-times rows already
-                   in the queue, and it was reachable from one screen only. */
-                onTune={() => setTuner({ campaignId: c.id })}
-                /*
-                 * "ערוך" PRESSED ON A CAMPAIGN OPENS ITS POST.
-                 *
-                 * "אני רוצה שיהיה אפשר לערוך את טקסט הפרסום / תמונת מדיה של
-                 *  הפוסט ולא את מה שזה נותן עכשיו."
-                 *
-                 * `mine` is this campaign's posts and listCampaignPosts() orders by
-                 * updated_at descending, so mine[0] is the one last worked on
-                 * — the same post whose cover this card is already showing.
-                 * A campaign with no post at all gets the editor on a new one,
-                 * already attached to it, which is where "+ הוסף פוסט" goes.
-                 */
-                editHref={mine.length ? `/social/posts/${mine[0].id}` : `/social/posts/new?campaign=${c.id}`}
-                onDuplicate={() => act(`dup-${c.id}`, () => duplicateCampaign(c.id), 'העתק נוצר.')}
-                /*
-                 * ─── A ROUND THAT IS OVER CAN BE STARTED AGAIN ─────────────
-                 *
-                 * "אצל הלקוח שלי בטלפון אין האופציה להחזיר פעילות, אצלי כן,
-                 *  ושנינו על אותה גרסה."
-                 *
-                 * They were. The difference was never the version or the
-                 * account: this read `state === 'stopped'`, and 'stopped'
-                 * means one thing only — `campaign.status === 'archived'`,
-                 * i.e. a round the owner ended by hand. A round that simply
-                 * ran out of rows is 'completed'. BOTH sit under the same
-                 * "הסתיימו" tab, so two cards that read as finished behaved
-                 * differently for a reason nothing on the screen showed.
-                 *
-                 * Now both offer it, and reopen() is told which it was: a
-                 * stopped round had its queue swept and has to say so, a
-                 * completed one had nothing to sweep and must not claim it.
-                 *
-                 * NOT 'not_started'. A round that has never gone out is not
-                 * being "returned" to anything — its card already says so and
-                 * points at "+ הוסף פוסט", which is the thing that starts it.
-                 */
-                onReopen={ended ? () => reopen(c, ended) : undefined}
-                /*
-                  THE REASON THIS ACTION EXISTS, in the owner's own words:
-                  "even if two hours have passed, even if a day — I pick the
-                  round and schedule the comment on the whole thing."
 
-                  Offered only once something has published, because before
-                  that there is nothing to comment on.
-                */
-                onComment={state.progress.published > 0 ? () => setCommentFor(c) : undefined}
-                onDelete={() => removeCampaign(c, state)}
-                /*
-                 * "תזמון פרסום", read straight off the campaign row. A row from
-                 * a database that has not run social-latest.sql has none of
-                 * these columns and readSchedule() answers `enabled: false` —
-                 * so the panel draws, the owner can set it up, and only
-                 * pressing the switch reports the migration is missing.
-                 */
-                schedule={scheduleOf(c)}
-                onScheduleChange={(next) => changeSchedule(c, next)}
-                spacing={spacing}
-                /* WHICH MODE IS ON — a chip on this card, chosen in
-                   הגדרות ← מהירות פרסום. */
-                pace={pace}
-                repeat={readRepeat(c, floorHours)}
-                onRepeatChange={(next) => void changeRepeat(c, next)}
-                /* The account's own protection from Settings, so this list
-                   measures his rounds against the same number the dashboard
-                   and the engine do. */
-                floorHours={floorHours}
-                scheduleBusy={scheduleBusy[c.id] ?? false}
-              />            );
-          })}
-        </div>
       </div>
 
       {/*

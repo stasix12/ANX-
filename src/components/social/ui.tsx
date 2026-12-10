@@ -1628,7 +1628,22 @@ export interface MenuAction {
  * it. Renders as a bottom sheet on phones — a 12px dropdown item is not a
  * touch target.
  */
-export function OverflowMenu({ label, actions, className = '' }: { label: string; actions: MenuAction[]; className?: string }) {
+export function OverflowMenu({
+  label,
+  actions,
+  className = '',
+  /* THE MARK ON THE BUTTON, when a card draws its own. The campaign tile's
+     corner carries three round dots of its own size and colour (.anxt-more),
+     and a bare "⋯" character in that box is a different mark at a different
+     weight. One menu, two triggers — rather than a second copy of this sheet
+     living in the tile. */
+  glyph,
+}: {
+  label: string;
+  actions: MenuAction[];
+  className?: string;
+  glyph?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -1644,7 +1659,7 @@ export function OverflowMenu({ label, actions, className = '' }: { label: string
         }}
         className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg font-extrabold leading-none text-mist-500 transition-colors hover:bg-ink-800 hover:text-mist-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 ${className}`}
       >
-        ⋯
+        {glyph ?? '⋯'}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
         <ul role="menu" className="pb-2">

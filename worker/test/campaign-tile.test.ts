@@ -171,12 +171,34 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
   is(/\) : roundLive \? \(/.test(tile), 'and it is the pill’s glyph that uses it');
 }
 
-/* ══════════ 2. THE PAGE KEEPS BOTH VIEWS ══════════════════════════════ */
+/* ══════════ 2. ONE VIEW, AND EVERY TOOL STILL REACHABLE ═══════════════ */
 
 {
   const page = src('src/app/social/campaigns/page.tsx');
   is(/<CampaignTile/.test(page), 'the grid draws the compact tile');
-  is(/<CampaignCard/.test(page), 'and the list still draws the card this screen already had — nothing was deleted');
+  /*
+   * ─── 10.12.2026 · הכפתורים נמחקו, והכלים לא ─────────────────────────
+   *
+   *   "במסך קמפיינים תמחק את 2 הקוביות האלה אין בהם שימוש."
+   *
+   * This line read `is(/<CampaignCard/.test(page), 'nothing was deleted')`
+   * until the owner asked for the two view squares to go. They were the
+   * only way into the expanded card, and the expanded card was the only
+   * place in the product carrying five of its tools — so the deletion is
+   * asserted together with the rows that replace them, in one block. A
+   * screen that loses the toggle AND the tools is not what was asked for.
+   */
+  is(!/<CampaignCard/.test(page), 'the expanded card is no longer a second view of this list');
+  is(!/setView\(/.test(page) && !/view === 'grid'/.test(page), 'and the toggle between the two views is gone with it');
+  is(!/תצוגת רשימה/.test(page) && !/תצוגת כרטיסים/.test(page), 'including the two buttons themselves');
+  for (const row of ['פוסטי הפרסום של הסבב', 'הוסף פוסט', 'הגדרות תור מתקדמות', 'שכפל קמפיין', 'מחק קמפיין', 'החזר לפעילות', 'תגובה לפרסומים']) {
+    is(page.includes(`label: '${row}'`) || page.includes(`'${row}'`), `"${row}" survived the deletion, as a row of the tile's own ⋯`);
+  }
+  is(/חזרה יומית'/.test(page), 'and the daily repeat, which was a switch on the card and is a sentence here');
+  is(/duplicateCampaign\(c\.id\)/.test(page) && /removeCampaign\(c, state\)/.test(page) && /reopen\(c, ended\)/.test(page),
+    'the three writes that lived only on the expanded card are still wired, from the same page');
+  is(/busy === `dup-\$\{c\.id\}`/.test(page) && /busy === `open-\$\{c\.id\}`/.test(page) && /busy === `del-\$\{c\.id\}`/.test(page),
+    'and their act() keys reach a busy= prop, which unit.test.ts requires of every key a card can start');
   /* ONE CARD TO A ROW, which is the redesign's own instruction — "לצמצם את
      גובה הכרטיס ולשחזר את הפריסה האופקית שבתמונה" — and the reverse of what
      this line pinned while the tile was a portrait two-up. The landscape card
@@ -184,9 +206,13 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
      `xl`, where one would stretch a card to 1,152px. */
   is(/grid grid-cols-1 gap-2\.5 xl:grid-cols-2/.test(page), 'one card to a row on a phone, two only from xl');
   /* The same handlers, not a second way to pause a campaign. */
+  /* ONE PAIR NOW, NOT TWO. This counted two of each while the card drew the
+     same two handlers beside the tile; with one view there is one pair, and
+     the assertion is still worth making — a second copy appearing here is a
+     second way to pause a campaign. */
   is(
-    (page.match(/act\(`pause-\$\{c\.id\}`/g) ?? []).length === 2 && (page.match(/act\(`resume-\$\{c\.id\}`/g) ?? []).length === 2,
-    'the tile and the card start the SAME pause and resume writes — one mechanism, drawn twice',
+    (page.match(/act\(`pause-\$\{c\.id\}`/g) ?? []).length === 1 && (page.match(/act\(`resume-\$\{c\.id\}`/g) ?? []).length === 1,
+    'the pause and resume writes are wired exactly once each',
   );
   is(/countPublishedSince\(startOfZonedDay/.test(page), "the summary strip's day count is a real query, not a sum of lifetime totals");
   /* THE STRIP BECAME THE ROW OF TABS. The reference draws four names with a
@@ -632,6 +658,50 @@ async function main(): Promise<void> {
       const shot = path.join(dir, `grid-${width}.png`);
       await page.screenshot({ path: shot, fullPage: true });
       shots.push(shot);
+      await page.close();
+    }
+
+    /*
+     * ─── 10.12.2026 · ה-⋯ נפתח, ובאמת ─────────────────────────────────
+     *
+     *   "במסך קמפיינים תמחק את 2 הקוביות האלה אין בהם שימוש."
+     *
+     * The two view squares were the only door to the expanded card, and five
+     * of this screen's tools lived behind that door. They are rows of the
+     * tile's own ⋯ now — so the trigger has to open, the rows have to be
+     * there, and the dangerous one has to look dangerous. The source pins
+     * above prove the page BUILDS them; this proves the corner OPENS them.
+     *
+     * It is also the first time this button has been pressed in a test: it
+     * used to be a ⋯ that called one handler while claiming
+     * aria-haspopup="menu".
+     */
+    {
+      const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
+      const crashes: string[] = [];
+      page.on('pageerror', (e) => crashes.push(String(e)));
+      await page.goto(`file://${path.join(dir, 'index.html')}`);
+      await page.waitForSelector('.anxt-tile');
+      eq(await page.locator('[role="menu"]').count(), 0, 'nothing is open before the corner is pressed');
+      await page.locator('.anxt-more').first().click();
+      await page.waitForSelector('[role="menu"]');
+      const rows = await page.locator('[role="menuitem"]').allInnerTexts();
+      eq(
+        rows.map((r) => r.trim()),
+        ['פוסטי הפרסום של הסבב', 'הגדרות תור מתקדמות', 'שכפל קמפיין', 'מחק קמפיין'],
+        `the ⋯ opens the tools the expanded card used to hold — got ${rows.join(' | ')}`,
+      );
+      /* THE RED ONE IS RED. A delete row that reads like the other four is
+         the one row this menu may not draw quietly. */
+      const danger = await page.locator('[role="menuitem"]', { hasText: 'מחק קמפיין' }).evaluate((e) => getComputedStyle(e as HTMLElement).color);
+      const plain = await page.locator('[role="menuitem"]', { hasText: 'שכפל קמפיין' }).evaluate((e) => getComputedStyle(e as HTMLElement).color);
+      is(danger !== plain, `the delete row is not drawn like the rest (${danger} vs ${plain})`);
+      /* 44px EVERY ONE OF THEM: this sheet is pressed with a thumb. */
+      const short = await page
+        .locator('[role="menuitem"]')
+        .evaluateAll((els) => els.filter((e) => (e as HTMLElement).getBoundingClientRect().height < 44).length);
+      eq(short, 0, 'every row of the menu is a thumb-sized target');
+      eq(crashes, [], 'the menu threw');
       await page.close();
     }
 

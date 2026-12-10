@@ -2470,4 +2470,4 @@ export const WORKER_VERSION = '4.93.0';
  * "אין לשנות את מנגנון הפרסום הקיים": העובד שעל המחשב אינו יודע שהמסך
  * קיים, והקריאה היחידה שנוספה היא SELECT. 4.93.0 עדיין לא שוחררה.
  */
-export const WORKER_FINGERPRINT = 'd44111b2b9b25736';
+export const WORKER_FINGERPRINT = 'b024e6436d5d494b';

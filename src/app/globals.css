@@ -4508,7 +4508,11 @@ html[dir='ltr'] .anx-ru-rows {
   color: var(--color-mist-300);
 }
 .anxp-key li + li { border-top: 1px solid var(--color-ink-800); }
-.anxp-key li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* WRAPS RATHER THAN CUTS. The label is the only part of the row that can be
+   long, and in Russian it was 139px inside 119 at 360 — an ellipsis there
+   hides which of the two numbers is which. A second line costs 16px and
+   costs nothing that matters. */
+.anxp-key li > span { min-width: 0; overflow-wrap: anywhere; }
 .anxp-key b { margin-inline-start: auto; font-size: 17px; font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
 .anxp-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
 .anxp-dot[data-tone="good"] { background: var(--color-chart-good); }

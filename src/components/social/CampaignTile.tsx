@@ -5,8 +5,8 @@ import { t, keep } from '@/lib/social/i18n';
 import { campaignIdentity } from '@/components/social/CampaignCard';
 import { paceProfile } from '@/lib/social/rules';
 import type { PaceId } from '@/lib/social/types';
-import type { CampaignSchedule } from '@/lib/social/campaign-schedule';
-import type { CampaignState } from '@/lib/social/campaign';
+import { readRepeat, type CampaignSchedule } from '@/lib/social/campaign-schedule';
+import { campaignFinished, type CampaignState } from '@/lib/social/campaign';
 import type { Campaign } from '@/lib/social/types';
 
 /**
@@ -353,7 +353,40 @@ export function CampaignTile({
    * glyph below therefore keeps reading `roundLive`, not this.
    */
   const roundLive = status.tone === 'live';
-  const running = !globalPaused && campaign.status === 'active';
+  /*
+   * ─── AND NOT `campaign.status === 'active'` ALONE, WHICH WAS MEASURED ──
+   *
+   * The first cut of this fix read exactly that, and an adversarial pass over
+   * it found two states where it swaps one lie for another:
+   *
+   *   A ROUND THAT REALLY IS OVER. 'completed' with the daily repeat OFF is
+   *   a campaign that will never publish again, and its record still says
+   *   'active'. A green switch there promises tomorrow to somebody who has
+   *   nothing coming.
+   *
+   *   A CAMPAIGN THE OWNER STOPPED. stopCampaign() writes 'archived', turns
+   *   every schedule off and sweeps the queue (client.ts:3390-3409), and an
+   *   archived round is still DRAWN on this screen — the "הסתיימו" filter is
+   *   `finished`, which includes it. Asking the record alone would light it
+   *   green the moment anything set the status back.
+   *
+   * campaignFinished() IS THE SCREEN'S OWN RULE, not a sixth opinion: the
+   * page already counts its chips with it (page.tsx:382-385), and it says
+   * precisely "a round that finished today is not a campaign that finished"
+   * — completed + repeats + not archived + not paused is NOT finished
+   * (campaign.ts:1285-1290). readRepeat().enabled is `repeat_enabled === true`
+   * and reads no account setting, so the tile can ask it with what it holds.
+   *
+   * globalPaused IS DELIBERATELY NOT IN HERE, and that is the same principle
+   * read twice: it is not what this control writes. With it in, no single
+   * campaign could be paused while the account was globally held — the
+   * switch read OFF, so the only press it offered was a resume that wrote
+   * 'active' over 'active' and toasted "הקמפיין ממשיך." over nothing. The
+   * pill above already says "מושהה" for the account's own pause; statusOf()
+   * takes globalPaused for exactly that.
+   */
+  const finished = campaignFinished(state.state, campaign.status, readRepeat(campaign).enabled);
+  const running = campaign.status === 'active' && !finished;
   const profile = paceProfile(pace ?? null);
   /*
    * THE CARD'S OWN COLOUR, and the SAME one the full card uses — the

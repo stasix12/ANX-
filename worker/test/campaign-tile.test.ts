@@ -150,10 +150,23 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
    * conflated.
    */
   is(
-    /const running = !globalPaused && campaign\.status === 'active';/.test(tile),
+    /const running = campaign\.status === 'active' && !finished;/.test(tile),
     'the switch reads the campaign record — the one thing pauseCampaign() writes — and not the round',
   );
   is(!/const running = status\.tone/.test(tile), 'and no longer goes grey because today’s round finished');
+  /*
+   * AND IT IS NARROWED BY THE SCREEN'S OWN RULE, not by a sixth opinion.
+   * `campaign.status === 'active'` ALONE was the first cut and it lights a
+   * round that really is over — completed with the daily repeat off, or a
+   * campaign the owner stopped, both of which are still drawn on this screen
+   * under "הסתיימו". campaignFinished() is what the page already counts its
+   * chips with (page.tsx:382-385).
+   */
+  is(
+    /const finished = campaignFinished\(state\.state, campaign\.status, readRepeat\(campaign\)\.enabled\);/.test(tile),
+    'and a round that really is over is still off — the rule is the page’s own campaignFinished()',
+  );
+  is(!/!globalPaused && campaign\.status/.test(tile), 'the account-wide pause is not in the switch: it is not what this control writes');
   is(/const roundLive = status\.tone === 'live';/.test(tile), 'the pill still reads the round, which is a different question');
   is(/\) : roundLive \? \(/.test(tile), 'and it is the pill’s glyph that uses it');
 }
@@ -550,15 +563,30 @@ async function main(): Promise<void> {
        * really is paused — so this still proves the switch is reading
        * something, and now it proves it is reading the right thing.
        */
+      /*
+       * FOUR ON AND TWO OFF, and the two finished rounds are one of each.
+       *
+       * This array read ['yes','yes','no','yes','no','no'] until 10.12.2026,
+       * which is the bug itself written down as an expectation: fixture e is
+       * a finished round on an ACTIVE campaign with the daily repeat ON — it
+       * publishes again tomorrow, and the owner's screen showed it grey over
+       * a line that said so. It is ON now.
+       *
+       * Fixture f is the other half of the rule and the reason the predicate
+       * is not `status === 'active'` alone: a round that ended with the
+       * repeat OFF is over, and a green switch there would promise a
+       * tomorrow that is not coming. Fixture c is the plain case — a
+       * campaign record that really is paused.
+       */
       eq(
         seen.pow.map((p) => p.on),
-        ['yes', 'yes', 'no', 'yes', 'yes', 'yes'],
-        `${w}: the switch stands with the campaign record, not with today's round`,
+        ['yes', 'yes', 'no', 'yes', 'yes', 'no'],
+        `${w}: the switch stands with the campaign, not with today's round`,
       );
       eq(
         seen.pow.filter((p) => p.on === 'yes').map((p) => p.fill),
-        Array(5).fill(seen.pillLive),
-        `${w}: and every live switch is the same green, finished rounds included`,
+        Array(4).fill(seen.pillLive),
+        `${w}: and every live switch is the same green, the finished-but-repeating round included`,
       );
       eq(
         seen.pow.map((p) => p.words.join('/')),

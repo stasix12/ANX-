@@ -45,8 +45,16 @@ const state = (s: CampaignState['state'], published: number, total: number, sche
  * control writes — and a fixture without it would draw six dead switches and
  * assert them.
  */
-const campaign = (id: string, name: string, status: Campaign['status'] = 'active'): Campaign =>
-  ({ id, name, status }) as unknown as Campaign;
+const campaign = (
+  id: string,
+  name: string,
+  status: Campaign['status'] = 'active',
+  /* repeat_enabled, because the switch asks campaignFinished() whether a
+     finished round comes back tomorrow. Undefined here reads as OFF
+     (readRepeat: `c?.repeat_enabled === true`), which is a real state and
+     fixture f is drawn in it on purpose. */
+  repeat = true,
+): Campaign => ({ id, name, status, repeat_enabled: repeat }) as unknown as Campaign;
 
 const FIXTURES = [
   { c: campaign('a', 'ניקוי ספות - באר שבע'), ordinal: 24, st: state('running', 170, 250, 80, 12), days: [0, 1, 2, 3, 4, 5, 6] },
@@ -90,7 +98,7 @@ const FIXTURES = [
    * all is not a round that finished badly, and a green tick over it would
    * say the opposite of what happened.
    */
-  { c: campaign('f', 'סבב שלא יצא ממנו כלום'), ordinal: 19, st: state('completed', 0, 60, 0, 11), days: [0, 1, 2, 3, 4, 5, 6] },
+  { c: campaign('f', 'סבב שלא יצא ממנו כלום', 'active', false), ordinal: 19, st: state('completed', 0, 60, 0, 11), days: [0, 1, 2, 3, 4, 5, 6] },
 ];
 
 /*

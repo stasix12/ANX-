@@ -714,7 +714,22 @@ async function main(): Promise<void> {
           /const ended: 'stopped' \| 'completed' \| null =\s*state\.state === 'stopped' \|\| state\.state === 'completed' \? state\.state : null;/.test(page),
           say('the campaigns screen no longer offers "החזר לפעילות" on a round that finished on its own — only on one stopped by hand, which is the fault this was'),
         );
-        assert.ok(/onReopen=\{ended \? \(\) => reopen\(c, ended\) : undefined\}/.test(page), say('the card is no longer handed the reopen action'));
+        /*
+         * ─── 10.12.2026 · THE SAME RULE, WIRED TO THE OTHER CARD ────────
+         *
+         *   "במסך קמפיינים תמחק את 2 הקוביות האלה אין בהם שימוש."
+         *
+         * The expanded card is no longer one of this screen's two views, so
+         * the page cannot hand it an `onReopen` prop. The ACTION is what
+         * this line is about and it did not go anywhere: it is a row of the
+         * tile's ⋯, drawn under the same `ended` gate and calling the same
+         * reopen(c, ended). The fixtures above still measure the card's own
+         * buttons, because the card is still the component they render.
+         */
+        assert.ok(
+          /\.\.\.\(ended \? \[\{ label: 'החזר לפעילות'[\s\S]{0,200}reopen\(c, ended\)/.test(page),
+          say('the screen no longer offers "החזר לפעילות" at all — it is gated by `ended` and calls reopen with it'),
+        );
         assert.ok(
           /async function reopen\(campaign: Campaign, was: 'stopped' \| 'completed'\)/.test(page),
           say('reopen no longer knows which kind of ending it is undoing, so it cannot keep its message true'),

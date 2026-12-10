@@ -35,7 +35,19 @@ import type { CampaignPerformance, PerformanceDay } from '@/lib/social/client';
 
 /** 31 days of December 2026 — the days the suite reads back one by one. */
 const RAW: [number, number, number][] = [
-  /* [day, published, failed] — and one skipped on the 4th. */
+  /* [day, published, failed] — and one skipped on the 4th.
+   *
+   * TODAY IS THE 21st in this fixture, so the ten days after it carry
+   * NOTHING: a publication cannot have succeeded or failed on a day that has
+   * not happened, and a fixture that gives tomorrow a result measures a
+   * screen the database can never produce. "ימים עתידיים יוצגו ללא נתוני
+   * ביצועים" is therefore asserted against the real shape of the data.
+   *
+   * The three days the chart is really measured on sit in the PAST for the
+   * same reason: the 18th failed and published nothing (a red column with a
+   * rounded top), the 19th is the tallest day (the scale), and the 20th is
+   * one failure against fifty successes — 2.9px of 150, the whole point of
+   * the 3px floor. */
   [1, 30, 2],
   [2, 25, 3],
   [3, 34, 1],
@@ -53,21 +65,20 @@ const RAW: [number, number, number][] = [
   [15, 42, 1],
   [16, 38, 2],
   [17, 36, 3],
-  [18, 40, 2],
-  [19, 41, 4],
-  [20, 41, 3],
+  [18, 0, 5],
+  [19, 57, 2],
+  [20, 50, 1],
   [21, 48, 2],
-  [22, 47, 1],
-  [23, 44, 3],
-  [24, 44, 2],
-  [25, 42, 2],
-  [26, 39, 3],
-  [27, 43, 1],
-  /* The three the chart is really measured on. */
-  [28, 50, 1],
+  [22, 0, 0],
+  [23, 0, 0],
+  [24, 0, 0],
+  [25, 0, 0],
+  [26, 0, 0],
+  [27, 0, 0],
+  [28, 0, 0],
   [29, 0, 0],
-  [30, 0, 5],
-  [31, 57, 2],
+  [30, 0, 0],
+  [31, 0, 0],
 ];
 
 const days: PerformanceDay[] = RAW.map(([d, published, failed]) => ({
@@ -112,6 +123,8 @@ function Screen() {
           name="קמפיין ניקוי ספות"
           ordinal={38}
           cover={null}
+          fromISO={from}
+          toISO={to}
           badge={<Badge tone="good" solid>פעיל</Badge>}
         />
         <PerformanceTotals perf={perf} />
@@ -123,6 +136,8 @@ function Screen() {
           onChange={(v) => setRange(v)}
           label="טווח"
           variant="chips"
+          size="sm"
+          className="anxp-filters"
           options={[
             { value: 'day' as const, label: 'היום' },
             { value: 'week' as const, label: '7 ימים' },
@@ -134,11 +149,23 @@ function Screen() {
 
       <div className="anxp-two">
         <Card padded={false} className="anxp-card anxp-chartcard">
-          <h2 className="anxp-h2">ביצועים יומיים</h2>
-          <PerformanceBars days={daySeries(perf.days, from, to)} onPick={setDay} truncated={perf.truncated} />
+          <h2 className="anxp-h2">
+              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M3 10h18M8 3v4M16 3v4" />
+              </svg>
+              ביצועים יומיים
+            </h2>
+          <PerformanceBars days={daySeries(perf.days, from, to)} onPick={setDay} truncated={perf.truncated} todayISO="2026-12-21" />
         </Card>
         <Card padded={false} className="anxp-card anxp-ringcard">
-          <h2 className="anxp-h2">יחס ההצלחה</h2>
+          <h2 className="anxp-h2">
+              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3a9 9 0 1 0 9 9h-9z" />
+                <path d="M14 2.4A9 9 0 0 1 21.6 10H14z" />
+              </svg>
+              סיכום ביצועים
+            </h2>
           <PerformanceRing perf={perf} />
         </Card>
       </div>

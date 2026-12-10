@@ -198,12 +198,16 @@ async function main(): Promise<void> {
             tiny.push(`${e.className} ${Math.round(b.width)}x${Math.round(b.height)}`);
           }
         }
-        let clipped = 0;
+        /* NAMED, NOT COUNTED. Two of the three layout faults on the
+           campaign tile were found only once its suite started reporting
+           WHICH box was cut rather than how many. */
+        const cut: string[] = [];
         for (const e of Array.prototype.slice.call(
-          document.querySelectorAll('.anxp-fig b, .anxp-fig span, .anxp-sum, .anxp-day, .anxp-key li, .anxp-month b, .anxp-who b'),
+          document.querySelectorAll('.anxp-fig b, .anxp-figname, .anxp-sum, .anxp-day, .anxp-key li, .anxp-month b, .anxp-who b, .anxp-when'),
         ) as HTMLElement[]) {
-          if (e.scrollWidth > e.clientWidth + 1) clipped += 1;
+          if (e.scrollWidth > e.clientWidth + 1) cut.push(`${e.className}:${e.clientWidth}<${e.scrollWidth}:${(e.textContent || '').trim().slice(0, 14)}`);
         }
+        const clipped = cut.length;
         const scroller = document.querySelector('.anxp-scroll') as HTMLElement;
         const stack = document.querySelector('.anxp-stack') as HTMLElement;
         const ring = document.querySelector('.anxp-ringgood') as SVGCircleElement;
@@ -214,15 +218,21 @@ async function main(): Promise<void> {
           figures: (Array.prototype.slice.call(document.querySelectorAll('.anxp-fig')) as HTMLElement[]).map((f) =>
             ((f.querySelector('b') as HTMLElement).textContent || '').trim(),
           ),
-          labels: (Array.prototype.slice.call(document.querySelectorAll('.anxp-fig')) as HTMLElement[]).map((f) =>
-            ((f.querySelector('span') as HTMLElement).textContent || '').trim(),
+          /* .anxp-figname AND NOT `span`: each tile carries two spans since
+             the icons arrived, and the first one is the mark. */
+          labels: (Array.prototype.slice.call(document.querySelectorAll('.anxp-figname')) as HTMLElement[]).map((f) =>
+            (f.textContent || '').trim(),
           ),
+          marks: document.querySelectorAll('.anxp-figmark svg').length,
           middle: ((document.querySelector('.anxp-ringmid b') as HTMLElement).textContent || '').trim(),
           dashShare: dash[1] > 0 ? dash[0] / dash[1] : -1,
           goodFill: getComputedStyle(document.querySelector('.anxp-bar[data-tone="good"]') as HTMLElement).backgroundColor,
+          ringGood: getComputedStyle(document.querySelector('.anxp-ringgood') as unknown as HTMLElement).stroke,
+          ringBad: getComputedStyle(document.querySelector('.anxp-ringbad') as unknown as HTMLElement).stroke,
           badFill: getComputedStyle(document.querySelector('.anxp-bar[data-tone="bad"]') as HTMLElement).backgroundColor,
           stackH: Math.round(stack.getBoundingClientRect().height),
           axis: (Array.prototype.slice.call(document.querySelectorAll('.anxp-axis li')) as HTMLElement[]).map((e) => (e.textContent || '').trim()),
+          lines: document.querySelectorAll('.anxp-lines li').length,
           plotDir: getComputedStyle(document.querySelector('.anxp-plot') as HTMLElement).direction,
           chartScrolls: scroller.scrollWidth > scroller.clientWidth + 1,
           /* WHERE THE MONTH OPENS. An RTL scroller opens at its right edge —
@@ -234,6 +244,33 @@ async function main(): Promise<void> {
           small,
           tiny: tiny.slice(0, 4),
           clipped,
+          cut: cut.slice(0, 5),
+          when: ((document.querySelector('.anxp-when') as HTMLElement).textContent || '').replace(/\s+/g, ' ').trim(),
+          /* EVERY FILTER FULLY ON SCREEN. At 360 the row was 28px short and
+             what it cut was "חודש" — the selected one, scrolled out of its
+             own strip, which reads as a screen with two filters. */
+          chipsOut: (Array.prototype.slice.call(document.querySelectorAll('.anxp-filters button')) as HTMLElement[]).filter((b) => {
+            const r = b.getBoundingClientRect();
+            return r.left < -1 || r.right > document.documentElement.clientWidth + 1 || r.width < 36;
+          }).length,
+          chips: (Array.prototype.slice.call(document.querySelectorAll('.anxp-filters button')) as HTMLElement[]).map((b) =>
+            (b.textContent || '').trim(),
+          ),
+          keys: (Array.prototype.slice.call(document.querySelectorAll('.anxp-key li')) as HTMLElement[]).map((e) =>
+            (e.textContent || '').replace(/\s+/g, ' ').trim(),
+          ),
+          /* The ring is drawn BEFORE the figures in the grid's second track,
+             so on a right-to-left page it sits on the left — the reference's
+             own arrangement. Compared as boxes rather than as a class. */
+          ringOnLeft:
+            (document.querySelector('.anxp-ring') as HTMLElement).getBoundingClientRect().left <
+            (document.querySelector('.anxp-key') as HTMLElement).getBoundingClientRect().left,
+          ahead: (Array.prototype.slice.call(document.querySelectorAll('.anxp-col[data-ahead="yes"]')) as HTMLElement[]).map((c) => ({
+            day: ((c.querySelector('.anxp-day') as HTMLElement).textContent || '').trim(),
+            good: Math.round((c.querySelector('.anxp-bar[data-tone="good"]') as HTMLElement).getBoundingClientRect().height),
+            bad: Math.round((c.querySelector('.anxp-bar[data-tone="bad"]') as HTMLElement).getBoundingClientRect().height),
+            sum: ((c.querySelector('.anxp-sum') as HTMLElement).textContent || '').trim(),
+          })),
           fixture: window.__perf,
           rtl: getComputedStyle(document.querySelector('.anxp-page') as HTMLElement).direction,
         };
@@ -248,7 +285,7 @@ async function main(): Promise<void> {
       eq(crashes, [], `${w}: the screen threw`);
       eq(seen.pageScrolls, false, `${w}: the PAGE must not scroll sideways — only the chart may`);
       eq(seen.small, 0, `${w}: a control under the 40px floor — ${seen.tiny.join(' | ')}`);
-      eq(seen.clipped, 0, `${w}: a figure or a label is cut off`);
+      eq(seen.clipped, 0, `${w}: a figure or a label is cut off — ${seen.cut.join(' | ')}`);
 
       /*
        * THE FOUR FIGURES ARE THE FIXTURE'S OWN, printed to the digit. The
@@ -263,6 +300,8 @@ async function main(): Promise<void> {
         `${w}: the four figures are the data's own`,
       );
       eq(seen.labels, ['סה״כ ניסיונות', 'פורסם בהצלחה', 'נכשל', 'אחוז הצלחה'], `${w}: and each one says what it is`);
+      /* "להוסיף אייקון מתאים לכל מדד" — four tiles, four marks. */
+      eq(seen.marks, 4, `${w}: every figure carries its own mark`);
       eq(seen.middle, `${f.rate.toFixed(1)}%`, `${w}: the ring's middle is the same rate as the figure above it`);
       is(
         Math.abs(seen.dashShare - f.published / f.attempts) < 0.01,
@@ -281,8 +320,15 @@ async function main(): Promise<void> {
          overflow its own 150px track. The suite computes it the same way the
          component does, from the fixture — not by reading it off the screen. */
       const top = Math.ceil(max / 4) * 4;
-      eq(seen.axis, [String(top), String(Math.round(top * 0.75)), String(Math.round(top / 2)), String(Math.round(top * 0.25)), '0'],
-        `${w}: the axis prints the scale it drew — got ${seen.axis.join('/')}`);
+      /* SEVEN LINES SINCE THE SECOND REFERENCE, which draws 0/10/20…60 with a
+         thin rule across the plot at each one. The suite computes them the
+         same way the component does — from the fixture, not off the screen. */
+      eq(
+        seen.axis,
+        [1, 5 / 6, 4 / 6, 3 / 6, 2 / 6, 1 / 6, 0].map((f) => String(Math.round(top * f))),
+        `${w}: the axis prints the scale it drew — got ${seen.axis.join('/')}`,
+      );
+      eq(seen.lines, seen.axis.length, `${w}: and a line is drawn across the plot at each one`);
       eq(seen.stackH, 150, `${w}: every column is drawn on the same 150px scale`);
       const off: string[] = [];
       for (let i = 0; i < f.days.length; i += 1) {
@@ -293,16 +339,78 @@ async function main(): Promise<void> {
       }
       eq(off, [], `${w}: both colours are on ONE scale, every day — ${off.slice(0, 3).join(' | ')}`);
 
-      /* THE DAY THAT IS THE WHOLE POINT OF THE FLOOR: one failure against
-         fifty successes is 2.9px of 150 and would round to nothing. */
-      const thin = seen.bars[27];
-      is(thin.bad >= 3, `${w}: a single failure is still visible — got ${thin.bad}px`);
-      /* And a day with nothing at all draws nothing at all. */
-      eq(seen.bars[28], { date: '29', good: 0, bad: 0, sum: '' }, `${w}: an empty day is empty`);
+      /*
+       * ─── THE WINDOW IS WRITTEN ON THE CARD ────────────────────────────
+       * The reference prints the dates the figures were counted over, and
+       * the second one is the last day INSIDE the window — the window ends
+       * at the following midnight, and printing that date would claim a day
+       * that was not counted.
+       */
+      eq(seen.when, '01.12.2026 – 31.12.2026', `${w}: the card says which days the figures are — got "${seen.when}"`);
+      eq(seen.chips, ['היום', '7 ימים', 'חודש'], `${w}: the three ranges the brief names are all drawn`);
+      eq(seen.chipsOut, 0, `${w}: and every one of them is fully on screen`);
 
-      /* THE COLOURS ARE THE PALETTE'S, not a hex typed into a chart. */
-      eq(seen.goodFill, 'rgb(6, 118, 71)', `${w}: the green bar is --color-success-400`);
-      eq(seen.badFill, 'rgb(180, 35, 24)', `${w}: the red bar is --color-error-400`);
+      /*
+       * ─── "לוודא התאמה מלאה בין הגרף היומי לסיכום התקופתי" ─────────────
+       *
+       * The columns and the four figures are two readings of one window, so
+       * the chart's own totals have to add up to them. Summed off the SCREEN
+       * — the numbers printed above the columns — and not off the fixture,
+       * which is what makes this a check of the screen rather than of the
+       * arithmetic in the test.
+       */
+      eq(
+        seen.bars.reduce((n, b) => n + (b.sum === '' ? 0 : Number(b.sum)), 0),
+        f.attempts,
+        `${w}: the day columns add up to the window's own total`,
+      );
+
+      /* ─── THE SUMMARY, AS THE REFERENCE ARRANGES IT ────────────────────
+       * The ring on the left, the figures beside it, and the failure share
+       * among them — "אחוז הכישלונות" is in the brief and in no reference
+       * image, so it is asserted here rather than left to a reading. */
+      is(seen.ringOnLeft, `${w}: the ring stands beside its figures, on the left`);
+      eq(
+        seen.keys,
+        /* No space between the words and the figure: the DOM has none — the
+           dot, the name and the number are three elements with a flex gap. */
+        [`פורסם בהצלחה${f.published.toLocaleString('he-IL')}`, `נכשל${f.failed}`, `אחוז כישלונות${(100 - f.rate).toFixed(1)}%`, 'דולגו6'],
+        `${w}: the summary carries both counts, the failure share and what was skipped — got ${seen.keys.join(' | ')}`,
+      );
+
+      /* ─── "ימים עתידיים יוצגו ללא נתוני ביצועים" ───────────────────────
+       * The fixture's today is the 21st, so ten days of the month are still
+       * to come. They draw no bar and print no total — and they are still
+       * columns, because a month with its last ten days missing reads as a
+       * month that ended. */
+      eq(seen.ahead.length, 10, `${w}: the days after today are drawn and marked`);
+      eq(
+        seen.ahead.filter((a) => a.good === 0 && a.bad === 0 && a.sum === '').length,
+        seen.ahead.length,
+        `${w}: and none of them claims a result`,
+      );
+
+      /* THE DAY THAT IS THE WHOLE POINT OF THE FLOOR: the 20th is one
+         failure against fifty successes — 2.9px of 150, which rounds to
+         nothing without it. */
+      const thin = seen.bars[19];
+      is(thin.bad >= 3, `${w}: a single failure is still visible — got ${thin.bad}px`);
+      /* The 18th published nothing and failed five times: a column that is
+         red from end to end, and the one case where the rounded top belongs
+         to the red. */
+      is(seen.bars[17].good === 0 && seen.bars[17].bad > 0, `${w}: a day that only failed is drawn, and in red`);
+
+      /*
+       * THE COLOURS ARE THE BRIEF'S OWN, THROUGH TOKENS — "ירוק הצלחה:
+       * #16A34A · אדום כישלון: #EF4444". Asserted as the rendered rgb so a
+       * rule that types a hex of its own, or drifts to the darker text
+       * greens, fails here. The tokens live in the .social-theme block;
+       * nothing under .anxp-* writes a colour literal.
+       */
+      eq(seen.goodFill, 'rgb(22, 163, 74)', `${w}: the green bar is --color-chart-good (#16A34A)`);
+      eq(seen.badFill, 'rgb(239, 68, 68)', `${w}: the red bar is --color-chart-bad (#EF4444)`);
+      eq(seen.ringGood, seen.goodFill, `${w}: the ring is drawn in the same green as the bars`);
+      eq(seen.ringBad, seen.badFill, `${w}: and the same red`);
 
       eq(seen.firstDay, '01', `${w}: the first column is the first of the month`);
       eq(seen.scrollAt, 0, `${w}: and the chart opens on it rather than on the 31st`);

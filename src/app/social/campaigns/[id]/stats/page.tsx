@@ -130,6 +130,8 @@ export default function CampaignStatsPage() {
             name={campaign.name}
             ordinal={ordinal}
             cover={cover}
+            fromISO={from}
+            toISO={to}
             badge={<Badge tone={live ? 'good' : 'neutral'} solid={live}>{live ? t('פעיל') : t('מושהה')}</Badge>}
           />
           {perf && <PerformanceTotals perf={perf} />}
@@ -145,6 +147,8 @@ export default function CampaignStatsPage() {
             onChange={(v) => setRange(v)}
             label={t('טווח')}
             variant="chips"
+            size="sm"
+            className="anxp-filters"
             options={[
               { value: 'day' as const, label: t('היום') },
               { value: 'week' as const, label: t('7 ימים') },
@@ -158,15 +162,27 @@ export default function CampaignStatsPage() {
 
         <div className="anxp-two">
           <Card padded={false} className="anxp-card anxp-chartcard">
-            <h2 className="anxp-h2">{t('ביצועים יומיים')}</h2>
+            <h2 className="anxp-h2">
+              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M3 10h18M8 3v4M16 3v4" />
+              </svg>
+              {t('ביצועים יומיים')}
+            </h2>
             {perf ? (
-              <PerformanceBars days={days} onPick={pickDay} truncated={perf.truncated} />
+              <PerformanceBars days={days} onPick={pickDay} truncated={perf.truncated} todayISO={today} />
             ) : (
               <Loading />
             )}
           </Card>
           <Card padded={false} className="anxp-card anxp-ringcard">
-            <h2 className="anxp-h2">{t('יחס ההצלחה')}</h2>
+            <h2 className="anxp-h2">
+              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3a9 9 0 1 0 9 9h-9z" />
+                <path d="M14 2.4A9 9 0 0 1 21.6 10H14z" />
+              </svg>
+              {t('סיכום ביצועים')}
+            </h2>
             {perf ? <PerformanceRing perf={perf} /> : <Loading />}
           </Card>
         </div>

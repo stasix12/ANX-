@@ -27,92 +27,165 @@ import { Sheet } from '@/components/social/ui';
 
 /* ── the four figures at the top ─────────────────────────────────────────── */
 
+/**
+ * ─── 10.12.2026 (ii) · "להוסיף אייקון מתאים לכל מדד" ──────────────────────
+ *
+ * Four tiles on ONE row at every width, each one an icon over a figure over
+ * its name — the reference's own shape, and the reason the icons are here:
+ * at 390px a tile is 84px wide and the word under the number is 10px, so the
+ * mark above it is what a person reads first. Drawn inline rather than taken
+ * from components/icons: these four are 18px glyphs on a tinted disc, a size
+ * and a treatment that exist nowhere else in the product.
+ */
 export function PerformanceTotals({ perf }: { perf: CampaignPerformance }) {
   return (
     <div className="anxp-totals">
-      <Figure label={t('סה״כ ניסיונות')} value={perf.attempts} tone="plain" />
-      <Figure label={t('פורסם בהצלחה')} value={perf.published} tone="good" />
-      <Figure label={t('נכשל')} value={perf.failed} tone="bad" />
+      <Figure label={t('סה״כ ניסיונות')} value={perf.attempts} tone="plain" icon={<PeopleMark />} />
+      <Figure label={t('פורסם בהצלחה')} value={perf.published} tone="good" icon={<TickMark />} />
+      <Figure label={t('נכשל')} value={perf.failed} tone="bad" icon={<CrossMark />} />
       <Figure
         label={t('אחוז הצלחה')}
         /* NULL IS NOT ZERO. A window in which nothing has been decided yet has
            no success rate at all, and "0%" over it reads as a catastrophe. */
         value={perf.rate === null ? '—' : `${perf.rate.toFixed(1)}%`}
         tone="brand"
+        icon={<TargetMark />}
       />
     </div>
   );
 }
 
-function Figure({ label, value, tone }: { label: string; value: number | string; tone: 'plain' | 'good' | 'bad' | 'brand' }) {
+function Figure({
+  label,
+  value,
+  tone,
+  icon,
+}: {
+  label: string;
+  value: number | string;
+  tone: 'plain' | 'good' | 'bad' | 'brand';
+  icon: React.ReactNode;
+}) {
   return (
     <p className="anxp-fig" data-tone={tone}>
+      <span className="anxp-figmark" aria-hidden>{icon}</span>
       <b dir="ltr">{typeof value === 'number' ? value.toLocaleString('he-IL') : value}</b>
-      <span>{label}</span>
+      <span className="anxp-figname">{label}</span>
     </p>
   );
 }
 
-/* ── the ring ────────────────────────────────────────────────────────────── */
+function PeopleMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+      <path d="M16 6.2a3 3 0 0 1 0 5.6M17.5 19a5.4 5.4 0 0 0-2-4.2" />
+    </svg>
+  );
+}
+
+function TickMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12.4 2.6 2.6L16 9.6" />
+    </svg>
+  );
+}
+
+function CrossMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m9 9 6 6M15 9l-6 6" />
+    </svg>
+  );
+}
+
+function TargetMark() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="8.4" />
+      <circle cx="12" cy="12" r="3.4" />
+      <path d="M12 3.6v2.4M12 18v2.4M3.6 12H6M18 12h2.4" />
+    </svg>
+  );
+}
+
+/* ── the summary, beside its ring ────────────────────────────────────────── */
 
 /**
- * THE DONUT, DRAWN AS ONE CIRCLE WITH TWO DASHES.
+ * ─── 10.12.2026 (ii) · "לשמור על מבנה אופקי וקומפקטי בהתאם לתמונה" ───────
  *
- * No charting library is installed in this product and none is added for a
- * ring: `stroke-dasharray` over a circle of known circumference is the whole
- * of it, and it costs nothing to a phone. The green arc is the published
- * share of what was DECIDED — published + failed — so the ring and the
- * percentage beside it answer the same question with the same denominator.
+ * The ring and its figures stand SIDE BY SIDE, which is the reference's own
+ * arrangement and the one that fits a phone: stacked, the same card was 420px
+ * tall and pushed everything under it off the screen.
+ *
+ * THE DONUT IS ONE CIRCLE WITH TWO DASHES. No charting library is installed
+ * in this product and none is added for a ring: `stroke-dasharray` over a
+ * circle of known circumference is the whole of it. The green arc is the
+ * published share of what was DECIDED — published + failed — so the ring, the
+ * percentage in its middle and the figure in the card above all answer the
+ * same question with the same denominator.
  */
 export function PerformanceRing({ perf }: { perf: CampaignPerformance }) {
   const R = 54;
   const C = 2 * Math.PI * R;
   const share = perf.attempts > 0 ? perf.published / perf.attempts : 0;
+  const fail = perf.rate === null ? null : 100 - perf.rate;
   return (
-    <div className="anxp-ring">
-      <svg viewBox="0 0 140 140" role="img" aria-label={`${t('אחוז הצלחה')}: ${perf.rate === null ? t('אין נתונים') : `${perf.rate.toFixed(1)}%`}`}>
-        {/* The red is the whole ring and the green covers its share of it, so
-            the two can never disagree about what is left over. */}
-        <circle className="anxp-ringbad" cx="70" cy="70" r={R} fill="none" strokeWidth="16" />
-        <circle
-          className="anxp-ringgood"
-          cx="70"
-          cy="70"
-          r={R}
-          fill="none"
-          strokeWidth="16"
-          strokeDasharray={`${C * share} ${C}`}
-          /* From the top, clockwise — the reference's own start. */
-          transform="rotate(-90 70 70)"
-        />
-      </svg>
-      <span className="anxp-ringmid">
-        <b dir="ltr">{perf.rate === null ? '—' : `${perf.rate.toFixed(1)}%`}</b>
-        <span>{t('הצלחה')}</span>
-      </span>
+    <div className="anxp-sum2">
       <ul className="anxp-key">
         <li>
           <i className="anxp-dot" data-tone="good" aria-hidden />
-          {t('פורסם בהצלחה')}
+          <span>{t('פורסם בהצלחה')}</span>
           <b dir="ltr">{perf.published.toLocaleString('he-IL')}</b>
         </li>
         <li>
           <i className="anxp-dot" data-tone="bad" aria-hidden />
-          {t('נכשל')}
+          <span>{t('נכשל')}</span>
           <b dir="ltr">{perf.failed.toLocaleString('he-IL')}</b>
+        </li>
+        <li>
+          <i className="anxp-dot" data-tone="bad" aria-hidden />
+          <span>{t('אחוז כישלונות')}</span>
+          <b dir="ltr">{fail === null ? '—' : `${fail.toFixed(1)}%`}</b>
         </li>
         {perf.skipped > 0 && (
           /* DISPLAYED, BECAUSE GREEN PLUS RED DOES NOT EQUAL EVERYTHING.
              'skipped' is where duplicate prevention lands — a protection that
-             worked, not a failure — and leaving it out of the key is how a
-             person asks why the numbers do not add up. */
+             worked, not a failure — and leaving it out is how a person comes
+             to ask why the numbers do not add up. */
           <li>
             <i className="anxp-dot" data-tone="skip" aria-hidden />
-            {t('דולגו')}
+            <span>{t('דולגו')}</span>
             <b dir="ltr">{perf.skipped.toLocaleString('he-IL')}</b>
           </li>
         )}
       </ul>
+      <div className="anxp-ring">
+        <svg viewBox="0 0 140 140" role="img" aria-label={`${t('אחוז הצלחה')}: ${perf.rate === null ? t('אין נתונים') : `${perf.rate.toFixed(1)}%`}`}>
+          {/* The red is the whole ring and the green covers its share of it,
+              so the two can never disagree about what is left over. */}
+          <circle className="anxp-ringbad" cx="70" cy="70" r={R} fill="none" strokeWidth="15" />
+          <circle
+            className="anxp-ringgood"
+            cx="70"
+            cy="70"
+            r={R}
+            fill="none"
+            strokeWidth="15"
+            strokeDasharray={`${C * share} ${C}`}
+            /* From the top, clockwise — the reference's own start. */
+            transform="rotate(-90 70 70)"
+          />
+        </svg>
+        <span className="anxp-ringmid">
+          <b dir="ltr">{perf.rate === null ? '—' : `${perf.rate.toFixed(1)}%`}</b>
+          <span>{t('אחוז הצלחה')}</span>
+        </span>
+      </div>
     </div>
   );
 }
@@ -171,14 +244,20 @@ export function daySeries(days: PerformanceDay[], fromISO: string, toISO: string
  * of fifty is a red line rather than nothing at all. It is a readability
  * floor, not a number — the figures above and inside the sheet are exact.
  */
+/** The lines the axis prints and the plot draws behind the columns. */
+const STEPS = [1, 5 / 6, 4 / 6, 3 / 6, 2 / 6, 1 / 6, 0];
+
 export function PerformanceBars({
   days,
   onPick,
   truncated,
+  todayISO,
 }: {
   days: PerformanceDay[];
   onPick: (day: PerformanceDay) => void;
   truncated: boolean;
+  /** Everything after this is still to come — see `ahead` below. */
+  todayISO: string;
 }) {
   const max = useMemo(() => days.reduce((m, d) => Math.max(m, d.published + d.failed), 0), [days]);
   /* THE SCALE'S TOP IS A ROUND NUMBER, so the axis beside it reads 0/15/30/45/60
@@ -207,24 +286,41 @@ export function PerformanceBars({
            PAGE scrolls instead of the chart. */
         <div className="anxp-grid">
           {/* THE SCALE, WRITTEN DOWN — the reference draws it and a column
-              chart without one is a shape rather than a measurement. Four
-              lines, the top one the tallest day, rounded up to something a
-              person reads. */}
+              chart without one is a shape rather than a measurement. Seven
+              steps, the top one the tallest day rounded up to a round number,
+              each with the thin line the reference draws across the plot. */}
           <ul className="anxp-axis" aria-hidden>
-            {[1, 0.75, 0.5, 0.25, 0].map((f) => (
+            {STEPS.map((f) => (
               <li key={f}>{Math.round(top * f)}</li>
             ))}
           </ul>
           <div className="anxp-scroll min-w-0" role="group" aria-label={t('ביצועים יומיים')}>
+            {/* THE LINES ARE BEHIND THE COLUMNS AND SCROLL WITH THEM, so a
+                bar is read against the line it actually crosses. Drawn as
+                siblings rather than as a background image, because the track
+                is 150px of a flex row and a repeating gradient would drift by
+                a pixel at every scale. */}
+            <ul className="anxp-lines" aria-hidden>
+              {STEPS.map((f) => (
+                <li key={f} />
+              ))}
+            </ul>
             <div className="anxp-plot">
               {days.map((d) => {
                 const total = d.published + d.failed;
+                /* "ימים עתידיים יוצגו ללא נתוני ביצועים" — and they already
+                   hold none, because a row that has not gone out is neither
+                   published nor failed. The attribute is what greys the day's
+                   own number under the empty track, so tomorrow reads as
+                   "not yet" rather than as "nothing happened". */
+                const ahead = d.date > todayISO;
                 const hi = (n: number) => (n === 0 ? 0 : Math.max(3, Math.round((n / top) * 150)));
                 return (
                   <button
                     type="button"
                     key={d.date}
                     className="anxp-col"
+                    data-ahead={ahead ? 'yes' : 'no'}
                     onClick={() => onPick(d)}
                     title={`${d.date} · ${t('פורסם בהצלחה')} ${d.published} · ${t('נכשל')} ${d.failed}`}
                     aria-label={`${d.date}: ${t('פורסם בהצלחה')} ${d.published}, ${t('נכשל')} ${d.failed}`}
@@ -309,11 +405,16 @@ export function PerformanceHead({
   ordinal,
   cover,
   badge,
+  fromISO,
+  toISO,
 }: {
   name: string;
   ordinal: number;
   cover: string | null;
   badge: React.ReactNode;
+  /** The window every figure on this screen was counted over. */
+  fromISO: string;
+  toISO: string;
 }) {
   return (
     <div className="anxp-head">
@@ -331,6 +432,20 @@ export function PerformanceHead({
       <span className="anxp-who">
         <b dir="auto" data-no-translate>{keep(name)}</b>
         <span className="anxp-no" dir="ltr">{`#${ordinal}`}</span>
+        {/* ─── THE WINDOW, WRITTEN ON THE CARD ───────────────────────────
+            The reference prints the dates the figures were counted over, and
+            it is the one line that keeps the four numbers honest: 1,248 is
+            not "the campaign", it is the campaign between two days. The
+            second date is the last day INSIDE the window — the window itself
+            ends at the following midnight, and printing that date would
+            claim a day that was not counted. */}
+        <span className="anxp-when" dir="ltr">
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <rect x="3" y="5" width="18" height="16" rx="3" />
+            <path d="M3 10h18M8 3v4M16 3v4" />
+          </svg>
+          {`${formatDateHe(`${fromISO}T12:00:00Z`)} – ${formatDateHe(`${addDaysISO(toISO, -1)}T12:00:00Z`)}`}
+        </span>
       </span>
       {badge}
     </div>
@@ -393,7 +508,13 @@ export function MonthPicker({
           <path d="m14 6-6 6 6 6" />
         </svg>
       </button>
-      <b>{monthLabel(anchorISO)}</b>
+      <b>
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M3 10h18M8 3v4M16 3v4" />
+        </svg>
+        {monthLabel(anchorISO)}
+      </b>
       <button type="button" onClick={() => onShift(1)} disabled={disabled} aria-label={t('החודש הבא')}>
         <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="m10 6 6 6-6 6" />

@@ -31,6 +31,31 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+/*
+ * THE WHOLE busy={...} BLOCK, READ BY COUNTING BRACES AND NOT BY A REGEX.
+ *
+ * The prop is multi-line and carries `${c.id}` inside it, so a pattern for it
+ * needs both a newline and nested braces — and package.test.ts refuses a bare
+ * \n in a test regex, because the Windows runner that builds the installer
+ * sees \r\n and the pattern silently stops matching. Counting braces has no
+ * such edge, and it cannot stop early on the first `}` of `${c.id}`.
+ */
+function busyBlockAfter(src: string, from: number): string {
+  const at = src.indexOf('busy={', from);
+  if (at < 0) return '';
+  let depth = 0;
+  for (let i = at + 'busy='.length; i < src.length; i += 1) {
+    const ch = src[i];
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(at, i + 1);
+    }
+  }
+  return '';
+}
+
+
 let checks = 0;
 const is = (cond: unknown, what: string) => {
   checks += 1;
@@ -217,7 +242,7 @@ import { translate } from '../../src/lib/social/i18n';
 
   /* הכתיבה החדשה גם מאפירה את הכרטיס בזמן שהיא רצה. unit.test.ts מצמיד
      שכל מפתח act() שכרטיס יכול להתחיל מופיע ב-busy שלו. */
-  const tileBusy = /busy=\{[\s\S]*?\n\s*\}/.exec(page.slice(page.indexOf('<CampaignTile')))?.[0] ?? '';
+  const tileBusy = busyBlockAfter(page, page.indexOf('<CampaignTile'));
   is(tileBusy.includes('swap-${c.id}'), 'ו-busy של האריח מכסה את ההחלפה');
 
   /* חלונית שנשארת חיה בין שני סבבים היא איך שחלונית עולה עם התוכן של הסבב

@@ -42,6 +42,31 @@ import { safeError } from '../db';
 import { PublishError, lookupPages, pageProbe, searchWords } from '../facebook/composer';
 import { matchPosts, normalizeForMatch } from '../facebook/postIndex';
 
+/*
+ * THE WHOLE busy={...} BLOCK, READ BY COUNTING BRACES AND NOT BY A REGEX.
+ *
+ * The prop is multi-line and carries `${c.id}` inside it, so a pattern for it
+ * needs both a newline and nested braces — and package.test.ts refuses a bare
+ * \n in a test regex, because the Windows runner that builds the installer
+ * sees \r\n and the pattern silently stops matching. Counting braces has no
+ * such edge, and it cannot stop early on the first `}` of `${c.id}`.
+ */
+function busyBlockAfter(src: string, from: number): string {
+  const at = src.indexOf('busy={', from);
+  if (at < 0) return '';
+  let depth = 0;
+  for (let i = at + 'busy='.length; i < src.length; i += 1) {
+    const ch = src[i];
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(at, i + 1);
+    }
+  }
+  return '';
+}
+
+
 /** Pure helpers shared by the dashboard, the server worker and the local worker. */
 
 // --- group URL parsing
@@ -1307,7 +1332,7 @@ console.log('unit tests OK');
     assert.ok(started.length >= 4, `only ${started.length} per-card act() keys found — the check below would be vacuous`);
     const drawn = campaignsPage.indexOf('<CampaignTile');
     assert.ok(drawn > -1, 'the campaigns screen draws a per-campaign card to anchor this check on');
-    const busyLine = /busy=\{[\s\S]*?\n\s*\}/.exec(campaignsPage.slice(drawn))?.[0] ?? '';
+    const busyLine = busyBlockAfter(campaignsPage, drawn);
     for (const key of new Set(started)) {
       assert.ok(
         busyLine.includes(`${key}-\${c.id}`),

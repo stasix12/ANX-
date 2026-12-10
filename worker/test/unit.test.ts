@@ -1288,15 +1288,30 @@ console.log('unit tests OK');
    * the screen — a second tap re-opens the confirmation for a campaign that
    * is already being deleted. Every key an action on this card can start must
    * be in that list, which is what this checks rather than naming one.
+   *
+   * ─── 10.12.2026 · THE CARD IT ANCHORS ON IS THE TILE NOW ──────────────
+   *
+   *   "במסך קמפיינים תמחק את 2 הקוביות האלה אין בהם שימוש."
+   *
+   * The two view squares went and the expanded card with them, so this
+   * sliced from `indexOf('<CampaignCard')` — which is -1 on a page that no
+   * longer draws one. `slice(-1)` is the page's LAST CHARACTER, the busy
+   * line came back empty, and every key failed at once: the check did not
+   * find a regression, it found its own anchor missing. The rule is
+   * unchanged and the card it is about is the one the screen actually
+   * draws; delete is a row of its ⋯ rather than a button in its foot, and a
+   * menu row that stays live through its own write is the same bug.
    */
   {
     const started = [...campaignsPage.matchAll(/act\(\s*`([a-z]+)-\$\{c\.id\}`/g)].map((m) => m[1]);
     assert.ok(started.length >= 4, `only ${started.length} per-card act() keys found — the check below would be vacuous`);
-    const busyLine = /busy=\{([^}]*\}[^}]*)*\}/.exec(campaignsPage.slice(campaignsPage.indexOf('<CampaignCard')))?.[0] ?? '';
+    const drawn = campaignsPage.indexOf('<CampaignTile');
+    assert.ok(drawn > -1, 'the campaigns screen draws a per-campaign card to anchor this check on');
+    const busyLine = /busy=\{[\s\S]*?\n\s*\}/.exec(campaignsPage.slice(drawn))?.[0] ?? '';
     for (const key of new Set(started)) {
       assert.ok(
         busyLine.includes(`${key}-\${c.id}`),
-        `the card's busy prop does not cover act('${key}-…') — a control stays live through its own write, and the delete is now a VISIBLE button on that card`,
+        `the card's busy prop does not cover act('${key}-…') — a control stays live through its own write, and delete is one tap inside that card's ⋯`,
       );
     }
   }

@@ -266,6 +266,11 @@ const NO_TRANSLATE_SITES = [
   'src/components/social/ActivityDetailSheet.tsx:2',
   'src/components/social/BrowserStatusCard.tsx:2',
   'src/components/social/CampaignCard.tsx:1',
+  /* ─── 10.12.2026 · שם הסבב בכותרת מסך הביצועים ──────────────────────
+     The campaign's own name, printed once at the head of the performance
+     screen. It is the owner's text, exactly as it is on the tile and the
+     card, and the translator must leave it alone. */
+  'src/components/social/CampaignPerformance.tsx:1',
   'src/components/social/CampaignTile.tsx:1',
   /* The little window the rail opens — "להוסיף חלון קטן לראות את התגובה".
      Two sites, both the owner's own words: the group's name and the

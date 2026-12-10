@@ -132,6 +132,30 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
   is(/t\('הקמפיין יפורסם'\)/.test(tile), 'the schedule line opens as a sentence about the campaign');
   is(/anxt-days/.test(tile) && /anxt-hour/.test(tile), 'with the days and the hour still their own boxes, so a long week can be cut without taking the sentence with it');
   is(!/anxt-sep/.test(tile), 'and the hairline between them is gone — a sentence needs no divider');
+
+  /*
+   * ─── 10.12.2026 · המתג מראה את מה שהמתג כותב ──────────────────────────
+   *
+   *   "בדף קמפיינים שהקמפיין מסיים לפרסם להיום, המתג כבר לא בירוק למרות
+   *    שהקמפיין פעיל. תסדר את זה."
+   *
+   * The switch read `status.tone === 'live'`, which is the ROUND: it goes
+   * false the moment today's open rows reach zero, so a campaign publishing
+   * daily at 10:05 wore a dead switch from 10:40 until the next morning —
+   * and, because the control calls onPause only while it reads ON, could not
+   * be paused from this screen at all for those twenty-three hours.
+   *
+   * The pill keeps the round and the switch keeps the record. Pinned as two
+   * names rather than one, because one name is exactly how they were
+   * conflated.
+   */
+  is(
+    /const running = !globalPaused && campaign\.status === 'active';/.test(tile),
+    'the switch reads the campaign record — the one thing pauseCampaign() writes — and not the round',
+  );
+  is(!/const running = status\.tone/.test(tile), 'and no longer goes grey because today’s round finished');
+  is(/const roundLive = status\.tone === 'live';/.test(tile), 'the pill still reads the round, which is a different question');
+  is(/\) : roundLive \? \(/.test(tile), 'and it is the pill’s glyph that uses it');
 }
 
 /* ══════════ 2. THE PAGE KEEPS BOTH VIEWS ══════════════════════════════ */
@@ -515,10 +539,26 @@ async function main(): Promise<void> {
        * free to change what that colour is.
        */
       eq(seen.pow.length, 6, `${w}: every campaign carries the switch`);
+      /*
+       * FIVE ON AND ONE OFF — and the two finished rounds are among the ON.
+       *
+       * This array read ['yes','yes','no','yes','no','no'] until 10.12.2026,
+       * which is the bug itself written down as an expectation: fixtures e
+       * and f are finished rounds on ACTIVE campaigns, and the owner's own
+       * screen showed them grey while their line underneath said they
+       * publish every day. The only OFF is fixture c, whose campaign record
+       * really is paused — so this still proves the switch is reading
+       * something, and now it proves it is reading the right thing.
+       */
       eq(
         seen.pow.map((p) => p.on),
-        ['yes', 'yes', 'no', 'yes', 'no', 'no'],
-        `${w}: and the switch stands where the round does`,
+        ['yes', 'yes', 'no', 'yes', 'yes', 'yes'],
+        `${w}: the switch stands with the campaign record, not with today's round`,
+      );
+      eq(
+        seen.pow.filter((p) => p.on === 'yes').map((p) => p.fill),
+        Array(5).fill(seen.pillLive),
+        `${w}: and every live switch is the same green, finished rounds included`,
       );
       eq(
         seen.pow.map((p) => p.words.join('/')),
@@ -529,11 +569,6 @@ async function main(): Promise<void> {
       is(
         seen.pow.every((p) => p.knobEdge >= 0 && p.knobEdge <= 10),
         `${w}: the disc sits at the end the state is on — got ${seen.pow.map((p) => p.knobEdge).join('/')}`,
-      );
-      eq(
-        seen.pow.filter((p) => p.on === 'yes').map((p) => p.fill),
-        Array(3).fill(seen.pillLive),
-        `${w}: a live switch is the same green as the "פעיל" pill above it`,
       );
       is(
         seen.pow.every((p) => p.fill !== p.dimFill),

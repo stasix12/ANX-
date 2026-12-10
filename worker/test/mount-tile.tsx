@@ -33,7 +33,20 @@ const state = (s: CampaignState['state'], published: number, total: number, sche
     upcoming: [],
   }) as unknown as CampaignState;
 
-const campaign = (id: string, name: string): Campaign => ({ id, name }) as unknown as Campaign;
+/*
+ * ─── 10.12.2026 · לפיקסצ׳ר יש עכשיו status, כי המתג קורא אותו ────────────
+ *
+ *   "בדף קמפיינים שהקמפיין מסיים לפרסם להיום, המתג כבר לא בירוק למרות
+ *    שהקמפיין פעיל."
+ *
+ * Every campaign here was `{ id, name }` and nothing else, so `status` was
+ * undefined on all six and no measurement could tell an active campaign from
+ * a paused one. The switch reads that field now — it is the only field the
+ * control writes — and a fixture without it would draw six dead switches and
+ * assert them.
+ */
+const campaign = (id: string, name: string, status: Campaign['status'] = 'active'): Campaign =>
+  ({ id, name, status }) as unknown as Campaign;
 
 const FIXTURES = [
   { c: campaign('a', 'ניקוי ספות - באר שבע'), ordinal: 24, st: state('running', 170, 250, 80, 12), days: [0, 1, 2, 3, 4, 5, 6] },
@@ -44,7 +57,7 @@ const FIXTURES = [
      — the longest pair the control ever shows, and the one the other three
      fixtures never produced. The chip was measured empty at every phone
      width while all four of them said "כל יום". */
-  { c: campaign('c', 'ניקוי מזגנים'), ordinal: 22, st: state('paused', 250, 250, 0, 15), days: [0, 1, 2, 3, 4, 5, 6], off: true },
+  { c: campaign('c', 'ניקוי מזגנים', 'paused'), ordinal: 22, st: state('paused', 250, 250, 0, 15), days: [0, 1, 2, 3, 4, 5, 6], off: true },
   {
     /* A LONG NAME ON PURPOSE. Two tiles to a row on a 360px phone is the
        narrowest box on this screen, and a name is the one thing in it the

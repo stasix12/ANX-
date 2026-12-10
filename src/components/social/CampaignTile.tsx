@@ -323,7 +323,37 @@ export function CampaignTile({
      was counted against and a bar wider than its track is the one way this
      card could look broken. The same rule the cycle card follows. */
   const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((published / total) * 100))) : 0;
-  const running = status.tone === 'live';
+  /*
+   * ─── 10.12.2026 · המתג מראה את מה שהמתג כותב ───────────────────────────
+   *
+   *   "בדף קמפיינים שהקמפיין מסיים לפרסם להיום, המתג כבר לא בירוק למרות
+   *    שהקמפיין פעיל. תסדר את זה."
+   *
+   * IT WAS READING THE ROUND AND NOT THE CAMPAIGN. `status.tone === 'live'`
+   * is false the moment today's open rows reach zero — statusOf() returns
+   * 'done' for a finished round — so a campaign that publishes every day at
+   * 10:05 went grey at 10:40 and stayed grey until the next morning, over a
+   * card whose own line underneath said "הקמפיין יפורסם כל יום בשעה 10:05".
+   *
+   * AND IT WAS NOT ONLY A COLOUR. The switch calls onPause when it reads ON
+   * and onResume when it reads OFF, so a finished round could not be PAUSED
+   * from this screen at all: the only thing the control offered was to
+   * resume a campaign that was already active. The owner's way to stop
+   * tomorrow's round was gone for most of the day.
+   *
+   * SO IT ASKS THE RECORD, which is the only thing the control writes:
+   * pauseCampaign() sets status to 'paused' or 'active' and touches nothing
+   * else (client.ts:3374-3383). Campaign['status'] is exactly those three
+   * values plus 'archived' (types.ts:74), so this is total — an archived
+   * campaign reads OFF, which is what 'stopped' always meant here.
+   *
+   * THE PILL KEEPS THE ROUND. "הסבב הושלם" is still what the badge says and
+   * the tick is still its glyph: the two answer different questions, and
+   * conflating them is what put a dead switch over a living campaign. The
+   * glyph below therefore keeps reading `roundLive`, not this.
+   */
+  const roundLive = status.tone === 'live';
+  const running = !globalPaused && campaign.status === 'active';
   const profile = paceProfile(pace ?? null);
   /*
    * THE CARD'S OWN COLOUR, and the SAME one the full card uses — the
@@ -381,7 +411,7 @@ export function CampaignTile({
                   built from the parts this pill already has. */}
               {status.tone === 'done' ? (
                 <path d="m8.4 12.3 2.5 2.5 4.7-5" />
-              ) : running ? (
+              ) : roundLive ? (
                 <path d="M9 7.5v9l7-4.5z" fill="currentColor" stroke="none" />
               ) : (
                 <path d="M9.5 7.5v9M14.5 7.5v9" />

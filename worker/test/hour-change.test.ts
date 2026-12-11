@@ -51,7 +51,15 @@ const sync = client.slice(client.indexOf('export async function syncWeeklyHours'
     /\.eq\('mode', 'weekly'\)\.eq\('active', true\)/.test(sync),
     "the sync must touch only ACTIVE WEEKLY rows — a retired row is the record of what was SENT, and a 'now'/'once'/'drip' row is the owner's own one-off",
   );
-  is(/\.update\(\{ weekly \}\)/.test(sync), 'it must write the hours and nothing else');
+  /*
+   * ─── 11.12.2026 · אותה כתיבה, רק פעם אחת לכל מפת ימים ─────────────────
+   * It was `.update({ weekly })` with one plan for the whole round. Posts
+   * can now own different days, so the plan is built per post and the rows
+   * are grouped by the plan they want — but the UPDATE still carries the
+   * weekly column and nothing else, which is what this pin is about.
+   */
+  is(/\.update\(\{ weekly: JSON\.parse\(key\) as WeeklyPlan \}\)/.test(sync), 'it must write the hours and nothing else');
+  is(!/\.update\(\{[^}]*(status|active|target_ids|mode)/.test(sync), 'and it must not touch a schedule row’s status, mode or targets');
   is(!/active: true/.test(code(sync)), 'it must never ACTIVATE a row — that is how a change of hours becomes a recurrence nobody asked for');
   is(!/repeatColumns/.test(code(sync)), 'and it must never touch the repeat switch');
   is(!/\.insert\(/.test(code(sync)), 'nor create a schedule row');
@@ -71,13 +79,25 @@ const sync = client.slice(client.indexOf('export async function syncWeeklyHours'
    * that drift are two different publishing hours for one round, and with
    * סבבים ביום they would also be two different NUMBERS of rounds a day.
    */
-  /* `weeklyPlanFor(schedule)` — one argument now. סבבים ביום was removed
-     ("למחוק גם את הסבבים זה מסוכן"), so the builder no longer takes rounds;
-     the drift this counts against is unchanged, and so is the count. */
+  /* `weeklyPlanFor(schedule, …)` — two arguments since 11.12.2026, because a
+     post may own only some of the round's days. The COUNT is what this pin is
+     about and it is unchanged: both writers go through the one builder, so
+     neither can grow an hour the other does not have. */
   eq(
-    (client.match(/weeklyPlanFor\(schedule\)/g) ?? []).length,
+    (client.match(/weeklyPlanFor\(schedule,/g) ?? []).length,
     2,
     'syncWeeklyHours and setCampaignRepeat must both build the weekly plan through weeklyPlanFor — two copies that drift are two different publishing hours for one round',
+  );
+  /*
+   * AND BOTH MUST ASK WHO OWNS WHICH DAY. One writer that knew about
+   * assignments and one that did not is the worst of the three states: the
+   * daily repeat would hand every post the whole week back and quietly undo
+   * every assignment the owner made, on a schedule.
+   */
+  eq(
+    (client.match(/listCampaignPostDays\(\[/g) ?? []).length >= 2,
+    true,
+    'both weekly-plan writers must read the day assignments — one that does not would hand every post the whole week back',
   );
   is(
     !/weekly\[String\(day\)\] = \[/.test(client),
@@ -93,10 +113,19 @@ const sync = client.slice(client.indexOf('export async function syncWeeklyHours'
     'with no day chosen the plan is `{}` — an active row with no occasion, which plans nothing for ever. Writing that would silently disarm a round in the middle of a change of hours',
   );
   is(fnOrderOk(), 'the dayless check must come BEFORE any write');
-  is(/const stale = rows\.filter\(\(r\) => JSON\.stringify\(r\.weekly \?\? \{\}\) !== wanted\)/.test(sync), 'a row that already holds the right hours must not be written at all');
+  /* `wanted` was one plan for the whole round; it is `planFor(r.post_id)`
+     since each post may own its own days. The rule is the same one: a row
+     that already holds the plan it should is not written. */
+  is(
+    /const stale = rows\.filter\(\(r\) => JSON\.stringify\(r\.weekly \?\? \{\}\) !== JSON\.stringify\(planFor\(r\.post_id\)\)\)/.test(sync),
+    'a row that already holds the right hours must not be written at all',
+  );
 }
 function fnOrderOk(): boolean {
-  return sync.indexOf('!schedule.days.length') < sync.indexOf(".update({ weekly })");
+  /* The write is `.update({ weekly: … })` since the plan became per-post; the
+     order this guards — refuse a dayless round BEFORE touching a row — is
+     the same question it always was. */
+  return sync.indexOf('!schedule.days.length') < sync.indexOf('.update({ weekly');
 }
 
 /* ───────── 4. both editors call it on the path that was silent ─────────── */

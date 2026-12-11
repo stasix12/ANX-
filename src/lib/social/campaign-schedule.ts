@@ -574,7 +574,31 @@ export function roundsVsRepeat(starts: string[], repeat: CampaignRepeat, floorHo
  * the callers refuse that case before reaching here, and this returning `{}`
  * is what makes their refusal visible rather than silently arming nothing.
  */
-export function weeklyPlanFor(schedule: CampaignSchedule): Record<string, string[]> {
+export function weeklyPlanFor(
+  schedule: CampaignSchedule,
+  /*
+   * ─── 11.12.2026 · ימים של פוסט אחד, בתוך ימי הסבב ──────────────────────
+   *
+   *   "לאפשר למשתמש להגדיר לכל פוסט בנפרד את ימי הפרסום שלו מתוך ימי
+   *    הפעילות שנבחרו לסבב."
+   *
+   * `undefined` — every active day of the round, which is what the product
+   * did before per-post days existed and what a campaign with no assignments
+   * still does.
+   *
+   * An ARRAY — only these days, and only those of them the round is open on.
+   * The intersection is the whole safety of the feature: a day assigned to a
+   * post and then switched off at the round level must not publish, and an
+   * assignment kept for a day the round no longer runs is not deleted (אסור
+   * למחוק מידע) — it simply plans nothing until the day is turned back on.
+   *
+   * An EMPTY array therefore produces an empty plan on purpose: in a campaign
+   * where days ARE assigned, a post that holds none of them publishes on no
+   * day. That is "אם לא משויך פוסט פעיל ליום הנוכחי, לא יתבצע פרסום" in the
+   * only place it can be expressed without touching the planner at all.
+   */
+  onlyDays?: readonly number[],
+): Record<string, string[]> {
   /*
    * ONE OCCASION A DAY. סבבים ביום was removed — "למחוק גם את הסבבים זה
    * מסוכן" — so the only hour in the plan is the schedule's own. It still
@@ -583,8 +607,12 @@ export function weeklyPlanFor(schedule: CampaignSchedule): Record<string, string
    * two writers drifted the first time.
    */
   const starts = roundStarts(schedule, []);
+  const allowed = onlyDays ? new Set(onlyDays) : null;
   const weekly: Record<string, string[]> = {};
-  for (const day of schedule.days) weekly[String(day)] = [...starts];
+  for (const day of schedule.days) {
+    if (allowed && !allowed.has(day)) continue;
+    weekly[String(day)] = [...starts];
+  }
   return weekly;
 }
 

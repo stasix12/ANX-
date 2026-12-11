@@ -1840,6 +1840,120 @@ export interface CampaignPostSummary {
   created_at: string;
 }
 
+/*
+ * ═══════════ שיוך ימי פרסום לפוסטים של סבב ═══════════════════════════════
+ *
+ *   "לאפשר למשתמש להגדיר לכל פוסט בנפרד את ימי הפרסום שלו מתוך ימי
+ *    הפעילות שנבחרו לסבב. חוק מערכת מחייב: לא ניתן לשייך יותר מפוסט אחד
+ *    לאותו יום באותו קמפיין." — 11.12.2026
+ *
+ * THE RULE LIVES IN THE DATABASE, NOT HERE. social_campaign_post_days has
+ * (campaign_id, weekday) as its PRIMARY KEY (supabase/social-schema-v52.sql),
+ * so a second post on a taken day is refused by Postgres itself. That matters
+ * because there is no server between this file and the database: every
+ * campaign write in this product goes straight from the browser to Supabase
+ * under RLS. A check written here would be a check two phones can both pass.
+ *
+ * WHAT THIS LAYER ADDS is the SENTENCE. A primary-key violation reads
+ * "duplicate key value violates unique constraint"; the owner needs to be
+ * told which post already holds the day, which is a second read, taken only
+ * when the write has already been refused.
+ */
+
+/** One assignment: which post of a campaign owns which weekday. */
+export interface CampaignPostDay {
+  campaign_id: string;
+  /** 0 = ראשון … 6 = שבת — the numbering zonedWeekday() returns. */
+  weekday: number;
+  post_id: string;
+}
+
+/**
+ * Every day assignment of one campaign, or of several in one read.
+ *
+ * EMPTY IS THE ORDINARY ANSWER and it means something precise: nothing is
+ * assigned, so the round still behaves exactly as it did before v52 — its
+ * live post publishes on every active day. The screen says that in words
+ * rather than drawing seven empty rows.
+ *
+ * It also answers [] on a database where v52 has not been run: PostgREST
+ * reports the missing table as an error, and a screen that cannot read
+ * assignments has none to show. Nothing about this feature can break a round
+ * that is publishing today.
+ */
+export async function listCampaignPostDays(campaignIds: string[]): Promise<CampaignPostDay[]> {
+  const ids = [...new Set(campaignIds.filter(Boolean))];
+  if (!ids.length) return [];
+  const res = await db().from('social_campaign_post_days').select('campaign_id, weekday, post_id').in('campaign_id', ids);
+  if (res.error) {
+    /* 42P01 — the table is not there yet. Said once in the log, never to the
+       owner as a red wall over a screen that works without it. */
+    if (/42P01|does not exist/i.test(String(res.error.message ?? ''))) return [];
+    throw friendlyError(res.error);
+  }
+  return (res.data ?? []) as CampaignPostDay[];
+}
+
+/**
+ * Give a day to a post, or take it back.
+ *
+ * NEVER STEALS. "אין להעביר יום בין פוסטים באופן אוטומטי. כדי להעביר יום
+ * לפוסט אחר, יש להסיר תחילה את השיוך הקיים." So this is an INSERT and not an
+ * upsert: a day another post holds is refused, and the refusal names the post
+ * that holds it. An upsert here would be a tap that silently moves somebody
+ * else's day — the one behaviour the brief forbids outright.
+ *
+ * CLEARING IS NARROW in the same way: the delete carries post_id, so a stale
+ * screen cannot clear a day that has since been given to another post.
+ */
+export async function setCampaignPostDay(input: {
+  campaignId: string;
+  postId: string;
+  weekday: number;
+  on: boolean;
+}): Promise<void> {
+  const { campaignId, postId, weekday, on } = input;
+  if (!campaignId || !postId) throw new Error('חסרים פרטים לשיוך היום.');
+  if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw new Error('יום לא תקין.');
+
+  if (!on) {
+    const del = await db()
+      .from('social_campaign_post_days')
+      .delete()
+      .eq('campaign_id', campaignId)
+      .eq('weekday', weekday)
+      .eq('post_id', postId);
+    if (del.error) throw friendlyError(del.error);
+    return;
+  }
+
+  const res = await db().from('social_campaign_post_days').insert({ campaign_id: campaignId, weekday, post_id: postId });
+  if (!res.error) return;
+
+  const message = String(res.error.message ?? '');
+  if (/42P01|does not exist/i.test(message)) {
+    throw new Error('שיוך ימים לפוסטים דורש את עדכון המסד v52. הריצו אותו ונסו שוב.');
+  }
+  /* 23505 — somebody already holds the day. WHO is a second read, taken only
+     now, because on the ordinary path it is a query nobody needs. */
+  if (/23505|duplicate key/i.test(message)) {
+    const owner = await db()
+      .from('social_campaign_post_days')
+      .select('post_id')
+      .eq('campaign_id', campaignId)
+      .eq('weekday', weekday)
+      .maybeSingle();
+    const ownerId = (owner.data as { post_id?: string } | null)?.post_id ?? '';
+    let name = '';
+    if (ownerId) {
+      const post = await db().from('social_posts').select('title').eq('id', ownerId).maybeSingle();
+      name = String((post.data as { title?: string } | null)?.title ?? '').trim();
+    }
+    throw new Error(name ? `יום זה כבר משויך לפוסט אחר בקמפיין: "${name}".` : 'יום זה כבר משויך לפוסט אחר בקמפיין.');
+  }
+  throw friendlyError(res.error);
+}
+
 export async function listCampaignPosts(): Promise<CampaignPostSummary[]> {
   return unwrap<CampaignPostSummary[]>(
     await db()
@@ -2717,26 +2831,64 @@ export async function syncWeeklyHours(
 
   /* ACTIVE and WEEKLY only. A retired row is the record of what was sent, and
      a 'now'/'once'/'drip' row the owner set up himself is not this switch's. */
-  const rows = unwrap<{ id: string; weekly: WeeklyPlan | null }[]>(
-    await db().from('social_schedules').select('id, weekly').in('post_id', postIds).eq('mode', 'weekly').eq('active', true),
+  const rows = unwrap<{ id: string; post_id: string; weekly: WeeklyPlan | null }[]>(
+    await db().from('social_schedules').select('id, post_id, weekly').in('post_id', postIds).eq('mode', 'weekly').eq('active', true),
   );
   if (!rows.length) return { rearmed: 0, skippedNoDay: false };
+
+  /*
+   * ─── 11.12.2026 · לכל פוסט הימים שלו ───────────────────────────────────
+   *
+   *   "מנגנון הפרסום יבחר אוטומטית את הפוסט המשויך ליום הנוכחי... אם לא
+   *    משויך פוסט פעיל ליום הנוכחי, לא יתבצע פרסום."
+   *
+   * THIS LINE IS THE WHOLE OF THAT SENTENCE, and it is why the planner, the
+   * queue, the gaps, the ceilings and the pauses are untouched by this
+   * feature: social_schedules.weekly is already a PER-POST weekday map and
+   * slots.ts already loops over it per post. Until today both writers of that
+   * map forced the identical campaign-wide plan onto every post, which is
+   * exactly what made the round publish the same post on every day.
+   *
+   * NO ASSIGNMENTS AT ALL → the campaign-wide plan, unchanged. A round that
+   * is publishing right now does not change behaviour the moment v52 lands;
+   * it changes when its owner gives a day to a post, and not before.
+   */
+  const assigned = await listCampaignPostDays([campaignId]);
+  const daysOf = new Map<string, number[]>();
+  for (const a of assigned) {
+    const list = daysOf.get(a.post_id) ?? [];
+    list.push(a.weekday);
+    daysOf.set(a.post_id, list);
+  }
+  const byDay = assigned.length > 0;
 
   /* ONE builder, shared with setCampaignRepeat — see weeklyPlanFor(). The two
      used to hold a copy each, four lines apart, with a comment claiming they
      could not drift; the moment a campaign has more than one occasion a day,
      whichever of them ran last decided how many it had. */
-  const weekly = weeklyPlanFor(schedule) as WeeklyPlan;
-  const wanted = JSON.stringify(weekly);
+  const planFor = (postId: string) => weeklyPlanFor(schedule, byDay ? (daysOf.get(postId) ?? []) : undefined) as WeeklyPlan;
 
-  const stale = rows.filter((r) => JSON.stringify(r.weekly ?? {}) !== wanted).map((r) => r.id);
+  const stale = rows.filter((r) => JSON.stringify(r.weekly ?? {}) !== JSON.stringify(planFor(r.post_id)));
   if (!stale.length) return { rearmed: 0, skippedNoDay: false };
 
-  unwrap(await db().from('social_schedules').update({ weekly }).in('id', stale));
+  /* ONE UPDATE PER PLAN rather than one per row: a campaign whose posts share
+     a plan — which is every campaign with no assignments — is still a single
+     write, and the assigned case is at most one write per distinct day set. */
+  const groups = new Map<string, string[]>();
+  for (const r of stale) {
+    const key = JSON.stringify(planFor(r.post_id));
+    const ids = groups.get(key) ?? [];
+    ids.push(r.id);
+    groups.set(key, ids);
+  }
+  for (const [key, ids] of groups) {
+    unwrap(await db().from('social_schedules').update({ weekly: JSON.parse(key) as WeeklyPlan }).in('id', ids));
+  }
   await logClientActivity('info', 'weekly_hours_synced', `השעות של ${stale.length} תזמונים פעילים עודכנו לשעה שנקבעה בסבב`, {
     campaignId,
     rearmed: stale.length,
     start: schedule.start,
+    byDay,
   });
   return { rearmed: stale.length, skippedNoDay: false };
 }
@@ -2881,11 +3033,28 @@ export async function setCampaignRepeat(
   /* The same builder syncWeeklyHours uses, and the rounds come off the campaign
      row this function was already handed — so arming the repeat cannot quietly
      flatten a campaign's second round. */
-  const weekly = weeklyPlanFor(schedule) as WeeklyPlan;
+  /*
+   * ─── 11.12.2026 · וגם כאן, לכל פוסט הימים שלו ──────────────────────────
+   * The second writer of the weekly map. syncWeeklyHours carries the same
+   * three lines and the same reasoning; if only one of the two knew about
+   * assignments, re-arming the daily repeat would hand every post the whole
+   * week back and quietly undo every assignment the owner made.
+   */
+  const assignedRepeat = await listCampaignPostDays([campaign.id]);
+  const repeatDaysOf = new Map<string, number[]>();
+  for (const a of assignedRepeat) {
+    const list = repeatDaysOf.get(a.post_id) ?? [];
+    list.push(a.weekday);
+    repeatDaysOf.set(a.post_id, list);
+  }
+  const repeatByDay = assignedRepeat.length > 0;
+  const weeklyFor = (postId: string) =>
+    weeklyPlanFor(schedule, repeatByDay ? (repeatDaysOf.get(postId) ?? []) : undefined) as WeeklyPlan;
 
   let armed = 0;
   let needsLaunch = 0;
   for (const postId of postIds) {
+    const weekly = weeklyFor(postId);
     const mine = existing.filter((r) => r.post_id === postId);
     if (mine.length) {
       unwrap(await db().from('social_schedules').update({ mode: 'weekly', weekly, active: true }).in('id', mine.map((r) => r.id)));

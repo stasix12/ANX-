@@ -379,10 +379,19 @@ const repeat = (enabled: boolean, minHours = 20): CampaignRepeat => ({ enabled, 
   }
 
   /* 2 — THE PLAN. Even a column full of armed rounds cannot add an hour. */
-  is(
-    /export function weeklyPlanFor\(schedule: CampaignSchedule\): Record<string, string\[\]>/.test(sched_),
-    'weeklyPlanFor takes rounds again — that is the parameter the extra occasions arrived through',
-  );
+  /*
+   * ─── 11.12.2026 · פרמטר שני, ובכוונה לא ריצות ──────────────────────────
+   *
+   * This read `weeklyPlanFor(schedule: CampaignSchedule)` and nothing else,
+   * to keep סבבים ביום from coming back through the parameter it arrived
+   * through. A second parameter now exists — `onlyDays`, the weekdays ONE
+   * post of the round was assigned — so the pin is written as what it always
+   * meant rather than as "exactly one parameter": no rounds, no occasions,
+   * and no second hour in a day.
+   */
+  const planSig = sched_.slice(sched_.indexOf('export function weeklyPlanFor('), sched_.indexOf('): Record<string, string[]>'));
+  is(!/rounds|round\b|occasions/i.test(planSig), 'weeklyPlanFor takes rounds again — that is the parameter the extra occasions arrived through');
+  is(/onlyDays\?: readonly number\[\]/.test(planSig), 'and its second parameter is the per-post day list, which only ever NARROWS the plan');
   is(/roundStarts\(schedule, \[\]\)/.test(sched_), 'and it builds the plan from the schedule alone');
   is(!/readRounds\(/.test(client), 'client.ts is reading the stored rounds again');
   is(!/readRounds\(/.test(dash) && !/readRounds\(/.test(camps), 'a screen is reading the stored rounds again');

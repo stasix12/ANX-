@@ -12,7 +12,7 @@
 import { createRoot } from 'react-dom/client';
 import { setLang } from '@/lib/social/i18n';
 import { CampaignPostsSheet } from '@/components/social/CampaignPostsSheet';
-import type { CampaignPostSummary } from '@/lib/social/client';
+import type { CampaignPostDay, CampaignPostSummary } from '@/lib/social/client';
 
 const post = (id: string, title: string, status: 'draft' | 'ready', withMedia: boolean): CampaignPostSummary => ({
   id,
@@ -36,6 +36,15 @@ const POSTS = [
 ];
 
 const params = new URLSearchParams(location.search);
+/*
+ * ─── 11.12.2026 · ימי הסבב ושיוכי הפוסטים ──────────────────────────────
+ *
+ * "?s=days" מצייר את מה שהרפרנס מצייר: חמישה ימי פעילות, שלושה פוסטים
+ * ולכל אחד הימים שלו — כולל יום שתפוס בידי פוסט אחר, שהוא המצב היחיד שבו
+ * המנעול מופיע. בלי הפרמטר הזה אין שום שיוך, וזה המצב של כל קמפיין קיים
+ * ברגע שהקוד עולה: הכרטיס מצויר, הרצועות ריקות, וההתנהגות לא משתנה.
+ */
+const withDays = params.get('s') === 'days';
 const many = params.get('s') === 'many';
 const emptyLibrary = params.get('s') === 'empty';
 /* כולם כבויים — מצב חוקי שהסבב לא יכול לצאת ממנו בעצמו, ולכן נאמר במילים. */
@@ -50,6 +59,9 @@ declare global {
   var __swapped: string | undefined;
   // eslint-disable-next-line no-var
   var __addedPost: string | undefined;
+  /* ─── 11.12.2026 ─── מה נשמר, ואיזה יום נלחץ. */
+  var __daysSaved: string | undefined;
+  var __dayPicked: string | undefined;
 }
 
 /*
@@ -89,6 +101,26 @@ root.render(
       onClose={() => undefined}
       campaignName="קמפיין ערד"
       posts={allOff ? POSTS.map((p) => ({ ...p, status: 'draft' as const })) : POSTS}
+      /* חמישה ימי פעילות — א׳ עד ה׳ — בדיוק כמו ברפרנס, ולכן ו׳ ו-ש׳
+         מצוירים אבל לא ניתנים לשיוך. */
+      schedule={{ enabled: true, days: [0, 1, 2, 3, 4], start: '08:00', gapSeconds: 600 }}
+      onScheduleChange={async (next) => {
+        globalThis.__daysSaved = next.days.join(',');
+      }}
+      postDays={
+        withDays
+          ? ([
+              { campaign_id: 'c1', weekday: 0, post_id: 'p1' },
+              { campaign_id: 'c1', weekday: 2, post_id: 'p1' },
+              { campaign_id: 'c1', weekday: 1, post_id: 'p2' },
+              { campaign_id: 'c1', weekday: 3, post_id: 'p2' },
+              { campaign_id: 'c1', weekday: 4, post_id: 'p3' },
+            ] as CampaignPostDay[])
+          : []
+      }
+      onSetPostDay={async (postId, weekday, on) => {
+        globalThis.__dayPicked = `${postId}:${weekday}:${on ? 'on' : 'off'}`;
+      }}
       /* אחד בתור — המצב הרגיל; שניים — האזהרה שהמוצר מסרב לה במקום אחר. */
       livePostIds={many ? ['p1', 'p2'] : ['p1']}
       library={emptyLibrary ? [] : LIBRARY}

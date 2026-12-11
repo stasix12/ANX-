@@ -28,8 +28,11 @@ import {
   duplicateCampaign,
   getControl,
   listCampaigns,
+  listCampaignPostDays,
   listCampaignPosts,
+  setCampaignPostDay,
   countPublishedSince,
+  type CampaignPostDay,
   type CampaignPostSummary,
   type LibraryCover,
   listWorkers,
@@ -450,6 +453,32 @@ export default function CampaignsPage() {
   /* What a card draws: the stored row, with the owner's un-acknowledged change
      laid over it. readSchedule() validates every field either way, so a row
      written by an older version still resolves to a usable schedule. */
+  /*
+   * ─── 11.12.2026 · שיוכי הימים של הסבב הפתוח ───────────────────────────
+   * Read only while the posts sheet is open — this screen polls every five
+   * seconds and the assignments change when somebody taps a chip, not on a
+   * clock. [] both before the first read and on a database without v52.
+   */
+  const [postDays, setPostDays] = useState<CampaignPostDay[]>([]);
+
+  /* ON OPEN, ONCE. A campaign closed and reopened re-reads, because another
+     device may have taken a day in between. */
+  useEffect(() => {
+    if (!postsFor) {
+      setPostDays([]);
+      return;
+    }
+    let alive = true;
+    void listCampaignPostDays([postsFor.id])
+      .then((rows) => {
+        if (alive) setPostDays(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [postsFor]);
+
   const scheduleOf = useCallback(
     (campaign: Campaign) => readSchedule(schedulePatch[campaign.id] ? { ...campaign, ...schedulePatch[campaign.id] } : campaign),
     [schedulePatch],
@@ -1661,6 +1690,27 @@ export default function CampaignsPage() {
           campaignName={keep(postsFor.name)}
           posts={posts.filter((p) => p.campaign_id === postsFor.id)}
           livePostIds={livePostsOf(postsFor)}
+          /* The round's own days, through the reader the card already uses —
+             one value, not two opinions about it. */
+          schedule={scheduleOf(postsFor)}
+          onScheduleChange={(next) => saveScheduleNow(postsFor, next)}
+          /*
+            ─── 11.12.2026 · שיוכי הימים של הסבב ─────────────────────────
+            Read when the sheet opens and re-read after every assignment, so
+            a day another device took in the meantime is drawn as taken
+            rather than offered. [] on a database without v52 — see
+            listCampaignPostDays — and the sheet then draws the strips empty
+            and the round behaves exactly as it did before.
+          */
+          postDays={postDays}
+          onSetPostDay={async (postId, weekday, on) => {
+            await setCampaignPostDay({ campaignId: postsFor.id, postId, weekday, on });
+            setPostDays(await listCampaignPostDays([postsFor.id]));
+            /* The assignment decides which days this post is planned for, and
+               the plan is rebuilt from the round's own schedule — the same
+               call the hours sheet makes. */
+            await syncWeeklyHours(postsFor.id, scheduleOf(postsFor)).catch(() => undefined);
+          }}
           library={library}
           libraryTruncated={libraryTruncated}
           onAdd={(post) => addFromLibrary(postsFor, post)}

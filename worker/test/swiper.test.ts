@@ -105,7 +105,7 @@ is(/runCovers\(ids\)/.test(page), 'the covers come from one bulk read');
   is(/\.from\('social_queue'\)/.test(covers), 'the cover is read off the queue — the rows the worker will actually claim');
   is(/\.in\('status', OPEN_STATUSES\)/.test(covers), 'and only off rows that have not gone out yet');
   is(/\.order\('scheduled_at', \{ ascending: true \}\)/.test(covers), 'earliest first, so the first row seen for a round is its NEXT publication');
-  is(/if \(!id \|\| out\[id\]\) continue;/.test(covers), 'and a later row cannot overwrite it');
+  is(/if \(!id \|\| answered\.has\(id\)\) continue;/.test(covers), 'and a later row cannot overwrite it');
   /* AND THE ROUND BETWEEN ITS ROUNDS still shows something. */
   is(/const missing = campaignIds\.filter/.test(covers), 'a round with nothing waiting falls back rather than showing an empty tile');
   is(/\.order\('status', \{ ascending: false \}\)/.test(covers), 'and the fallback prefers the post that is switched ON — ready sorts after draft');
@@ -127,19 +127,74 @@ is(/runCovers\(ids\)/.test(page), 'the covers come from one bulk read');
    * goes out next": the day-to-post assignment, scanned forward.
    */
   is(/listCampaignPostDays\(missing\)/.test(covers), 'with nothing in the queue, the day-to-post assignment is asked next — before any guess about which post was edited last');
-  is(/assignedFor\.installed/.test(covers), 'and a database that has not been updated yet skips the scan instead of throwing');
+  is(/assignedFor\.installed/.test(covers), 'and a database that has not been updated yet skips the scan');
   is(/owner\.set\(`\$\{a\.campaign_id\}:\$\{a\.weekday\}`/.test(covers), 'the assignment is keyed by campaign AND weekday, so two rounds on the same day do not collide');
   is(/addDaysISO\(today, ahead\)/.test(covers), 'the scan walks CALENDAR days in Asia/Jerusalem — not a 24-hour subtraction that the two Israeli clock changes would shift');
-  is(/const startsToday = /.test(covers) && /ahead = startsToday \? 0 : 1/.test(covers), 'it starts at TOMORROW once today is spent, and at today only while a start hour of today is still ahead — the PC-was-off case');
-  is(/roundStarts\(schedule, \[\]\)\.some\(\(hm\) => hm > nowHM\)/.test(covers), 'and "still ahead" is read off the round’s own start hours, not assumed');
-  is(/schedule\.enabled \? schedule\.days : \[0, 1, 2, 3, 4, 5, 6\]/.test(covers), 'a round that publishes every day stores its flag down and an inert day list — the scan reads the seven days the screen shows');
-  /* A DAY WITH NO POST IS AN ANSWER, not a day to skip. The rule the owner
-     set is that the publisher takes the post assigned to that day and
-     publishes nothing if there is none — so the next open day showing no
-     picture is the truth, and scanning past it would be a promise the
-     worker will not keep. */
+
+  /*
+   * ─── ומהיכן מתחילה הסריקה ─────────────────────────────────────
+   *
+   * A first pass also guessed at TODAY, when a start hour of today was still
+   * in the future, for a PC that had been off all day. The guess compared
+   * `schedule.start` against the clock — and for a round that publishes every
+   * day that column is INERT: shownSchedule() resolves such a row to
+   * midnight, isAllowedAt() and roundAnchor() short-circuit before reading
+   * it, and the database's own default leaves '08:00' sitting in it. So on
+   * the evening of a finished round the guess said "today" and drew the post
+   * that had already gone out — the very bug this layer exists to fix, from
+   * the same half-applied substitution as the first time.
+   *
+   * It is gone. The honest form of "when does the next round open" is
+   * scheduleReadout(), which the banner and the cards all go through so that
+   * a second derivation cannot disagree with it, and it needs run state this
+   * function does not have.
+   */
+  is(!/startsToday/.test(covers), 'the scan makes no guess about today off the schedule’s hour — that column is inert on a round that publishes every day');
+  is(!/zonedHM|roundStarts/.test(covers), 'and reads no hour at all: the hour question belongs to scheduleReadout(), which has the run state for it');
+  is(/for \(let ahead = 1; ahead <= 7/.test(covers), 'it walks tomorrow through the seven days after it — today is either spent or already an open queue row');
+
+  /* ONE ANSWER TO "WHICH DAYS", through the function the screen uses. The
+     half-substitution above is exactly what happens when this is inlined. */
+  is(/shownSchedule\(schedule\)\.days/.test(covers), 'the open days come from shownSchedule(), not from an inlined copy of its rule');
+  is(/campaignWindows\(missing\)/.test(covers), 'and the schedules come from campaignWindows(), the read that already existed for exactly these six columns');
+
+  /* A DAY WITH NO POST IS NOT A DAY TO SKIP. The rule the owner set is that
+     the publisher takes the post assigned to that day and publishes nothing
+     if there is none — so scanning past it would name a post that is not
+     next. Such a round falls through to the fallback and keeps the picture
+     it had before the day chips existed. */
   const scan = covers.slice(covers.indexOf('for (let ahead'));
-  is(/if \(postId\) wanted\.set\(row\.id, postId\);\s*(\/\*[\s\S]*?\*\/\s*)?break;/.test(scan), 'the first open day ends the scan whether or not it has a post — an open day with no post publishes nothing');
+  is(/if \(postId\) wanted\.set\(campaignId, postId\);\s*(\/\*[\s\S]*?\*\/\s*)?break;/.test(scan), 'the first open day ends the scan whether or not it has a post');
+
+  /*
+   * AND ONLY A POST THAT CAN ACTUALLY PUBLISH SUPPLIES THE PICTURE. An
+   * assignment outlives the switch: retirePost() writes the status and
+   * deactivates the schedules and never clears the day, and v52's cascade
+   * fires on DELETE alone. A post that owns Monday and was then archived
+   * still owns Monday, and plan.ts — which walks only active schedules —
+   * will publish nothing for it. Layer 3 refuses an archived post; this
+   * layer sits in FRONT of layer 3 and may not be laxer than it.
+   */
+  is(/\.eq\('status', 'ready'\)/.test(covers), 'the day owner’s picture is taken only while that post is switched on — an archived or switched-off owner falls through instead of promising a publication that cannot happen');
+
+  /*
+   * AND A FAILED READ MAY NOT TAKE THE PICTURES THAT SUCCEEDED. Before this
+   * layer existed runCovers could not throw — layer 1 guards with
+   * `if (!next.error)` and layer 3 ignores its own error — and the sole
+   * caller catches and drops the whole map, so one transient failure here
+   * would blank every tile on the strip, including the rounds the queue had
+   * already answered.
+   */
+  is(/catch \{/.test(covers) && /assignedFor = \{ days: \[\], installed: false \}/.test(covers), 'a failed assignment read resolves to "no assignments", the way campaignWindows() resolves one');
+  is(/mediaRes\.error \? \[\] :/.test(covers), 'and so does a failed media read');
+  is(!/unwrap[<(]/.test(covers), 'nothing in this function throws — every read degrades to the layer behind it');
+
+  /* "THE QUEUE HAD NO ANSWER" IS NOT "THE QUEUE GAVE NO PICTURE". A round
+     whose next publication is a post with no media is a round whose next
+     publication is KNOWN, and the scan must not answer over it. */
+  is(/const answered = new Set<string>\(\)/.test(covers) && /answered\.add\(id\)/.test(covers), 'the queue records which rounds it answered, apart from which pictures it produced');
+  is(/const missing = campaignIds\.filter\(\(id\) => !answered\.has\(id\)\)/.test(covers), 'and a round the queue answered without a picture is not handed to the day scan');
+
   /* AND THE OLD FALLBACK IS LAST, not replaced: a round with no assignments
      at all is every round that existed before the day chips, and it keeps
      the picture it had. */

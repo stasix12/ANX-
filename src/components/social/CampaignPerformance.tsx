@@ -359,23 +359,20 @@ export function PerformanceBars({
                     aria-label={`${d.date}: ${t('פורסם בהצלחה')} ${d.published}, ${t('נכשל')} ${d.failed}`}
                   >
                     {/*
-                      ─── 11.12.2026 · הירוק על ציר האפס, האדום מעליו ──────
-                      "לוודא שהחלק האדום נמצא מעל ציר האפס ומהווה חלק
-                       מהעמודה המצטברת."
-                      The red used to be the column's BASE, so on a day with
-                      one failure out of fifty it was a 3px sliver sitting on
-                      the axis line — indistinguishable from the axis itself,
-                      and it pushed the green off the zero line so the green's
-                      height no longer read against the gridlines. The green
-                      starts at zero now and the red is stacked on top of it:
-                      the whole column is the day's attempts, its lower part
-                      is what went out, and the red is unmistakably inside the
-                      column rather than under it.
+                      ─── 11.12.2026 (ii) · האדום למטה, הירוק מעליו ────────
+                      "את הנכשל האדום לשים למטה בגרף ירוק מעליו."
+                      Asked for plainly, after a day of looking at it the
+                      other way round. The red sits on the zero line and the
+                      green is stacked on it; the column as a whole is still
+                      the day's attempts, so the two readings the screen has
+                      to agree on — the column's height and the figures above
+                      it — are unchanged.
 
                       `data-top` SO THE ROUNDED CORNER IS ON THE COLUMN'S OWN
-                      TOP, whichever segment happens to be there.
+                      TOP, whichever segment happens to be there: the green,
+                      unless the day published nothing at all.
                     */}
-                    <span className="anxp-stack" data-top={d.failed > 0 ? 'bad' : 'good'}>
+                    <span className="anxp-stack" data-top={d.published > 0 ? 'good' : 'bad'}>
                       {/*
                         ─── 11.12.2026 · הסכום יושב על העמודה, לא על השורה ──
                         "למקם את סך הפרסומים היומי ישירות מעל כל עמודה בהתאם

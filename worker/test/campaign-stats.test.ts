@@ -119,11 +119,11 @@ const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/
   /* "להציג מספר הצלחות בתוך העמודה הירוקה ומספר כישלונות בתוך החלק האדום.
       כאשר החלק האדום קטן מדי, להציג את המספר בסמוך אליו." */
   is(/anxp-badout/.test(comp), 'a red segment too thin to hold its figure prints it alongside');
-  /* "לוודא שהחלק האדום נמצא מעל ציר האפס ומהווה חלק מהעמודה המצטברת" — the
-     stack runs upward from the axis, so the first segment is on the zero line
-     and the red is above it. Measured below as well; pinned here because a
-     flex-direction is a one-word change. */
-  is(/flex-direction: column-reverse/.test(src('src/app/globals.css')), 'the column is built upward from the zero line');
+  /* "את הנכשל האדום לשים למטה בגרף ירוק מעליו" — the DOM reads green then
+     red and the column is bottom-aligned, so the red lands underneath. Pinned
+     here because a flex-direction is a one-word change, and measured as boxes
+     below, which is what actually proves the order. */
+  is(/\.anxp-stack \{[\s\S]*?justify-content: flex-end/.test(src('src/app/globals.css')), 'the column is bottom-aligned on the zero line');
   /* "במובייל יש לאפשר גלילה אופקית בתוך הגרף בלבד" — and layout.test.ts
      requires min-w-0 on every horizontal scroller in this module. */
   is(/anxp-scroll min-w-0/.test(comp), 'the chart is the scroller, and it can shrink');
@@ -211,6 +211,7 @@ async function main(): Promise<void> {
           goodBottom: number;
           goodTop: number;
           badBottom: number;
+          badTop: number;
           stackBottom: number;
           inGood: string;
           inBad: string;
@@ -238,6 +239,7 @@ async function main(): Promise<void> {
             goodBottom: Math.round(gr.bottom),
             goodTop: Math.round(gr.top),
             badBottom: Math.round(br.bottom),
+            badTop: Math.round(br.top),
             stackBottom: Math.round(st.bottom),
             /* AND THE FIGURES THEMSELVES — inside each colour, or beside the
                red when the red is too thin to hold one. */
@@ -500,23 +502,24 @@ async function main(): Promise<void> {
       );
 
       /*
-       * ─── "לוודא שהחלק האדום נמצא מעל ציר האפס ומהווה חלק מהעמודה
-       *      המצטברת" ───────────────────────────────────────────────────────
+       * ─── "את הנכשל האדום לשים למטה בגרף ירוק מעליו" ───────────────────
        *
-       * The green stands ON the zero line and the red stands ON the green,
-       * with no gap between them — one column whose whole height is the day's
-       * attempts. Measured as boxes: a sliver of red UNDER the green (what
-       * this screen drew before) fails the first check, and a red drawn as a
-       * separate bar fails the second.
+       * The red stands ON the zero line and the green stands ON the red, with
+       * no gap between them — one column whose whole height is the day's
+       * attempts, which is what "מהווה חלק מהעמודה המצטברת" asked for and
+       * what the figures above the columns are summed against. Measured as
+       * boxes, so a swap of the two is caught whichever way it goes: a red
+       * cap on top fails the first check, and a red drawn as a bar of its own
+       * fails the second.
        */
       const stackErr: string[] = [];
       for (const b of seen.bars) {
         if (b.good === 0 && b.bad === 0) continue;
-        if (b.good > 0 && Math.abs(b.goodBottom - b.stackBottom) > 1) stackErr.push(`${b.date}: green off the axis by ${b.goodBottom - b.stackBottom}`);
-        if (b.good > 0 && b.bad > 0 && Math.abs(b.badBottom - b.goodTop) > 1) stackErr.push(`${b.date}: red not on the green (${b.badBottom} vs ${b.goodTop})`);
-        if (b.good === 0 && b.bad > 0 && Math.abs(b.badBottom - b.stackBottom) > 1) stackErr.push(`${b.date}: red off the axis by ${b.badBottom - b.stackBottom}`);
+        if (b.bad > 0 && Math.abs(b.badBottom - b.stackBottom) > 1) stackErr.push(`${b.date}: red off the axis by ${b.badBottom - b.stackBottom}`);
+        if (b.good > 0 && b.bad > 0 && Math.abs(b.goodBottom - b.badTop) > 1) stackErr.push(`${b.date}: green not on the red (${b.goodBottom} vs ${b.badTop})`);
+        if (b.bad === 0 && b.good > 0 && Math.abs(b.goodBottom - b.stackBottom) > 1) stackErr.push(`${b.date}: green off the axis by ${b.goodBottom - b.stackBottom}`);
       }
-      eq(stackErr, [], `${w}: the red is stacked above the green, both on the zero line — ${stackErr.slice(0, 3).join(' | ')}`);
+      eq(stackErr, [], `${w}: the red is on the zero line with the green above it — ${stackErr.slice(0, 3).join(' | ')}`);
 
       /*
        * ─── "להציג מספר הצלחות בתוך העמודה הירוקה ומספר כישלונות בתוך

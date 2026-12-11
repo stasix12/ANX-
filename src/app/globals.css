@@ -4708,11 +4708,12 @@ html[dir='ltr'] .anx-ru-rows {
 .anxp-stack {
   position: relative;
   display: flex;
-  /* column-reverse WITH flex-start: the main axis runs upward from the zero
-     line, so the first child (the green) sits on the axis and the red is
-     stacked above it, while the DOM keeps reading green-then-red. */
-  flex-direction: column-reverse;
-  justify-content: flex-start;
+  /* THE RED ON THE ZERO LINE AND THE GREEN ON TOP OF IT — "את הנכשל האדום
+     לשים למטה בגרף ירוק מעליו" (11.12.2026). The DOM reads green-then-red
+     and a bottom-aligned column puts the second child underneath, which is
+     exactly that arrangement. */
+  flex-direction: column;
+  justify-content: flex-end;
   align-items: stretch;
   width: 22px;
   height: 150px;
@@ -4730,11 +4731,11 @@ html[dir='ltr'] .anx-ru-rows {
   overflow: hidden;
 }
 /* "פינות העמודות יהיו מעוגלות" — square on the axis and rounded at the
-   column's own top, which is the RED whenever the day failed at all, because
-   the red is stacked above the green now (see CampaignPerformance.tsx). */
-.anxp-bar[data-tone="good"] { background: var(--color-chart-good); border-radius: 0; }
-.anxp-bar[data-tone="bad"] { background: var(--color-chart-bad); border-radius: 6px 6px 0 0; }
-.anxp-stack[data-top="good"] .anxp-bar[data-tone="good"] { border-radius: 6px 6px 0 0; }
+   column's own top, which is the GREEN unless the day published nothing at
+   all; then the red is the whole column and carries the radius itself. */
+.anxp-bar[data-tone="good"] { background: var(--color-chart-good); border-radius: 6px 6px 0 0; }
+.anxp-bar[data-tone="bad"] { background: var(--color-chart-bad); border-radius: 0; }
+.anxp-stack[data-top="bad"] .anxp-bar[data-tone="bad"] { border-radius: 6px 6px 0 0; }
 .anxp-day { font-size: 11px; font-weight: 700; color: var(--color-mist-500); font-variant-numeric: tabular-nums; }
 /* A day that has not happened yet carries no bar and says so quietly. */
 .anxp-col[data-ahead="yes"] .anxp-day { color: var(--color-ink-700); }

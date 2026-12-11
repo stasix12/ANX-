@@ -83,6 +83,33 @@ is(!/\.sort\([\s\S]{0,400}\}\)\[0\]/.test(page), 'the single-run `[0]` pick is g
 /* ONE READ FOR EVERY COVER. N cards must not become N requests on the screen
    whose speed the owner complained about by name. */
 is(/runCovers\(ids\)/.test(page), 'the covers come from one bulk read');
+
+/*
+ * ─── 11.12.2026 · והתמונה היא של הפוסט הבא ───────────────────────────────
+ *
+ *   "בעמוד הראשי איפה שהתמונה של הקמפיין — שתמיד יראה לי את התמונה של
+ *    הפוסט הקרוב שאמור לצאת."
+ *
+ * runCovers used to order the round's POSTS by updated_at and take the first
+ * — "whichever post was edited last", which on a round with a different post
+ * on each weekday is a picture of what the owner happened to open, over a
+ * card that says what is about to go out. The queue is the answer, because
+ * the queue is the plan.
+ */
+{
+  const clientSrc = code('src/lib/social/client.ts');
+  const covers = (() => {
+    const at = clientSrc.indexOf('export async function runCovers');
+    return clientSrc.slice(at, clientSrc.indexOf('\n}\n', at));
+  })();
+  is(/\.from\('social_queue'\)/.test(covers), 'the cover is read off the queue — the rows the worker will actually claim');
+  is(/\.in\('status', OPEN_STATUSES\)/.test(covers), 'and only off rows that have not gone out yet');
+  is(/\.order\('scheduled_at', \{ ascending: true \}\)/.test(covers), 'earliest first, so the first row seen for a round is its NEXT publication');
+  is(/if \(!id \|\| out\[id\]\) continue;/.test(covers), 'and a later row cannot overwrite it');
+  /* AND THE ROUND BETWEEN ITS ROUNDS still shows something. */
+  is(/const missing = campaignIds\.filter/.test(covers), 'a round with nothing waiting falls back rather than showing an empty tile');
+  is(/\.order\('status', \{ ascending: false \}\)/.test(covers), 'and the fallback prefers the post that is switched ON — ready sorts after draft');
+}
 is(!/runCoverMedia\(/.test(page), 'and not one request per card');
 
 /* PER-CARD BUSY AND PER-CARD SAVE. A pause on one run may not grey out the two

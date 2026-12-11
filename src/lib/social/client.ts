@@ -5369,14 +5369,63 @@ export async function runCoverMedia(campaignId: string): Promise<MediaItem[] | n
  */
 export async function runCovers(campaignIds: string[]): Promise<Record<string, MediaItem[]>> {
   if (!campaignIds.length) return {};
+
+  /*
+   * ─── 11.12.2026 · התמונה היא של הפוסט הבא, לא של האחרון שנערך ──────────
+   *
+   *   "בעמוד הראשי איפה שהתמונה של הקמפיין — שתמיד יראה לי את התמונה של
+   *    הפוסט הקרוב שאמור לצאת."
+   *
+   * This read used to be `order('updated_at')` over the round's posts and
+   * take the first — "whichever post was edited last". On a round with one
+   * post that is the right answer by accident. On a round with five, and
+   * since 11.12 with a different post on each weekday, it is a picture of
+   * whatever the owner happened to open last, over a card that says what is
+   * about to go out.
+   *
+   * THE QUEUE IS THE ANSWER, because the queue IS the plan: the earliest row
+   * that has not gone out yet carries the post that is next. Nothing is
+   * derived, guessed or re-planned here — it is read off the same rows the
+   * worker will claim.
+   *
+   * THE OLD READ STAYS AS THE FALLBACK, for the round between its rounds:
+   * nothing is waiting, so there is no "next" to show, and the post last
+   * worked on is the best picture available.
+   */
+  const next = await db()
+    .from('social_queue')
+    .select('campaign_id, scheduled_at, post:social_posts(media)')
+    .in('campaign_id', campaignIds)
+    .in('status', OPEN_STATUSES)
+    .order('scheduled_at', { ascending: true })
+    .limit(CAMPAIGN_ROLLUP_LIMIT);
+
+  const out: Record<string, MediaItem[]> = {};
+  if (!next.error) {
+    for (const row of (next.data ?? []) as { campaign_id: string | null; post?: { media?: MediaItem[] } | null }[]) {
+      const id = row.campaign_id;
+      /* Ordered by scheduled_at, so the FIRST row seen for a campaign is its
+         next publication. A later one must not overwrite it. */
+      if (!id || out[id]) continue;
+      if (row.post?.media?.length) out[id] = row.post.media;
+    }
+  }
+
+  const missing = campaignIds.filter((id) => !out[id]);
+  if (!missing.length) return out;
+
   const { data } = await db()
     .from('social_posts')
-    .select('campaign_id, media')
-    .in('campaign_id', campaignIds)
+    .select('campaign_id, media, status')
+    .in('campaign_id', missing)
     .neq('status', 'archived')
+    /* THE LIVE POST FIRST. With nothing in the queue, "what goes out next" is
+       the post that is switched on; `updated_at` only decides between two
+       that are equally on. DESCENDING, because the three values sort
+       archived < draft < ready and it is `ready` that has to come first. */
+    .order('status', { ascending: false })
     .order('updated_at', { ascending: false })
     .limit(CAMPAIGN_ROLLUP_LIMIT);
-  const out: Record<string, MediaItem[]> = {};
   const seen = new Set<string>();
   for (const row of (data ?? []) as { campaign_id: string | null; media?: MediaItem[] }[]) {
     const id = row.campaign_id;

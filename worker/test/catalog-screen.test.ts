@@ -466,7 +466,11 @@ async function main(): Promise<void> {
     await page.waitForSelector('text=/להוסיף \\d+ קבוצות לרשימה שלך\\?/', { timeout: 4000 });
     is(true, 'a bulk add of sixty asks first, and says how many');
     const ask = (await page.locator('[role="dialog"], .fixed').allTextContents()).join(' ');
-    is(/דורשות טיפול/.test(ask), 'and says where a group he cannot publish in will end up');
+    /* AND NAMES SOMEWHERE THAT EXISTS. It used to promise a "דורשות טיפול"
+       tab; that tab was deleted on 11.12.2026 and the sentence now points at
+       the filter, which is where those groups really land. */
+    is(/לא ניתן לפרסם/.test(ask), 'and says where a group he cannot publish in will end up');
+    is(!/דורשות טיפול/.test(ask), 'and does not send him to a tab that no longer exists');
     eq(await page.evaluate(() => window.__added.length), 0, 'and nothing was written while it asked');
     await page.locator('button', { hasText: 'ביטול' }).first().click();
     await page.waitForTimeout(150);

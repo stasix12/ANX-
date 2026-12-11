@@ -308,21 +308,28 @@ is(!/already \? 'פתח קבוצה'|membership === 'member' \|\| already/.test(r
 is(/sort === 'new'\) res = res\.order\('first_seen_at'/.test(searchFn),
   '"נוספו לאחרונה" orders by when the group entered the catalog');
 
-/* The tab strip the brief names, with his three words in his order. */
+/* The tab strip, with his words in his order — TWO of them since 11.12.2026. */
 const strip = slice(groups, "variant=\"tabs\"", '/>');
-for (const label of ['מאגר ארצי', 'הקבוצות שלי', 'דורשות טיפול']) {
+for (const label of ['מאגר ארצי', 'הקבוצות שלי']) {
   is(strip.includes(label), `the tab strip has "${label}"`);
 }
 is(strip.indexOf('מאגר ארצי') < strip.indexOf('הקבוצות שלי'), 'and they are in the order he wrote them');
-is(strip.indexOf('הקבוצות שלי') < strip.indexOf('דורשות טיפול'), 'all three of them');
 /*
- * "דורשות טיפול" IS THE EXISTING FILTER, NOT A FOURTH LIST. The lit tab is
- * read off the status filter rather than stored beside it, which is what
- * makes it impossible for the highlighted tab and the list under it to
- * disagree — pressing "הצג אותן" in the card lights the tab too.
+ * ─── "תמחק את הדורשות טיפול בדף הזה" ────────────────────────────────────
+ *
+ * THE THIRD TAB IS GONE, AND THE FILTER IT SHOWED IS NOT. It was never a
+ * third list — it was this screen's own "לא ניתן לפרסם" filter wearing a
+ * tab — so what has to be asserted here is both halves: no tab, and the two
+ * doors to that filter still open. The chip and the card are pinned in
+ * unpostable-groups.test.ts; this says the strip has stopped offering a
+ * third way in, and that nothing derives a tab from the filter any more.
  */
-is(/tabShown\s*=\s*tab === 'catalog' \? 'catalog' : status === 'blocked' \? 'care' : 'mine'/.test(groups),
-  'the lit tab is derived from the filter, so it cannot contradict the list');
+is(!strip.includes('דורשות טיפול'), 'and no third tab beside them');
+is(!/'care'/.test(groups), "nothing on the screen still answers to 'care'");
+is(/tabShown\s*=\s*tab === 'catalog' \? 'catalog' : 'mine'/.test(groups),
+  'the lit tab is the strip\'s own state and nothing else, so it cannot contradict the list');
+is(/const showBlocked = useCallback\(/.test(groups) && /setStatus\('blocked'\)/.test(groups),
+  'and the groups that cannot publish are still one tap away, from the card that counts them');
 /* The header line he asked for: how many, and when it was last updated. */
 is(screen.includes('מאגר ארצי') && screen.includes('עודכן לאחרונה'), 'the header line says the size of the catalog and when it changed');
 is(/updatedAt/.test(statsFn) && /last_seen_at/.test(statsFn), 'and "עודכן לאחרונה" is read from the rows, not from a clock');

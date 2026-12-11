@@ -363,7 +363,8 @@ export default function GroupsPage() {
    * NOTHING IS EVER REMOVED HERE. The sync closes the gap in one direction —
    * a group he is in that the list does not have. A group in the list he is
    * not in is a different question with a different answer, and the
-   * "דורשות טיפול" tab is where it is asked.
+   * "לא ניתן לפרסם" filter — with the card above it that offers to pause or
+   * delete them in one go — is where it is asked.
    */
   const syncJoined = useCallback(async () => {
     if (scanning) return;
@@ -470,18 +471,24 @@ export default function GroupsPage() {
   }, []);
 
   /*
-   * ───── מאגר ארצי | הקבוצות שלי | דורשות טיפול ──────────────────────────
+   * ───── מאגר ארצי | הקבוצות שלי ─────────────────────────────────────────
    *
    * "המאגר ישולב בתוך מסך הקבוצות הקיים... לשוניות: מאגר ארצי | הקבוצות שלי
    *  | דורשות טיפול."
    *
-   * ONE PIECE OF STATE, NOT THREE. `tab` only ever says whether the national
-   * catalog is on screen; which of the other two is lit is READ OFF the
-   * status filter, because "דורשות טיפול" is not a fourth list — it is the
-   * "לא ניתן לפרסם" filter this screen already has, with the count the card
-   * above already computes. Deriving it instead of storing it is why the
-   * highlighted tab cannot disagree with the list under it: pressing "הצג
-   * אותן" in the card, or the chip in the status row, lights the tab too.
+   * ─── 11.12.2026 · "תמחק את הדורשות טיפול בדף הזה" ─────────────────────
+   * The third tab is gone. It was never a third LIST — it was this screen's
+   * own "לא ניתן לפרסם" filter wearing a tab — and the two doors that opened
+   * that filter are both still here and both nearer the list than the strip
+   * was: the chip in the status row, and "הצג אותן" on the card that counts
+   * them and offers to pause or delete them in one go. What was removed is a
+   * second way in, not the way in.
+   *
+   * ONE PIECE OF STATE, AND NOW ONE READING OF IT. `tab` says whether the
+   * national catalog is on screen; anything else is his own list. Nothing is
+   * derived from the status filter any more, which is what guarantees the lit
+   * tab always matches what is under it — the failure the derivation existed
+   * to prevent is now impossible rather than handled.
    *
    * AND "הקבוצות שלי" STAYS THE SCREEN HE OPENS. The brief's §3 is about
    * what the catalog must do when it is shown — instantly, from the database,
@@ -489,17 +496,20 @@ export default function GroupsPage() {
    * 125 groups are the daily screen; the catalog is one tap away.
    */
   const [tab, setTab] = useState<'catalog' | 'list'>('list');
-  const tabShown = tab === 'catalog' ? 'catalog' : status === 'blocked' ? 'care' : 'mine';
+  const tabShown = tab === 'catalog' ? 'catalog' : 'mine';
   const pickTab = useCallback(
-    (next: 'catalog' | 'mine' | 'care') => {
+    (next: 'catalog' | 'mine') => {
       /* A selection belongs to the list it was made in. Carrying twelve
          picked groups into another tab leaves a bar acting on rows that are
          no longer on screen — the same reason leaving selection mode clears
          it. */
       exitPicking();
       setTab(next === 'catalog' ? 'catalog' : 'list');
-      if (next === 'care') setStatus('blocked');
-      else if (next === 'mine' && status === 'blocked') setStatus('all');
+      /* THE WAY OUT OF A STUCK FILTER. "הצג אותן" and the chip can leave the
+         list showing only the groups that cannot publish; pressing his own
+         list is the gesture that means "show me everything again", and with
+         the third tab gone it is the only one in this strip. */
+      if (next === 'mine' && status === 'blocked') setStatus('all');
     },
     [exitPicking, status],
   );
@@ -841,13 +851,6 @@ export default function GroupsPage() {
                number to keep true. */
             { value: 'catalog' as const, label: t('מאגר ארצי') },
             { value: 'mine' as const, label: t('הקבוצות שלי'), count: groups ? statusCounts.all : undefined },
-            /* Omitted rather than zeroed, for the reason the chip row gives:
-               "דורשות טיפול 0" is a worry with nothing behind it. */
-            {
-              value: 'care' as const,
-              label: t('דורשות טיפול'),
-              count: groups && statusCounts.blocked > 0 ? statusCounts.blocked : undefined,
-            },
           ]}
         />
 

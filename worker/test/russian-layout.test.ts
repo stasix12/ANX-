@@ -43,6 +43,9 @@ const eq = (a: unknown, b: unknown, what: string) => {
 const SCREENS = [
   { m: 'auth', what: 'the sign-in screen' },
   { m: 'cycle', what: 'the live queue and the cycle control' },
+  /* Added 11.12.2026 with the fixture itself: until then NOTHING measured
+     this card, and its title was cut in Russian on every phone width. */
+  { m: 'quickcomment', what: 'the quick comment card on the round' },
   { m: 'frozen', what: 'the next-publication line' },
   { m: 'picker', what: 'the target picker' },
   { m: 'pull', what: 'the pull-to-refresh shell' },

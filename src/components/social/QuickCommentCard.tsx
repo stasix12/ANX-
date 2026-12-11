@@ -217,7 +217,12 @@ export function QuickCommentCard({
           <MessageIcon className="h-[18px] w-[18px]" />
         </span>
         <div className="min-w-0 flex-1">
-          <p dir="auto" className="truncate text-[15px] font-extrabold leading-5 text-mist-100">
+          {/* IT MAY WRAP, AND IN RUSSIAN IT HAS TO. `truncate` cut
+              "Быстрый комментарий после поста" to "Быстрый комментари…" at
+              320, 360 AND 390 — 166px of room for 277px of title, on every
+              phone. Nothing measured this card until 11.12.2026, which is why
+              a cut heading lived here. Hebrew still fits on one line. */}
+          <p dir="auto" className="text-[15px] font-extrabold leading-5 text-mist-100">
             {t('תגובה מהירה אחרי פוסט')}
           </p>
           {/* WHOSE ROUND, because the words are the round's and this screen
@@ -240,45 +245,62 @@ export function QuickCommentCard({
         />
       </div>
 
-      {/* ─── 2. the words ──────────────────────────────────────────────────── */}
-      <div className="mt-3">
-        <label className="block text-[12px] font-bold text-mist-300" htmlFor="quick-comment-text">
-          {t('טקסט התגובה')}
-        </label>
+      {/* ─── 2. the words ──────────────────────────────────────────────────
+          ─── 11.12.2026 · "תצמצם כאן בגובה" ───────────────────────────────
+          THE COUNTER AND THE SAVE MOVED ONTO THE LABEL'S LINE. They had a row
+          of their own under the field, so three of the card's lines were
+          spent on one short sentence and two small things at its ends. The
+          label starts the line, they finish it, and nothing was removed.
+      */}
+      <div className="mt-2">
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-[12px] font-bold leading-4 text-mist-300" htmlFor="quick-comment-text">
+            {t('טקסט התגובה')}
+          </label>
+          <div className="flex min-w-0 items-center gap-2">
+            {/* The ceiling is stated rather than discovered by a cursor that
+                stops moving — the same reason the daily target names its own. */}
+            <span className="text-[11px] leading-4 tabular-nums text-mist-500" dir="ltr">
+              {draft.length}/{COMMENT_TEXT_MAX}
+            </span>
+            {/*
+              THE SAVE IS ITS OWN PRESS, AND ONLY WHEN THERE IS SOMETHING TO
+              SAVE. A textarea that writes on every keystroke would be a write
+              per character to a column the worker reads while it comments.
+
+              40px AND NOT 36: it was `!min-h-9`, which is under this screen's
+              own tap floor — dashboard-hero.test.ts fails any control below
+              40. It never fired because no fixture drew this card, let alone
+              a dirty one.
+            */}
+            {dirty && (
+              <Button
+                variant="secondary"
+                busy={busy}
+                disabled={off}
+                onClick={() => void write({ auto, text: draft.slice(0, COMMENT_TEXT_MAX), delaySeconds }).catch(() => undefined)}
+                className="!min-h-10 !rounded-xl px-3 !text-[12px]"
+              >
+                {t('שמור טקסט')}
+              </Button>
+            )}
+          </div>
+        </div>
+        {/* `block` IS WORTH 6px: a textarea is inline-block, so its parent
+            reserves a text baseline's descender under it that nothing draws
+            into. TWO ROWS AND NOT THREE — what people write under a post is a
+            phone number or a line, and the field still scrolls for more. */}
         <textarea
           id="quick-comment-text"
           dir="auto"
-          rows={3}
+          rows={2}
           maxLength={COMMENT_TEXT_MAX}
           disabled={off}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={t('מה לכתוב מתחת לכל פוסט שיוצא')}
-          className="mt-1 w-full rounded-2xl border border-brand-500/25 bg-ink-900 px-3 py-2 text-[14px] font-medium leading-5 text-mist-100 outline-none placeholder:text-mist-500 focus:border-brand-500 disabled:opacity-60"
+          className="mt-1 block w-full rounded-2xl border border-brand-500/25 bg-ink-900 px-3 py-2 text-[14px] font-medium leading-5 text-mist-100 outline-none placeholder:text-mist-500 focus:border-brand-500 disabled:opacity-60"
         />
-        <div className="mt-1 flex items-center justify-between gap-2">
-          {/* The ceiling is stated rather than discovered by a cursor that
-              stops moving — the same reason the daily target names its own. */}
-          <span className="text-[11px] tabular-nums text-mist-500" dir="ltr">
-            {draft.length}/{COMMENT_TEXT_MAX}
-          </span>
-          {/*
-            THE SAVE IS ITS OWN PRESS, AND ONLY WHEN THERE IS SOMETHING TO
-            SAVE. A textarea that writes on every keystroke would be a write per
-            character to a column the worker reads while it comments.
-          */}
-          {dirty && (
-            <Button
-              variant="secondary"
-              busy={busy}
-              disabled={off}
-              onClick={() => void write({ auto, text: draft.slice(0, COMMENT_TEXT_MAX), delaySeconds }).catch(() => undefined)}
-              className="!min-h-9 !rounded-xl px-3 !text-[12px]"
-            >
-              {t('שמור טקסט')}
-            </Button>
-          )}
-        </div>
       </div>
 
       {/* ─── 3. the one picker along the foot ─────────────────────────────── */}
@@ -298,8 +320,10 @@ export function QuickCommentCard({
         * What is left is the one control that writes a column, at the width
         * the three shared, so the card keeps its proportions.
       */}
-      <div className="mt-3">
-        <label className="block truncate text-[11px] font-bold text-mist-500" htmlFor="quick-comment-delay">
+      {/* THE LABEL SITS BESIDE THE PICKER, not above it — two short words do
+          not need a line of their own, and the picker keeps its full 44px. */}
+      <div className="mt-2 flex items-center gap-2">
+        <label className="shrink-0 text-[11px] font-bold leading-4 text-mist-500" htmlFor="quick-comment-delay">
           {t('עיכוב תגובה')}
         </label>
         <select
@@ -308,7 +332,7 @@ export function QuickCommentCard({
           disabled={off}
           value={String(delaySeconds)}
           onChange={(e) => void write({ auto, text, delaySeconds: Number(e.target.value) }).catch(() => undefined)}
-          className="mt-1 h-11 w-full min-w-0 rounded-2xl border border-brand-500/25 bg-ink-900 px-3 text-[13px] font-extrabold text-mist-100 outline-none focus:border-brand-500 disabled:opacity-60"
+          className="h-11 min-w-0 flex-1 rounded-2xl border border-brand-500/25 bg-ink-900 px-3 text-[13px] font-extrabold text-mist-100 outline-none focus:border-brand-500 disabled:opacity-60"
         >
           {/*
             THE STORED VALUE IS ALWAYS IN THE LIST. A round written before v45
@@ -337,7 +361,7 @@ export function QuickCommentCard({
         Facebook groups, so a target that is not one is left alone instead of
         being armed and failed.
       */}
-      <p className="mt-2.5 text-[11px] leading-4 text-mist-500">
+      <p className="mt-2 text-[11px] leading-[14px] text-mist-500">
         {t('התגובה נוספת לפוסט שיצא בהצלחה, לא לפני')} <strong dir="auto">{delayWords(delaySeconds)}</strong>{' '}
         {t('מרגע הפרסום, בחלון הפנוי הראשון אחרי זה. כל פרסום מקבל תגובה אחת לכל היותר. עובד בקבוצות פייסבוק; יעד שאינו קבוצה לא יקבל תגובה ולא יסומן כאילו קיבל.')}
       </p>

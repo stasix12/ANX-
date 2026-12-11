@@ -54,7 +54,7 @@ const eq = (a: unknown, b: unknown, what: string) => {
 const HEBREW = /[֐-׿]/;
 const CYRILLIC = /[Ѐ-ӿ]/;
 
-const FIXTURES = ['auth', 'cycle', 'frozen', 'picker', 'pull', 'scene', 'schedule', 'swiper', 'tile', 'timepick', 'toggle'];
+const FIXTURES = ['auth', 'cycle', 'frozen', 'picker', 'pull', 'quickcomment', 'scene', 'schedule', 'swiper', 'tile', 'timepick', 'toggle'];
 const SNAPSHOTS = [
   'render-dash',
   'render-hero',

@@ -52,6 +52,7 @@ void (async () => {
   else if (which === 'cycle') await import('./mount-cycle');
   else if (which === 'frozen') await import('./mount-frozen');
   else if (which === 'picker') await import('./mount-picker');
+  else if (which === 'quickcomment') await import('./mount-quick-comment');
   else if (which === 'pull') await import('./mount-pull');
   else if (which === 'scene') await import('./mount-scene');
   else if (which === 'schedule') await import('./mount-schedule-panel');

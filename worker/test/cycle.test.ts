@@ -295,7 +295,44 @@ eq(cycleCountdown(61_000), '00:01:01', 'and the small numbers are padded, so the
   /* AND LIVEFLOW KEEPS ITS OWN RULE UNTOUCHED, which is the point of the split. */
   const lf = src('src/components/social/LiveFlow.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   is(!/Date\.now|new Date\(/.test(lf), 'and the flow itself still reads no clock');
-  is(/<CycleCard /.test(lf), 'while still rendering the card between the stage rail and the queue');
+
+  /*
+   * ─── 11.12.2026 · "להעביר למסך הגדרות" ──────────────────────────────────
+   *
+   * THE CARD MOVED, AND BOTH HALVES OF THAT ARE ASSERTED: the dashboard no
+   * longer draws it, and the settings screen does. One without the other is
+   * how a control disappears from a product — the panel stops rendering it
+   * and nothing is put in its place, and no suite notices because each file
+   * is only ever asked about itself.
+   *
+   * THE SAME COMPONENT, NOT A COPY. §4 above holds CycleCard.tsx to one
+   * timer, no arithmetic and no clock-driven decisions; a settings screen
+   * that re-implemented the card inside page.tsx would pass every one of
+   * those pins while obeying none of them.
+   */
+  /* `[\s/>]` AND NOT A SPACE: the settings screen opens the tag on its own
+     line, which a `<CycleCard ` pattern reads as absent — a green pin over a
+     card that is right there. */
+  is(!/<CycleCard[\s/>]/.test(lf), 'the flow no longer draws the card');
+  const settings = src('src/app/social/settings/page.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  is(/<CycleCard[\s/>]/.test(settings), 'and the settings screen draws it instead');
+  is(/from '@\/components\/social\/CycleCard'/.test(settings), 'the same component the dashboard drew, imported rather than re-written');
+  is(/readPublishCycle\(\)/.test(settings) && /setPublishCycleEnabled\(/.test(settings),
+    'reading the mechanism and writing its switch from the screen that now owns it');
+  /*
+   * AND IT READS THE DAY'S OWN COUNT. "המחזור פרסום קבוצות תקוע על 76 כבר
+   * יומיים" — with the switch off the mechanism counts nothing and its own
+   * figure freezes, so the meter is only honest because the caller hands it
+   * what the account really published since midnight. The dashboard had that
+   * number for other tiles; this screen has to ask for it, and a move that
+   * forgot to would bring the frozen number back as a dash.
+   */
+  is(/countPublishedSince\(startOfZonedDay\(/.test(settings),
+    'with the day\'s real count beside it, so a dormant meter is not a dash');
+  /* AND THE DASHBOARD STOPPED PAYING FOR IT: one read every thirty seconds
+     for a row no screen on it renders. */
+  const dash = src('src/app/social/page.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  is(!/readPublishCycle|setPublishCycleEnabled/.test(dash), 'and the dashboard no longer reads or writes the mechanism at all');
 }
 
 /* ══════════════ 5. THE CARD, IN A BROWSER ══════════════════════════════ */

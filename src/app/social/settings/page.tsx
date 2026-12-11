@@ -9,10 +9,13 @@ import { LangSwitch } from '@/components/social/LangSwitch';
 import { Button, Card, Field, Loading, Notice, SegmentedControl, SkeletonList, Toggle, inputClass, useToast } from '@/components/social/ui';
 import { CATALOG_LANGUAGE_LABEL } from '@/lib/social/language';
 import { COVERAGE_PER_DAY_MAX, COVERAGE_PER_DAY_MIN, coverageGapLabel, coverageProgress } from '@/lib/social/coverage';
-import { applyPace, catalogCoverage, clearMetaHold, getBrowserSettings, getControl, getCoverage, getLimits, loadAdminPresence, saveCoverage, saveSetting, type CatalogCoverage, type CoverageSettings } from '@/lib/social/client';
+import { applyPace, catalogCoverage, clearMetaHold, countPublishedSince, getBrowserSettings, getControl, getCoverage, getLimits, loadAdminPresence, readPublishCycle, saveCoverage, saveSetting, setPublishCycleEnabled, type CatalogCoverage, type CoverageSettings } from '@/lib/social/client';
 import { DEFAULT_BROWSER, DEFAULT_LIMITS, type AdminPresence, type BrowserSettings, type ControlSettings, type LimitsSettings, type PaceId } from '@/lib/social/types';
 import { accountGapLabel, accountGapSeconds } from '@/lib/social/rules';
 import { SmartPaceCard } from '@/components/social/SmartPaceCard';
+import { CycleCard } from '@/components/social/CycleCard';
+import { startOfZonedDay } from '@/lib/social/time';
+import type { PublishCycle } from '@/lib/social/publish-cycle';
 import { friendlyMessage } from '@/lib/social/errors';
 
 type Tab = 'limits' | 'admin';
@@ -89,6 +92,29 @@ export default function SettingsPage() {
   const [plan, setPlan] = useState<CoverageSettings | null>(null);
   const [planBusy, setPlanBusy] = useState(false);
 
+  /*
+   * ─── 11.12.2026 · "את המנגנון הפסקה אחרי 110 פרסומים להעביר למסך הגדרות" ─
+   *
+   * The card used to sit on the dashboard, between the stage rail and the
+   * queue. It is a SETTING — a switch and a ceiling that change how the
+   * account behaves for the rest of the day — and settings belong on the
+   * screen where the owner's other ceilings live, two cards above the daily
+   * maximum it works with. The dashboard keeps what it is for: what is
+   * happening right now.
+   *
+   * TWO NUMBERS, NOT ONE. `cycle` is the mechanism's own row; `today` is what
+   * the account really published since local midnight. The card needs both,
+   * because with the switch OFF the mechanism counts nothing and its own
+   * figure freezes at whatever it held when it was thrown — the "stuck on 76
+   * for two days" fault. Handing it the day's count is what keeps the meter
+   * honest while the mechanism rests, and it is read here rather than
+   * inherited, because this screen has no dashboard behind it.
+   */
+  const [cycle, setCycle] = useState<PublishCycle | null>(null);
+  const [cycleToday, setCycleToday] = useState<number | null>(null);
+  const [cycleLoaded, setCycleLoaded] = useState(false);
+  const [cycleBusy, setCycleBusy] = useState(false);
+
   useEffect(() => {
     Promise.all([
       getLimits(),
@@ -145,6 +171,21 @@ export default function SettingsPage() {
     if (tab !== 'limits' || plan) return;
     void getCoverage().then(setPlan).catch(() => undefined);
   }, [tab, plan]);
+
+  /* ON THIS TAB, ONCE — the same rule the coverage read above follows, and
+     for the same reason: neither number moves while somebody reads a form.
+     readPublishCycle() is a READ, not a tick: it never counts and never
+     starts a rest. */
+  useEffect(() => {
+    if (tab !== 'limits' || cycleLoaded) return;
+    void Promise.all([readPublishCycle(), countPublishedSince(startOfZonedDay(new Date()).toISOString())])
+      .then(([c, n]) => {
+        setCycle(c);
+        setCycleToday(n);
+        setCycleLoaded(true);
+      })
+      .catch(() => setCycleLoaded(true));
+  }, [tab, cycleLoaded]);
 
   useEffect(() => {
     if (!isAdmin || tab !== 'admin' || coverage) return;
@@ -664,6 +705,52 @@ export default function SettingsPage() {
                   {t('מהירות חדשה נשמרת מיד וחלה על כל מה שייכתב מכאן והלאה. פרסומים שכבר בתור שומרים על השעה שנכתבה להם — לכיווץ תור קיים יש ״הגדרות תור מתקדמות״ בכרטיס הסבב.')}
                 </Notice>
               </Card>
+
+              {/*
+                ─── הפסקה אוטומטית ─────────────────────────────────────────
+                "את המנגנון הפסקה אחרי 110 פרסומים להעביר למסך הגדרות."
+
+                BETWEEN THE SPEED AND THE CEILING, which is the order the
+                three settings are actually used in: how fast, when to rest,
+                where to stop. It draws its OWN shell (.anxc-card) rather than
+                sitting inside a <Card>, so it is a card among the cards here
+                instead of a card inside one — and it is the same component
+                the dashboard drew, not a copy of it, so the meter, the
+                hourglass and the whole "off means nothing is counted"
+                behaviour move with it rather than being re-written.
+
+                NOTHING AT ALL on a database where the mechanism has never
+                been installed: readPublishCycle() answers null there, exactly
+                as it did on the dashboard.
+              */}
+              {!cycleLoaded ? (
+                <SkeletonList rows={2} />
+              ) : (
+                cycle && (
+                  <CycleCard
+                    cycle={cycle}
+                    publishedToday={cycleToday}
+                    busy={cycleBusy}
+                    onToggle={(on) => {
+                      setCycleBusy(true);
+                      void setPublishCycleEnabled(on)
+                        /* RE-READ RATHER THAN ASSUME. Turning it on resets the
+                           count and stamps a new round; turning it off releases
+                           a rest that may be running. Both are decided by the
+                           database, so what the card draws next comes from
+                           there and not from the switch's own optimism. */
+                        .then(() => Promise.all([readPublishCycle(), countPublishedSince(startOfZonedDay(new Date()).toISOString())]))
+                        .then(([c, n]) => {
+                          setCycle(c);
+                          setCycleToday(n);
+                          toast(on ? 'ההפסקה האוטומטית הופעלה. הספירה מתחילה מעכשיו.' : 'ההפסקה האוטומטית כובתה. אם רצה הפסקה, היא שוחררה.');
+                        })
+                        .catch((err) => toast(friendlyMessage(err, 'השמירה נכשלה.'), 'error'))
+                        .finally(() => setCycleBusy(false));
+                    }}
+                  />
+                )
+              )}
 
               <Card title={t('היעד היומי שלכם')} subtitle={t('מספרים שאתם קובעים — לא מכסות רשמיות של פייסבוק')}>
                 <Notice tone="info">

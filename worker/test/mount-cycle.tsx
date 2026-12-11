@@ -9,9 +9,20 @@
  *
  * The state is chosen by `?s=` so one bundle covers all three: a round in
  * progress, a hold counting down, and the mechanism switched off.
+ *
+ * --- 11.12.2026 - THE CARD ITSELF, NOT THE FLOW AROUND IT ----------------
+ * "את המנגנון הפסקה אחרי 110 פרסומים להעביר למסך הגדרות." It used to be
+ * reached through <LiveFlow>, because that is where the dashboard drew it.
+ * The settings screen renders <CycleCard> directly - the component is the
+ * thing that moved - so the fixture mounts it the same way, handed the same
+ * two numbers the screen hands it. Mounted bare rather than inside the
+ * settings page on purpose: cycle.test.ts measures EVERY button on the page
+ * against the 44px floor, and a fixture that dragged in the tab strip and
+ * the save button would start owning controls this suite never meant to
+ * measure.
  */
 import { createRoot } from 'react-dom/client';
-import { LiveFlow } from '@/components/social/LiveFlow';
+import { CycleCard } from '@/components/social/CycleCard';
 import { CYCLE_LIMIT, CYCLE_ROUNDS_PER_WINDOW, type PublishCycle } from '@/lib/social/publish-cycle';
 
 const base: PublishCycle = {
@@ -70,6 +81,6 @@ const today = Number(params.get('today') ?? 41);
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <div className="social-theme" style={{ padding: 12 }}>
-    <LiveFlow mode="idle" headline="" now={null} rows={[]} cycle={cycle} publishedToday={today} onCycleToggle={() => undefined} />
+    <CycleCard cycle={cycle} publishedToday={today} onToggle={() => undefined} busy={false} />
   </div>,
 );

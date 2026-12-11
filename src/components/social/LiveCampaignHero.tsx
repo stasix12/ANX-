@@ -34,7 +34,6 @@ import { PostCover } from './PostCover';
 import { stageElapsed } from './PublicationItem';
 import { TargetAvatar } from './TargetAvatar';
 import { Button, ButtonLink, CARD, ProgressBar, TONE_FILL, TONE_SOLID, TONE_TEXT, TONE_TINT, type Tone } from './ui';
-import type { PublishCycle } from '@/lib/social/publish-cycle';
 import { LiveFlow, type FlowRow } from './LiveFlow';
 import { sceneModeFor, type SceneMode } from './sceneState';
 import { SYSTEM_STATE_TONE, type SystemState } from './systemState';
@@ -1228,9 +1227,6 @@ export function LiveQueueHero({
   inFlightRows = [],
   flowRows = [],
   flowWindow = null,
-  cycle = null,
-  onCycleToggle,
-  cycleBusy = false,
   workerOnline,
   publishingBlocked = false,
   intervention = null,
@@ -1350,9 +1346,6 @@ export function LiveQueueHero({
    * once per poll, and a second read would be a second opinion about the
    * number that decides whether the account keeps publishing.
    */
-  cycle?: PublishCycle | null;
-  onCycleToggle?: (on: boolean) => void;
-  cycleBusy?: boolean;
   /** The four figures under it, counted in the database by that same screen. */
   /** Rows a worker is holding right now (summary.inFlight). */
   inFlight?: number;
@@ -1666,15 +1659,6 @@ export function LiveQueueHero({
            working. It goes back to being the next one up, which it is. */
         rows={working ? flowRows : flowRows.map((r) => (r.state === 'live' ? { ...r, state: 'next' as const, note: null } : r))}
         windowNote={flowWindow}
-        /* The 100-publication cycle, straight through. null on an installation
-           where v41 has not been run, and the card then does not draw at all. */
-        cycle={cycle}
-        /* The day's own figure, which the panel is already handed for the
-           headline above — so the cycle card's meter and the "פורסמו היום"
-           tile can never be two different numbers. */
-        publishedToday={publishedToday}
-        onCycleToggle={onCycleToggle}
-        cycleBusy={cycleBusy}
       />
 
       {ceilingReached && (

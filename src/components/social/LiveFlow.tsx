@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ANX_FACES, POSE_H, POSE_W } from './anxPoses';
 import type { SceneMode } from './sceneState';
 import { QUEUE_STEP_LABEL, type QueueStep } from '@/lib/social/types';
-import { CycleCard } from './CycleCard';
-import type { PublishCycle } from '@/lib/social/publish-cycle';
 
 /**
  * ─── ANX LIVE FLOW ────────────────────────────────────────────────────────
@@ -304,10 +302,6 @@ export function LiveFlow({
   now,
   rows,
   windowNote = null,
-  cycle = null,
-  publishedToday = null,
-  onCycleToggle,
-  cycleBusy = false,
   line,
   lineTone,
   note,
@@ -326,10 +320,6 @@ export function LiveFlow({
   /** The publication going out right now, or null when none is. */
   now: { name: string; step: QueueStep | null; cover: string | null; image?: string | null } | null;
   rows: readonly FlowRow[];
-  /** Straight through to <CycleCard>: what this account published since local
-      midnight, which is what its meter counts while the pause mechanism is
-      off. Null means the caller does not know — see the prop's own note. */
-  publishedToday?: number | null;
   /**
    * ─── WHAT THE WINDOW SHOWS, AT EACH END ─────────────────────────────────
    *
@@ -360,19 +350,6 @@ export function LiveFlow({
    * instruction on this screen.
    */
   windowNote?: string | null;
-  /*
-   * THE 100-PUBLICATION CYCLE, OR null.
-   *
-   * null on every caller that has not been given one — the campaign screen,
-   * the tests that render this component on its own — and on any database
-   * where v41 has not been run. The card is drawn only when the mechanism is
-   * BOTH present and switched on, so nothing about this screen changes for an
-   * installation that has never heard of it.
-   */
-  cycle?: PublishCycle | null;
-  /** Turning the mechanism on or off. Absent on callers that only display. */
-  onCycleToggle?: (on: boolean) => void;
-  cycleBusy?: boolean;
 }) {
   const at = STATION_OF[mode];
   /*
@@ -609,19 +586,17 @@ export function LiveFlow({
         </div>
       )}
 
-      {/* ── 5b: the publishing cycle ─────────────────────────────────────
-          "הפסקה אוטומטית אחרי 100 פרסומים" — his reference image puts this
-          BETWEEN the stage rail above and the queue below, and that is also
-          where it belongs: it is the answer to "why is the queue not moving",
-          read in the same glance as the queue it is holding.
+      {/* ── 5b: WHERE THE RESTING CARD USED TO BE ────────────────────────
+          11.12.2026: "להעביר למסך הגדרות". It drew the mechanism that holds
+          the queue after N publications, and it stood here because it answers
+          "why is the queue not moving" in the same glance as the queue. That
+          argument lost to a simpler one: it is a SETTING — a switch and a
+          ceiling — and it now sits on the settings screen beside the daily
+          maximum it works with. This screen is what is happening now.
 
-          ITS OWN CLASS NAMESPACE (anxc-*) and not the flow's. today-count.test
-          asserts that `anxf-fill` is absent from this component when nothing
-          is in flight, and a meter borrowing that class would break a green
-          suite to save a line of CSS. The shell below copies .anxf-qcard's
-          radius, border, background and shadow by VALUE, so the two cards are
-          the same object to the eye and independent to the tests. */}
-      {cycle && <CycleCard cycle={cycle} publishedToday={publishedToday} onToggle={onCycleToggle} busy={cycleBusy} />}
+          The component itself did not change and was not copied: settings
+          renders the same <CycleCard>, so the meter, the hourglass and the
+          "off counts nothing" behaviour moved whole. */}
 
       {/* ── 6: the queue ──────────────────────────────────────────────── */}
       {rows.length > 0 && (

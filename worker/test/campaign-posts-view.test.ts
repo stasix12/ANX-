@@ -316,6 +316,74 @@ async function main() {
       );
       await page.close();
     }
+
+    /* ── ימי פעילות ושיוך ימים לפוסטים ─────────────────────────────────── */
+    {
+      /*
+       * ─── 11.12.2026 · "הוא לא נותן לי לבחור כמה ברצף ולסמן ימים" ──────
+       *
+       * THE CAMPAIGN HE REPORTED IT ON PUBLISHES EVERY DAY, which this
+       * product stores as `schedule_enabled = false` with the days beside the
+       * flag left inert — usually the v24 default of Sunday-to-Thursday. The
+       * strip read those stored days raw, so Friday and Saturday were drawn
+       * disabled on a round that in fact runs all week, and a campaign whose
+       * stored list was empty had every single chip refused.
+       *
+       * shownSchedule() is the product's own answer and the hours sheet has
+       * used it since the same bug was found there. This is that case, drawn
+       * and pressed.
+       */
+      const page = await browser.newPage({ viewport: { width: 390, height: 1100 } });
+      await page.goto(`file://${path.join(dir, 'index.html')}?s=always`);
+      await page.waitForSelector('[data-posts]');
+      await settled(page);
+
+      const card = page.locator('[data-round-days]');
+      is(((await card.textContent()) ?? '').includes('7 ימים בשבוע'), 'סבב שמפרסם בכל יום מראה שבעה ימים, לא את הימים האינרטיים שבעמודה');
+      is(
+        ((await card.textContent()) ?? '').includes('כל יום יכול להיות משויך רק לפוסט אחד בסבב'),
+        'והחוק כתוב על הכרטיס — חוק שפוגשים רק כסירוב הוא חוק שהמסך לא לימד',
+      );
+
+      await page.locator('[data-advanced-toggle]').click();
+      await settled(page);
+      const strip = page.locator('[data-posts] [role="group"]').first().locator('button');
+      eq(await strip.count(), 7, 'לכל פוסט שבעה ימים');
+      eq(
+        await strip.evaluateAll((els) => els.filter((e) => !(e as HTMLButtonElement).disabled).length),
+        7,
+        'וכולם ניתנים ללחיצה כשהסבב פעיל בכל יום',
+      );
+
+      /*
+       * שלוש לחיצות ברצף, בלי להמתין ביניהן. קודם כל צ'יפ בחלון היה ננעל
+       * בזמן כתיבה אחת — כלומר סימון ארבעה ימים היה ארבע המתנות.
+       */
+      await strip.nth(0).click();
+      await strip.nth(1).click();
+      await strip.nth(2).click();
+      await settled(page);
+      eq(await page.evaluate(() => globalThis.__dayPicked ?? ''), 'p1:2:on', 'שלוש לחיצות רצופות — השלישית נרשמה, כלומר אף אחת לא נבלעה');
+
+      await page.close();
+    }
+
+    /* ── והימים שהוקצו, כפי שהרפרנס מצייר אותם ──────────────────────────── */
+    {
+      const page = await browser.newPage({ viewport: { width: 390, height: 1100 } });
+      await page.goto(`file://${path.join(dir, 'index.html')}?s=days`);
+      await page.waitForSelector('[data-posts]');
+      await settled(page);
+      const lines = await page.locator('[data-posts] [data-post-days]').allInnerTexts();
+      eq(lines.length, 4, 'לכל פוסט שורת ימים משלו');
+      eq(lines[0]?.replace(/\s+/g, ' ').trim(), 'א׳ ג׳', 'הפוסט הראשון מראה את שני הימים שלו כצ׳יפים');
+      is(lines.some((l) => l.includes('לא הוקצו ימים')), 'ופוסט בלי ימים אומר זאת במילים — שורה ריקה ליד לוח שנה נקראת כטעינה');
+      /* "ליד יום חסום יוצג סימון מנעול קטן" */
+      await page.locator('[data-advanced-toggle]').click();
+      await settled(page);
+      is((await page.locator('[data-posts] [data-day-lock]').count()) > 0, 'ויום שפוסט אחר מחזיק מסומן במנעול');
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

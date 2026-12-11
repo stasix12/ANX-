@@ -9,7 +9,7 @@ import { PencilIcon } from '@/components/icons';
 import { PostCover } from '@/components/social/PostCover';
 import { friendlyMessage } from '@/lib/social/errors';
 import { LibraryStrip } from '@/components/social/LibraryStrip';
-import { DAY_LABELS, DAY_NAMES, WEEKDAY_SHORT, type CampaignSchedule } from '@/lib/social/campaign-schedule';
+import { DAY_LABELS, DAY_NAMES, fromShown, shownSchedule, type CampaignSchedule } from '@/lib/social/campaign-schedule';
 import type { CampaignPostDay, CampaignPostSummary, LibraryCover } from '@/lib/social/client';
 
 /**
@@ -157,14 +157,41 @@ export function CampaignPostsSheet({
   const [adding, setAdding] = useState<string | null>(null);
   /* ─── 11.12.2026 · האזור הנפתח, והיום שנכתב ברגע זה ───────────────────── */
   const [advanced, setAdvanced] = useState(false);
-  /** `${postId}:${weekday}` while its write is in flight — one chip greys, not the strip. */
-  const [dayBusy, setDayBusy] = useState<string | null>(null);
+  /*
+   * ─── 11.12.2026 (ii) · "לא נותן לי לבחור כמה ברצף" ────────────────────
+   *
+   * This was ONE key, and every chip in the sheet was disabled while it was
+   * set. A tap writes a row, re-reads the assignments and rebuilds the weekly
+   * plan — a second or two — and for all of it the owner could not tap
+   * anything else. Marking four days in a row was four waits.
+   *
+   * A SET, and only the chip being written is held. Two taps on two days are
+   * two independent rows, and the one thing they could collide over — the
+   * same day — is refused by the database rather than by a disabled button.
+   */
+  const [dayBusy, setDayBusy] = useState<string[]>([]);
   const [daysBusy, setDaysBusy] = useState(false);
   const toast = useToast();
 
-  /* THE ROUND'S OWN DAYS, and the count under them. A sorted copy, because
-     the chips are drawn א׳→ש׳ whatever order the column holds. */
-  const roundDays = [...(schedule?.days ?? [])].sort((a, b) => a - b);
+  /*
+   * ─── THE DAYS THE SCREEN SHOWS, NOT THE DAYS THE COLUMN HOLDS ──────────
+   *
+   *   "הוא לא נותן לי לבחור כמה ברצף ולסמן ימים" — 11.12.2026
+   *
+   * A campaign that publishes EVERY day stores `schedule_enabled = false`,
+   * and the days beside that flag are inert — they can be anything, usually
+   * the v24 default of Sunday-to-Thursday. Read raw, this strip disabled
+   * Friday and Saturday on a round that in fact runs all week, and on a
+   * campaign whose stored list was empty it disabled the entire week: a
+   * screen that refused every tap.
+   *
+   * shownSchedule() is the product's own answer to exactly this, and
+   * CampaignHoursSheet has used it since the same bug was found there. The
+   * flag comes back through fromShown() when the owner narrows the week, so
+   * "every day" is still stored the way this product has always stored it.
+   */
+  const shown = shownSchedule(schedule);
+  const roundDays = [...shown.days].sort((a, b) => a - b);
   /** post id → the weekdays it owns, sorted. */
   const daysOfPost = new Map<string, number[]>();
   /** weekday → the post that owns it. */
@@ -191,13 +218,14 @@ export function CampaignPostsSheet({
    * this is only where it is read out.
    */
   async function pickDay(postId: string, weekday: number, on: boolean) {
-    if (!onSetPostDay || dayBusy) return;
+    const key = `${postId}:${weekday}`;
+    if (!onSetPostDay || dayBusy.includes(key)) return;
     const owner = ownerOfDay.get(weekday);
     if (on && owner && owner !== postId) {
       toast(`${t('יום זה כבר משויך לפוסט אחר בקמפיין')}: "${keep(nameOf(owner))}".`, 'error');
       return;
     }
-    setDayBusy(`${postId}:${weekday}`);
+    setDayBusy((keys) => [...keys, key]);
     try {
       await onSetPostDay(postId, weekday, on);
     } catch (err) {
@@ -207,7 +235,7 @@ export function CampaignPostsSheet({
          act on instead of a stack trace in a toast. */
       toast(friendlyMessage(err, t('השמירה נכשלה.')), 'error');
     } finally {
-      setDayBusy(null);
+      setDayBusy((keys) => keys.filter((k) => k !== key));
     }
   }
 
@@ -223,7 +251,11 @@ export function CampaignPostsSheet({
     }
     setDaysBusy(true);
     try {
-      await onScheduleChange({ ...schedule, days: next });
+      /* fromShown: all seven days at midnight is stored with the flag DOWN,
+         which is how this product has always stored "publishes always".
+         Hardcoding enabled:true here is the other half of the bug this
+         screen's day card was written around. */
+      await onScheduleChange(fromShown({ ...shown, days: next }));
     } catch (err) {
       /* friendlyMessage AND NOT err.message: our own sentences pass through it
          untouched, and anything the database says in its own words — a key
@@ -275,10 +307,32 @@ export function CampaignPostsSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={t('פוסטי הפרסום של הסבב')}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={t('פוסטי הפרסום של הסבב')}
+      /* ─── 11.12.2026 · הרפרנס המחייב 1:1 ─────────────────────────────
+         A blue badge before the title, which is what the reference draws and
+         what the product's own "פרטי הפרסום" sheet has drawn since 09.11 —
+         same disc, same size, same blue. */
+      icon={
+        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-brand-500 text-on-brand">
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z" />
+            <path d="M16 8.5a4 4 0 0 1 0 7" />
+            <path d="M19 6a7.5 7.5 0 0 1 0 12" />
+          </svg>
+        </span>
+      }
+    >
       <div className="flex flex-col gap-3">
-        <p dir="auto" className="text-[12.5px] font-semibold text-mist-300">
-          {t('הסבב')} <span data-no-translate className="font-bold text-mist-100">{campaignName}</span>
+        <p dir="auto" className="flex items-center gap-1.5 text-[12.5px] font-semibold text-mist-300">
+          <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 7a2 2 0 0 1 2-2h3.6a2 2 0 0 1 1.5.7l1 1.3H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+          </svg>
+          <span>
+            {t('הסבב')}: <span data-no-translate className="font-bold text-mist-100">{campaignName}</span>
+          </span>
         </p>
 
         {/*
@@ -303,8 +357,12 @@ export function CampaignPostsSheet({
             </span>
             {/* THE COUNTER IS DERIVED, never stored: a number beside chips that
                 could disagree with them is worse than no number. */}
-            <span dir="auto" className="shrink-0 text-[11.5px] font-bold text-mist-500">
+            <span dir="auto" className="flex shrink-0 items-center gap-1.5 text-[11.5px] font-bold text-mist-500">
               {roundDays.length} {t('ימים בשבוע')}
+              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-brand-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M3 10h18M8 3v4M16 3v4" />
+              </svg>
             </span>
           </div>
           {/* gap-0.5 AND NOT gap-1: at 360px seven chips with 4px between them
@@ -321,13 +379,13 @@ export function CampaignPostsSheet({
                   aria-label={DAY_NAMES[day]}
                   disabled={daysBusy || !onScheduleChange}
                   onClick={() => void toggleRoundDay(day)}
-                  className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-2xl border text-[12.5px] font-extrabold transition-colors disabled:opacity-60 ${
+                  className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-2xl border text-[13px] font-extrabold transition-colors disabled:opacity-60 ${
                     on ? 'border-transparent bg-brand-500 text-on-brand' : 'border-ink-700 bg-ink-800 text-mist-300'
                   }`}
                 >
                   {label}
                   {on && (
-                    <svg aria-hidden viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+                    <svg aria-hidden viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
                       <path d="m5 12.5 4.5 4.5L19 7" />
                     </svg>
                   )}
@@ -374,11 +432,22 @@ export function CampaignPostsSheet({
               </svg>
             </button>
           )}
-          {advanced && onSetPostDay && (
+          {/* THE RULE IS ON THE CARD, NOT BEHIND THE DISCLOSURE. It is the one
+              sentence that explains every locked chip below, and a rule a
+              person only meets as a refusal is a rule the screen never
+              taught. */}
+          {onSetPostDay && (
+            <p dir="auto" className="flex items-center gap-2 rounded-2xl bg-ink-800 px-2.5 py-2 text-[11.5px] font-bold leading-4 text-mist-300">
+              <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-brand-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <rect x="3" y="5" width="18" height="16" rx="3" />
+                <path d="M3 10h18M8 3v4M16 3v4" />
+              </svg>
+              {t('כל יום יכול להיות משויך רק לפוסט אחד בסבב')}
+            </p>
+          )}
+          {advanced && onSetPostDay && !assignedAny && (
             <p dir="auto" className="text-[11.5px] font-semibold leading-4 text-mist-500">
-              {assignedAny
-                ? t('כל יום שייך לפוסט אחד בלבד. יום שתפוס מסומן במנעול — כדי להעביר אותו, הסירו אותו קודם מהפוסט שמחזיק בו.')
-                : t('בחרו לכל פוסט את הימים שלו. כל עוד לא שויך אף יום, הסבב מפרסם כרגיל את הפוסט הדלוק בכל ימי הפעילות.')}
+              {t('בחרו לכל פוסט את הימים שלו. כל עוד לא שויך אף יום, הסבב מפרסם כרגיל את הפוסט הדלוק בכל ימי הפעילות.')}
             </p>
           )}
         </div>
@@ -461,9 +530,28 @@ export function CampaignPostsSheet({
                         where nothing is assigned publishes on every day, and
                         printing "אין ימים" over it would be false.
                       */}
-                      {(daysOfPost.get(p.id)?.length ?? 0) > 0 && (
-                        <span dir="auto" data-post-days className="truncate text-[11px] font-bold text-brand-400">
-                          {(daysOfPost.get(p.id) ?? []).map((d) => WEEKDAY_SHORT[d]).join(' · ')}
+                      {/*
+                        CHIPS AND NOT A SENTENCE — the reference draws the
+                        post's days as the same little tiles the card above
+                        uses, so the eye matches them to the week without
+                        reading. A post with none says so in words, because an
+                        empty row beside a calendar reads as "loading".
+                      */}
+                      {onSetPostDay && (
+                        <span dir="auto" data-post-days className="flex min-w-0 flex-wrap items-center gap-1">
+                          <svg aria-hidden viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-mist-500" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+                            <rect x="3" y="5" width="18" height="16" rx="3" />
+                            <path d="M3 10h18M8 3v4M16 3v4" />
+                          </svg>
+                          {(daysOfPost.get(p.id)?.length ?? 0) > 0 ? (
+                            (daysOfPost.get(p.id) ?? []).map((d) => (
+                              <span key={d} className="rounded-lg border border-ink-700 bg-ink-850 px-1.5 py-0.5 text-[10.5px] font-extrabold text-mist-300">
+                                {DAY_LABELS[d]}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-[11px] font-bold text-mist-500">{t('לא הוקצו ימים')}</span>
+                          )}
                         </span>
                       )}
                     </div>
@@ -544,14 +632,14 @@ export function CampaignPostsSheet({
                           const mine = owner === p.id;
                           const taken = Boolean(owner) && !mine;
                           const inRound = roundDays.includes(day);
-                          const waiting = dayBusy === `${p.id}:${day}`;
+                          const waiting = dayBusy.includes(`${p.id}:${day}`);
                           return (
                             <button
                               key={day}
                               type="button"
                               aria-pressed={mine}
                               aria-label={`${DAY_NAMES[day]}${taken ? ` — ${t('משויך לפוסט אחר')}` : ''}`}
-                              disabled={!inRound || Boolean(dayBusy) || busy}
+                              disabled={!inRound || busy}
                               onClick={() => void pickDay(p.id, day, !mine)}
                               className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border text-[11.5px] font-extrabold transition-colors disabled:opacity-45 ${
                                 mine

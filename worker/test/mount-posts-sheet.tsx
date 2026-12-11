@@ -45,6 +45,7 @@ const params = new URLSearchParams(location.search);
  * ברגע שהקוד עולה: הכרטיס מצויר, הרצועות ריקות, וההתנהגות לא משתנה.
  */
 const withDays = params.get('s') === 'days';
+const always = params.get('s') === 'always';
 const many = params.get('s') === 'many';
 const emptyLibrary = params.get('s') === 'empty';
 /* כולם כבויים — מצב חוקי שהסבב לא יכול לצאת ממנו בעצמו, ולכן נאמר במילים. */
@@ -101,9 +102,20 @@ root.render(
       onClose={() => undefined}
       campaignName="קמפיין ערד"
       posts={allOff ? POSTS.map((p) => ({ ...p, status: 'draft' as const })) : POSTS}
-      /* חמישה ימי פעילות — א׳ עד ה׳ — בדיוק כמו ברפרנס, ולכן ו׳ ו-ש׳
-         מצוירים אבל לא ניתנים לשיוך. */
-      schedule={{ enabled: true, days: [0, 1, 2, 3, 4], start: '08:00', gapSeconds: 600 }}
+      /*
+       * חמישה ימי פעילות — א׳ עד ה׳ — בדיוק כמו ברפרנס, ולכן ו׳ ו-ש׳
+       * מצוירים אבל לא ניתנים לשיוך.
+       *
+       * "?s=always" הוא הסבב של הבעלים עצמו: מפרסם בכל יום, ולכן
+       * schedule_enabled כבוי והימים השמורים לידו אינרטיים. זה המצב שבו
+       * המסך סירב לכל לחיצה — "לא נותן לי לבחור כמה ברצף ולסמן ימים" —
+       * ולכן הוא מצויר כאן ונמדד.
+       */
+      schedule={
+        always
+          ? { enabled: false, days: [0, 1, 2, 3, 4], start: '08:00', gapSeconds: 600 }
+          : { enabled: true, days: [0, 1, 2, 3, 4], start: '08:00', gapSeconds: 600 }
+      }
       onScheduleChange={async (next) => {
         globalThis.__daysSaved = next.days.join(',');
       }}

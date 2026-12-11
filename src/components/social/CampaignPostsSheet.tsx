@@ -7,6 +7,7 @@ import { t, keep } from '@/lib/social/i18n';
 import { Badge, Notice, Sheet, Toggle, useToast } from '@/components/social/ui';
 import { PencilIcon } from '@/components/icons';
 import { PostCover } from '@/components/social/PostCover';
+import { friendlyMessage } from '@/lib/social/errors';
 import { LibraryStrip } from '@/components/social/LibraryStrip';
 import { DAY_LABELS, DAY_NAMES, WEEKDAY_SHORT, type CampaignSchedule } from '@/lib/social/campaign-schedule';
 import type { CampaignPostDay, CampaignPostSummary, LibraryCover } from '@/lib/social/client';
@@ -200,7 +201,11 @@ export function CampaignPostsSheet({
     try {
       await onSetPostDay(postId, weekday, on);
     } catch (err) {
-      toast(err instanceof Error ? err.message : t('השמירה נכשלה.'), 'error');
+      /* friendlyMessage AND NOT err.message: our own sentences pass through it
+         untouched, and anything the database says in its own words — a key
+         violation, a dropped connection — becomes a sentence the owner can
+         act on instead of a stack trace in a toast. */
+      toast(friendlyMessage(err, t('השמירה נכשלה.')), 'error');
     } finally {
       setDayBusy(null);
     }
@@ -220,7 +225,11 @@ export function CampaignPostsSheet({
     try {
       await onScheduleChange({ ...schedule, days: next });
     } catch (err) {
-      toast(err instanceof Error ? err.message : t('השמירה נכשלה.'), 'error');
+      /* friendlyMessage AND NOT err.message: our own sentences pass through it
+         untouched, and anything the database says in its own words — a key
+         violation, a dropped connection — becomes a sentence the owner can
+         act on instead of a stack trace in a toast. */
+      toast(friendlyMessage(err, t('השמירה נכשלה.')), 'error');
     } finally {
       setDaysBusy(false);
     }

@@ -246,6 +246,51 @@ const repeat = (enabled: boolean, minHours = 20): CampaignRepeat => ({ enabled, 
   const weekly = weeklyPlanFor(sched('03:30', [0, 1, 2, 3, 4, 5, 6]));
   eq(weekly['1'], ['03:30'], 'the plan handed to the engine carries ONE occasion for a chosen day');
 
+  /*
+   * ═══ 11.12.2026 · ימי הפוסט, בתוך ימי הסבב ═══════════════════════════
+   *
+   *   "מנגנון הפרסום יבחר אוטומטית את הפוסט המשויך ליום הנוכחי... אם לא
+   *    משויך פוסט פעיל ליום הנוכחי, לא יתבצע פרסום."
+   *
+   * THE WHOLE OF THAT SENTENCE IS THIS FUNCTION, which is why it is asserted
+   * here beside the engine rather than described somewhere. slotsFor() loops
+   * over the map this builds, per post; a day missing from the map is a day
+   * with no slot, and a day with no slot is a day with no queue row. Nothing
+   * in rules.ts, the gaps, the ceilings or the pauses takes part.
+   */
+  {
+    const week = sched('08:00', [0, 1, 2, 3, 4]);
+
+    /* פוסט 1 — ראשון ושלישי. */
+    const onlyFirst = weeklyPlanFor(week, [0, 2]);
+    eq(Object.keys(onlyFirst).sort(), ['0', '2'], 'a post is planned for ITS days and no others');
+    eq(onlyFirst['0'], ['08:00'], 'at the round’s own hour');
+
+    /* פוסט 2 — שני ורביעי. The two maps share no day, which is what makes
+       two posts of one round safe to have switched on at the same time. */
+    const onlySecond = weeklyPlanFor(week, [1, 3]);
+    eq(
+      Object.keys(onlyFirst).filter((d) => d in onlySecond),
+      [],
+      'two posts with different days share no occasion — which is why "one post live" could be replaced by "one post per day"',
+    );
+
+    /* A day the ROUND does not run is not planned, however it was assigned:
+       the owner narrowed the week, and an assignment is not permission. */
+    eq(Object.keys(weeklyPlanFor(week, [0, 5, 6])).sort(), ['0'], 'a day outside the round’s own days plans nothing');
+
+    /* A post with no days at all, in a round where days ARE assigned. */
+    eq(weeklyPlanFor(week, []), {}, 'and a post assigned nothing is planned for nothing — no slot, no row, no publication');
+
+    /* NO ASSIGNMENTS AT ALL is the campaign every customer has today, and it
+       must come out exactly as it did before this feature existed. */
+    eq(
+      JSON.stringify(weeklyPlanFor(week)),
+      JSON.stringify(weeklyPlanFor(week, [0, 1, 2, 3, 4])),
+      'a round with no assignments plans every one of its days, exactly as it did before',
+    );
+  }
+
   const plan = { mode: 'weekly' as const, timezone: 'Asia/Jerusalem', run_at: null, weekly, interval_days: null, interval_time: null };
   const from = new Date('2026-11-02T00:00:00+02:00');
   const until = new Date('2026-11-03T00:00:00+02:00');

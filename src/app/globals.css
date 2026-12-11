@@ -3534,12 +3534,15 @@ button.anxf-row {
   background: var(--color-ink-850);
   box-shadow: 0 1px 2px rgba(40, 20, 80, 0.03), 0 6px 18px rgba(40, 20, 80, 0.05);
 }
-/* THE BORDER IS THE CAMPAIGN'S OWN COLOUR, set inline from
-   campaignIdentity() — the reference draws a full ring per card, not a stripe
-   down one edge, and the hue is the campaign's identity rather than its
-   status. The status is said by the pill and the meter, which is where a
-   colour that CHANGES belongs. */
-.anxt-tile { border-width: 1.5px; }
+/* ONE BLUE RING ON EVERY TILE — "הצבע מסגרת לקובייה קמפיינים בצבע כחול"
+   (11.12.2026). It used to be the campaign's own identity hue, set inline
+   from campaignIdentity(), so a screen of six campaigns drew six differently
+   coloured frames; the identity is still on the number chip, where it marks
+   the campaign without painting the whole card. brand-300 is this theme's
+   indicator blue, the same one the selected tab and the links carry, so the
+   ring belongs to the product rather than to the card. The status is said by
+   the pill and the meter, which is where a colour that CHANGES belongs. */
+.anxt-tile { border-width: 1.5px; border-color: var(--color-brand-300); }
 
 /* ── the body, and the picture beside it ──
    `align-items: stretch` is what makes the cover as tall as the words beside

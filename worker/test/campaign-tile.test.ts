@@ -448,6 +448,10 @@ async function main(): Promise<void> {
         const liveTone = document.querySelector('.anxt-pill[data-tone="live"]');
         return {
           pow,
+          /* ─── 11.12.2026 · "הצבע מסגרת לקובייה קמפיינים בצבע כחול" ─────
+             Read off the rendered tiles, one colour per tile, so a ring that
+             goes back to the per-campaign hue shows up as several. */
+          rings: tiles.map((t) => getComputedStyle(t as HTMLElement).borderTopColor),
           pillLive: liveTone ? getComputedStyle(liveTone).backgroundColor : '',
           paceLabels: Array.prototype.slice.call(document.querySelectorAll('.anxt-pacelabel')).map((e) => ((e as HTMLElement).textContent || '').trim()),
           /* Part by part, joined with the space the flex gap draws: the DOM
@@ -484,6 +488,22 @@ async function main(): Promise<void> {
          the two endings the finished-round pill is about — a round that
          completed having lost a little, and one that published nothing. */
       eq(seen.count, 6, `${w}: every fixture campaign is drawn at once`);
+
+      /*
+       * ─── "הצבע מסגרת לקובייה קמפיינים בצבע כחול" ──────────────────────
+       *
+       * SIX CARDS, SIX DIFFERENT ORDINALS, ONE RING. The fixture's campaigns
+       * are numbered across the identity palette on purpose, so a ring taken
+       * from campaignIdentity() — which is what this was before 11.12.2026 —
+       * comes back here as six colours instead of one. brand-300 in this
+       * theme is #2563eb; it is asserted as the rendered rgb so a rule that
+       * types a blue of its own fails too.
+       */
+      eq(
+        Array.from(new Set(seen.rings)),
+        ['rgb(37, 99, 235)'],
+        `${w}: every tile carries the same blue frame — got ${Array.from(new Set(seen.rings)).join(' | ')}`,
+      );
       /* One fixture carries a real mp4 and one a real image — see coverFor()
          in mount-tile.tsx. Before 03.12.2026 every fixture passed media={null}
          and this whole branch of the component was unmeasured. */

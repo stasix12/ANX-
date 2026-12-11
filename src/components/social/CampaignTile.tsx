@@ -408,15 +408,20 @@ export function CampaignTile({
   const profile = paceProfile(pace ?? null);
   /*
    * THE CARD'S OWN COLOUR, and the SAME one the full card uses — the
-   * reference draws a ring of its own hue around the card and
-   * campaignIdentity() is where this product already decides that, by the
-   * campaign's number. Borrowing it rather than inventing a second palette is
-   * what keeps the compact view and the list recognisably the same campaigns.
+   * campaign's number picks it, so the compact view and the list stay
+   * recognisably the same campaigns. It marks the NUMBER CHIP only.
+   *
+   * ─── 11.12.2026 · המסגרת כחולה ───────────────────────────────────────
+   *   "הצבע מסגרת לקובייה קמפיינים בצבע כחול."
+   * The ring used to carry this hue too, so the grid was a row of pink,
+   * green and purple frames. One blue ring for every tile now — it is in
+   * globals.css rather than here, because a border that is the same on every
+   * card is a rule and not a per-card decision.
    */
   const identity = campaignIdentity(ordinal);
 
   return (
-    <div className="anxt-tile" data-tone={status.tone} style={{ borderColor: identity.line }}>
+    <div className="anxt-tile" data-tone={status.tone}>
       {/* ── the body and the picture beside it ───────────────────────────
           IN THIS ORDER BECAUSE THE PAGE IS RTL: the first child is the one
           on the RIGHT, which is where the reference puts the words, and the

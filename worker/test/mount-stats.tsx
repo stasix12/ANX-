@@ -30,7 +30,7 @@ import {
   windowFor,
   type PerformanceRange,
 } from '@/components/social/CampaignPerformance';
-import { Badge, Card, SegmentedControl } from '@/components/social/ui';
+import { Badge, Card, SegmentedControl, Sheet } from '@/components/social/ui';
 import type { CampaignPerformance, PerformanceDay } from '@/lib/social/client';
 
 /** 31 days of December 2026 — the days the suite reads back one by one. */
@@ -115,6 +115,7 @@ function Screen() {
   const [range, setRange] = useState<PerformanceRange>('month');
   const [anchor, setAnchor] = useState('2026-12-01');
   const [day, setDay] = useState<PerformanceDay | null>(null);
+  const [explain, setExplain] = useState(false);
   const { from, to } = windowFor(range, anchor, '2026-12-21');
   return (
     <div className="anxp-page">
@@ -166,11 +167,32 @@ function Screen() {
               </svg>
               סיכום ביצועים
             </h2>
-          <PerformanceRing perf={perf} />
+          <PerformanceRing perf={perf} onExplain={() => setExplain(true)} />
         </Card>
       </div>
 
+      {/* The one line that replaced four lines of small print, and the sheet
+          behind it — both measured, because the suite has to see that the
+          explanation is still reachable after it left the page. */}
+      <button type="button" className="anxp-explain" onClick={() => setExplain(true)}>
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5.5M12 7.8v.4" />
+        </svg>
+        מידע על אופן חישוב הנתונים
+      </button>
+
       <PerformanceDaySheet day={day} onClose={() => setDay(null)} />
+      <Sheet open={explain} onClose={() => setExplain(false)} title="איך הנתונים נספרים">
+        <ul className="anxp-explainrows">
+          <li>הספירה היא לפי היום שאליו הפרסום תוזמן, בשעון ישראל.</li>
+          <li>פרסום שיצא נספר כהצלחה, ופרסום שנכשל נספר ככישלון.</li>
+          <li>פרסום שממתין לאישור, שממתין בתור או שעובד מחזיק אותו עכשיו אינו נספר כהצלחה ואינו נספר ככישלון.</li>
+          <li>פרסום שדולג — למשל כדי למנוע כפילות — נספר בנפרד.</li>
+          <li>פרסום שהושק מחדש נספר פעם אחת בלבד, לפי התוצאה האחרונה שלו.</li>
+          <li>אחוז ההצלחה מחושב מתוך הפרסומים שהתקבלה עבורם תוצאה סופית בלבד.</li>
+        </ul>
+      </Sheet>
     </div>
   );
 }

@@ -129,40 +129,59 @@ function TargetMark() {
  * percentage in its middle and the figure in the card above all answer the
  * same question with the same denominator.
  */
-export function PerformanceRing({ perf }: { perf: CampaignPerformance }) {
+export function PerformanceRing({ perf, onExplain }: { perf: CampaignPerformance; onExplain?: () => void }) {
   const R = 54;
   const C = 2 * Math.PI * R;
   const share = perf.attempts > 0 ? perf.published / perf.attempts : 0;
   const fail = perf.rate === null ? null : 100 - perf.rate;
+  /* ONE ROW FOR THE TWO THAT ARE NEITHER. 'skipped' is where duplicate
+     prevention lands and the rest are still waiting for a result — different
+     reasons, the same answer to "did it go out", and the reference gives them
+     one line with the mark that opens the explanation. */
+  const neither = perf.skipped + perf.waiting;
   return (
     <div className="anxp-sum2">
       <ul className="anxp-key">
         <li>
-          <i className="anxp-dot" data-tone="good" aria-hidden />
+          <i className="anxp-mark" data-tone="good" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m6 12.5 4 4 8-8.5" />
+            </svg>
+          </i>
           <span>{t('פורסם בהצלחה')}</span>
           <b dir="ltr">{perf.published.toLocaleString('he-IL')}</b>
+          <em className="anxp-share" data-tone="good" dir="ltr">
+            {perf.rate === null ? '—' : `${perf.rate.toFixed(1)}%`}
+          </em>
         </li>
         <li>
-          <i className="anxp-dot" data-tone="bad" aria-hidden />
+          <i className="anxp-mark" data-tone="bad" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m7 7 10 10M17 7 7 17" />
+            </svg>
+          </i>
           <span>{t('נכשל')}</span>
           <b dir="ltr">{perf.failed.toLocaleString('he-IL')}</b>
+          <em className="anxp-share" data-tone="bad" dir="ltr">{fail === null ? '—' : `${fail.toFixed(1)}%`}</em>
         </li>
         <li>
-          <i className="anxp-dot" data-tone="bad" aria-hidden />
-          <span>{t('אחוז כישלונות')}</span>
-          <b dir="ltr">{fail === null ? '—' : `${fail.toFixed(1)}%`}</b>
+          <i className="anxp-mark" data-tone="skip" aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="8.6" />
+              <path d="M12 7.6V12l3 1.8" />
+            </svg>
+          </i>
+          <span>{t('דולגו / ממתין')}</span>
+          <b dir="ltr">{neither.toLocaleString('he-IL')}</b>
+          {onExplain && (
+            <button type="button" className="anxp-why" onClick={onExplain} aria-label={t('מידע על אופן חישוב הנתונים')}>
+              <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5.5M12 7.8v.4" />
+              </svg>
+            </button>
+          )}
         </li>
-        {perf.skipped > 0 && (
-          /* DISPLAYED, BECAUSE GREEN PLUS RED DOES NOT EQUAL EVERYTHING.
-             'skipped' is where duplicate prevention lands — a protection that
-             worked, not a failure — and leaving it out is how a person comes
-             to ask why the numbers do not add up. */
-          <li>
-            <i className="anxp-dot" data-tone="skip" aria-hidden />
-            <span>{t('דולגו')}</span>
-            <b dir="ltr">{perf.skipped.toLocaleString('he-IL')}</b>
-          </li>
-        )}
       </ul>
       <div className="anxp-ring">
         <svg viewBox="0 0 140 140" role="img" aria-label={`${t('אחוז הצלחה')}: ${perf.rate === null ? t('אין נתונים') : `${perf.rate.toFixed(1)}%`}`}>
@@ -183,7 +202,7 @@ export function PerformanceRing({ perf }: { perf: CampaignPerformance }) {
         </svg>
         <span className="anxp-ringmid">
           <b dir="ltr">{perf.rate === null ? '—' : `${perf.rate.toFixed(1)}%`}</b>
-          <span>{t('אחוז הצלחה')}</span>
+          <span>{t('הצלחה')}</span>
         </span>
       </div>
     </div>
@@ -315,6 +334,20 @@ export function PerformanceBars({
                    "not yet" rather than as "nothing happened". */
                 const ahead = d.date > todayISO;
                 const hi = (n: number) => (n === 0 ? 0 : Math.max(3, Math.round((n / top) * 150)));
+                /* The column's own measurements, computed once: the two
+                   segments, the height they add up to — which is where the
+                   day's total has to sit — and whether the red is too thin to
+                   hold its own figure. */
+                const hGood = hi(d.published);
+                const hBad = hi(d.failed);
+                const colH = hGood + hBad;
+                /* ON A DAY THAT ONLY FAILED the column is red from end to end
+                   and the total above it IS the failure count, so a second
+                   figure saying the same thing reads as a fault. The red's own
+                   figure is drawn only where there is a green to tell it
+                   apart from. */
+                const bothColours = d.published > 0 && d.failed > 0;
+                const outside = bothColours && hBad < 14;
                 return (
                   <button
                     type="button"
@@ -325,14 +358,66 @@ export function PerformanceBars({
                     title={`${d.date} · ${t('פורסם בהצלחה')} ${d.published} · ${t('נכשל')} ${d.failed}`}
                     aria-label={`${d.date}: ${t('פורסם בהצלחה')} ${d.published}, ${t('נכשל')} ${d.failed}`}
                   >
-                    <b className="anxp-sum" dir="ltr">{total > 0 ? total : ''}</b>
-                    {/* `data-top` SO THE ROUNDED CORNER IS ON THE COLUMN'S OWN
-                        TOP: on a day that only failed, the red segment is the
-                        top of the column and a square red block under a rounded
-                        green one that is not there reads as a cut-off bar. */}
-                    <span className="anxp-stack" data-top={d.published > 0 ? 'good' : 'bad'}>
-                      <span className="anxp-bar" data-tone="good" style={{ height: `${hi(d.published)}px` }} />
-                      <span className="anxp-bar" data-tone="bad" style={{ height: `${hi(d.failed)}px` }} />
+                    {/*
+                      ─── 11.12.2026 · הירוק על ציר האפס, האדום מעליו ──────
+                      "לוודא שהחלק האדום נמצא מעל ציר האפס ומהווה חלק
+                       מהעמודה המצטברת."
+                      The red used to be the column's BASE, so on a day with
+                      one failure out of fifty it was a 3px sliver sitting on
+                      the axis line — indistinguishable from the axis itself,
+                      and it pushed the green off the zero line so the green's
+                      height no longer read against the gridlines. The green
+                      starts at zero now and the red is stacked on top of it:
+                      the whole column is the day's attempts, its lower part
+                      is what went out, and the red is unmistakably inside the
+                      column rather than under it.
+
+                      `data-top` SO THE ROUNDED CORNER IS ON THE COLUMN'S OWN
+                      TOP, whichever segment happens to be there.
+                    */}
+                    <span className="anxp-stack" data-top={d.failed > 0 ? 'bad' : 'good'}>
+                      {/*
+                        ─── 11.12.2026 · הסכום יושב על העמודה, לא על השורה ──
+                        "למקם את סך הפרסומים היומי ישירות מעל כל עמודה בהתאם
+                         לגובה שלה."
+                        It stood on one baseline over the whole chart, so the
+                        number above a day of 2 floated 140px above it and
+                        belonged to nothing. Pinned to this column's own top
+                        instead: `bottom` is the bar's height, so the figure
+                        rides it.
+                      */}
+                      {total > 0 && (
+                        <b className="anxp-sum" dir="ltr" style={{ bottom: `${colH + (outside ? 18 : 3)}px` }}>
+                          {total}
+                        </b>
+                      )}
+                      <span className="anxp-bar" data-tone="good" style={{ height: `${hGood}px` }}>
+                        {/*
+                          ─── 11.12.2026 · המספר בתוך הצבע שלו ───────────────
+                          "להציג מספר הצלחות בתוך העמודה הירוקה ומספר כישלונות
+                           בתוך החלק האדום. כאשר החלק האדום קטן מדי, להציג את
+                           המספר בסמוך אליו."
+                          INSIDE ONLY WHILE IT FITS. 20px is two lines of this
+                          type plus its air; under that the glyphs are clipped
+                          by their own segment and a cut figure is a wrong
+                          figure. White on both fills is 3.4 and 3.8 against
+                          the 3:1 a graphic object needs.
+                        */}
+                        {hGood >= 20 && <i dir="ltr">{d.published}</i>}
+                      </span>
+                      <span className="anxp-bar" data-tone="bad" style={{ height: `${hBad}px` }}>
+                        {bothColours && hBad >= 14 && <i dir="ltr">{d.failed}</i>}
+                      </span>
+                      {/* AND WHEN THE RED IS TOO THIN TO HOLD IT, the figure
+                          sits immediately above the segment — which, now that
+                          the red is the top of the column, is right beside it.
+                          The day's total steps up by a line to make room, so
+                          the two never overlap. */}
+                      {outside && (
+                        <b className="anxp-badout" dir="ltr" style={{ bottom: `${colH + 2}px` }}>
+                          {d.failed}
+                        </b>
+                      )}
                     </span>
                     <span className="anxp-day" dir="ltr">{d.date.slice(8)}</span>
                   </button>

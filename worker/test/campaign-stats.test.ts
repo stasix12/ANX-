@@ -100,7 +100,30 @@ const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/
   is(/windowFor\(range, anchor, today\)/.test(page), 'the window comes from the filter and the month, in one place');
   is(/zonedToUtc\(from, '00:00'\)/.test(page), 'and each end is a local midnight, not a subtraction of milliseconds');
 
+  /*
+   * ─── 11.12.2026 · מה שעבר מהמסך לחלונית ───────────────────────────────
+   * "להסיר את הכותרת הכפולה ואת כותרת המשנה מתחת לתפריט העליון" and
+   * "להעביר את טקסט ההסבר הארוך לחלונית מידע הנפתחת בלחיצה על אייקון מידע."
+   * Both are removals, and a removal is exactly what grows back: the title
+   * returns the next time someone copies a page shell, and the paragraph the
+   * next time someone needs to explain a number.
+   */
+  is(/hideTitle/.test(page), 'the screen does not print its own title under the one the shell already draws');
+  is(!/lede=/.test(page), 'nor the sentence that stood under it');
+  is(!/anxp-note/.test(page), 'and the paragraph of small print is gone from the page body');
+  is(/className="anxp-explain"/.test(page), 'the explanation is behind a mark');
+  is(/<Sheet open=\{explain\}/.test(page), 'which opens a panel');
+  is(/anxp-explainrows/.test(page), 'and the panel is where the long text lives now');
+
   const comp = code(src('src/components/social/CampaignPerformance.tsx'));
+  /* "להציג מספר הצלחות בתוך העמודה הירוקה ומספר כישלונות בתוך החלק האדום.
+      כאשר החלק האדום קטן מדי, להציג את המספר בסמוך אליו." */
+  is(/anxp-badout/.test(comp), 'a red segment too thin to hold its figure prints it alongside');
+  /* "לוודא שהחלק האדום נמצא מעל ציר האפס ומהווה חלק מהעמודה המצטברת" — the
+     stack runs upward from the axis, so the first segment is on the zero line
+     and the red is above it. Measured below as well; pinned here because a
+     flex-direction is a one-word change. */
+  is(/flex-direction: column-reverse/.test(src('src/app/globals.css')), 'the column is built upward from the zero line');
   /* "במובייל יש לאפשר גלילה אופקית בתוך הגרף בלבד" — and layout.test.ts
      requires min-w-0 on every horizontal scroller in this module. */
   is(/anxp-scroll min-w-0/.test(comp), 'the chart is the scroller, and it can shrink');
@@ -178,15 +201,49 @@ async function main(): Promise<void> {
          helper that does not exist in the page. Everything here is inline. */
       const seen = await page.evaluate(() => {
         const cols = Array.prototype.slice.call(document.querySelectorAll('.anxp-col')) as HTMLElement[];
-        const bars: { date: string; good: number; bad: number; sum: string }[] = [];
+        const bars: {
+          date: string;
+          good: number;
+          bad: number;
+          sum: string;
+          sumBottom: number;
+          colTop: number;
+          goodBottom: number;
+          goodTop: number;
+          badBottom: number;
+          stackBottom: number;
+          inGood: string;
+          inBad: string;
+          outBad: string;
+        }[] = [];
         for (const c of cols) {
           const good = c.querySelector('.anxp-bar[data-tone="good"]') as HTMLElement;
           const bad = c.querySelector('.anxp-bar[data-tone="bad"]') as HTMLElement;
+          const sumEl = c.querySelector('.anxp-sum') as HTMLElement | null;
+          const outEl = c.querySelector('.anxp-badout') as HTMLElement | null;
+          const gr = good.getBoundingClientRect();
+          const br = bad.getBoundingClientRect();
+          const st = (c.querySelector('.anxp-stack') as HTMLElement).getBoundingClientRect();
           bars.push({
             date: (c.querySelector('.anxp-day') as HTMLElement).textContent || '',
-            good: Math.round(good.getBoundingClientRect().height),
-            bad: Math.round(bad.getBoundingClientRect().height),
-            sum: ((c.querySelector('.anxp-sum') as HTMLElement).textContent || '').trim(),
+            good: Math.round(gr.height),
+            bad: Math.round(br.height),
+            sum: (sumEl ? sumEl.textContent || '' : '').trim(),
+            /* WHERE THE DAY'S TOTAL SITS, against the top of that day's own
+               column: the whole of correction 3. */
+            sumBottom: sumEl ? Math.round(sumEl.getBoundingClientRect().bottom) : 0,
+            colTop: Math.round(Math.min(gr.height > 0 ? gr.top : st.bottom, br.height > 0 ? br.top : st.bottom)),
+            /* THE ORDER OF THE TWO SEGMENTS, as boxes: the green has to stand
+               on the axis and the red has to stand on the green. */
+            goodBottom: Math.round(gr.bottom),
+            goodTop: Math.round(gr.top),
+            badBottom: Math.round(br.bottom),
+            stackBottom: Math.round(st.bottom),
+            /* AND THE FIGURES THEMSELVES — inside each colour, or beside the
+               red when the red is too thin to hold one. */
+            inGood: ((good.querySelector('i') as HTMLElement | null)?.textContent || '').trim(),
+            inBad: ((bad.querySelector('i') as HTMLElement | null)?.textContent || '').trim(),
+            outBad: (outEl ? outEl.textContent || '' : '').trim(),
           });
         }
         let small = 0;
@@ -269,10 +326,17 @@ async function main(): Promise<void> {
             day: ((c.querySelector('.anxp-day') as HTMLElement).textContent || '').trim(),
             good: Math.round((c.querySelector('.anxp-bar[data-tone="good"]') as HTMLElement).getBoundingClientRect().height),
             bad: Math.round((c.querySelector('.anxp-bar[data-tone="bad"]') as HTMLElement).getBoundingClientRect().height),
-            sum: ((c.querySelector('.anxp-sum') as HTMLElement).textContent || '').trim(),
+            sum: ((c.querySelector('.anxp-sum') as HTMLElement | null)?.textContent || '').trim(),
           })),
           fixture: window.__perf,
           rtl: getComputedStyle(document.querySelector('.anxp-page') as HTMLElement).direction,
+          /* ─── 11.12.2026 · הכרטיס נמוך ב-20%, וההסבר מקופל ───────────── */
+          notes: document.querySelectorAll('.anxp-note').length,
+          explain: ((document.querySelector('.anxp-explain') as HTMLElement | null)?.textContent || '').trim(),
+          sumCardH: Math.round((document.querySelector('.anxp-ringcard') as HTMLElement).getBoundingClientRect().height),
+          ringH: Math.round((document.querySelector('.anxp-ring svg') as unknown as HTMLElement).getBoundingClientRect().height),
+          shares: (Array.prototype.slice.call(document.querySelectorAll('.anxp-share')) as HTMLElement[]).map((e) => (e.textContent || '').trim()),
+          sumMarks: document.querySelectorAll('.anxp-mark svg').length,
         };
       });
 
@@ -372,11 +436,119 @@ async function main(): Promise<void> {
       is(seen.ringOnLeft, `${w}: the ring stands beside its figures, on the left`);
       eq(
         seen.keys,
-        /* No space between the words and the figure: the DOM has none — the
-           dot, the name and the number are three elements with a flex gap. */
-        [`פורסם בהצלחה${f.published.toLocaleString('he-IL')}`, `נכשל${f.failed}`, `אחוז כישלונות${(100 - f.rate).toFixed(1)}%`, 'דולגו6'],
-        `${w}: the summary carries both counts, the failure share and what was skipped — got ${seen.keys.join(' | ')}`,
+        /* No space between the words and the figures: the DOM has none — the
+           mark, the name, the count and the share are four elements with a
+           flex gap. THREE ROWS SINCE 11.12.2026, which is the reference's own
+           arrangement: what went out, what failed, and the one row for
+           everything that is neither (6 skipped + 9 still waiting = 15). */
+        [
+          `פורסם בהצלחה${f.published.toLocaleString('he-IL')}${f.rate.toFixed(1)}%`,
+          `נכשל${f.failed}${(100 - f.rate).toFixed(1)}%`,
+          'דולגו / ממתין15',
+        ],
+        `${w}: the summary carries the counts, their shares and the row for what is neither — got ${seen.keys.join(' | ')}`,
       );
+      eq(seen.shares, [`${f.rate.toFixed(1)}%`, `${(100 - f.rate).toFixed(1)}%`], `${w}: and the two shares add up to the whole`);
+      eq(seen.sumMarks, 3, `${w}: every summary row carries its own mark`);
+
+      /*
+       * ─── "להקטין את גובה כרטיס סיכום הביצועים ב־20%" ──────────────────
+       *
+       * MEASURED, BEFORE AND AFTER, on this same fixture (11.12.2026):
+       *
+       *            360px   390px   430px   1280px
+       *   before     218     218     218      234     ← 128/150px ring, 4 rows
+       *   after      172     159     159      181     ← 102/124px ring, 3 rows
+       *   off      21.1%   27.1%   27.1%    22.6%
+       *
+       * The ceilings below are those readings plus a couple of pixels, so a
+       * row that grows back by a line — or a ring that returns to 128 — puts
+       * the card over 20% again and fails here. The ring is pinned too,
+       * because the ring is what sets the height at every width but 360.
+       */
+      is(seen.sumCardH <= (width >= 900 ? 187 : 175), `${w}: the summary card is at least a fifth shorter — got ${seen.sumCardH}px`);
+      eq(seen.ringH, width >= 900 ? 124 : 102, `${w}: and its ring is drawn at the smaller size — got ${seen.ringH}px`);
+
+      /*
+       * ─── "להעביר את טקסט ההסבר הארוך לחלונית מידע" ────────────────────
+       * Nothing of the paragraph is left on the screen, and what replaced it
+       * is one line that says what it opens.
+       */
+      eq(seen.notes, 0, `${w}: the paragraph of small print is off the screen`);
+      eq(seen.explain, 'מידע על אופן חישוב הנתונים', `${w}: and one line stands in its place — got "${seen.explain}"`);
+
+      /*
+       * ─── "למקם את סך הפרסומים היומי ישירות מעל כל עמודה בהתאם לגובה
+       *      שלה" ─────────────────────────────────────────────────────────
+       *
+       * The figures used to stand on ONE baseline above the whole plot, so
+       * the number over a day of five floated 140px above it. Each one is
+       * measured against the top of ITS OWN column here: a gap of a few
+       * pixels, every day, and — the part that catches a return to one
+       * baseline — many different heights down the row.
+       */
+      const far: string[] = [];
+      for (const b of seen.bars) {
+        if (b.sum === '') continue;
+        const gap = b.colTop - b.sumBottom;
+        if (gap < 1 || gap > 24) far.push(`${b.date}: ${gap}px`);
+      }
+      eq(far, [], `${w}: every daily total rides its own column — ${far.slice(0, 3).join(' | ')}`);
+      is(
+        new Set(seen.bars.filter((b) => b.sum !== '').map((b) => b.sumBottom)).size >= 8,
+        `${w}: and they stand at the height of the column under them, not on one line`,
+      );
+
+      /*
+       * ─── "לוודא שהחלק האדום נמצא מעל ציר האפס ומהווה חלק מהעמודה
+       *      המצטברת" ───────────────────────────────────────────────────────
+       *
+       * The green stands ON the zero line and the red stands ON the green,
+       * with no gap between them — one column whose whole height is the day's
+       * attempts. Measured as boxes: a sliver of red UNDER the green (what
+       * this screen drew before) fails the first check, and a red drawn as a
+       * separate bar fails the second.
+       */
+      const stackErr: string[] = [];
+      for (const b of seen.bars) {
+        if (b.good === 0 && b.bad === 0) continue;
+        if (b.good > 0 && Math.abs(b.goodBottom - b.stackBottom) > 1) stackErr.push(`${b.date}: green off the axis by ${b.goodBottom - b.stackBottom}`);
+        if (b.good > 0 && b.bad > 0 && Math.abs(b.badBottom - b.goodTop) > 1) stackErr.push(`${b.date}: red not on the green (${b.badBottom} vs ${b.goodTop})`);
+        if (b.good === 0 && b.bad > 0 && Math.abs(b.badBottom - b.stackBottom) > 1) stackErr.push(`${b.date}: red off the axis by ${b.badBottom - b.stackBottom}`);
+      }
+      eq(stackErr, [], `${w}: the red is stacked above the green, both on the zero line — ${stackErr.slice(0, 3).join(' | ')}`);
+
+      /*
+       * ─── "להציג מספר הצלחות בתוך העמודה הירוקה ומספר כישלונות בתוך
+       *      החלק האדום. כאשר החלק האדום קטן מדי, להציג את המספר בסמוך
+       *      אליו." ──────────────────────────────────────────────────────
+       *
+       * Inside while it fits — 20px of green, 14px of red — and beside the
+       * red when it does not. The fixture's 20th is the case that matters: one
+       * failure against fifty, 3px of red, which cannot hold a figure at any
+       * type size. Not one failure may go unprinted.
+       */
+      const figErr: string[] = [];
+      for (let i = 0; i < f.days.length; i += 1) {
+        const d = f.days[i];
+        const b = seen.bars[i];
+        const want = (n: number) => (n === 0 ? 0 : Math.max(3, Math.round((n / top) * 150)));
+        const wantGood = want(d.published) >= 20 ? String(d.published) : '';
+        if (b.inGood !== wantGood) figErr.push(`${d.date}: green says "${b.inGood}" and should say "${wantGood}"`);
+        /* A COLUMN OF ONE COLOUR SAYS IT ONCE. On a day that only failed the
+           total above the column is already the failure count, so the red
+           carries no figure of its own — the 18th, in this fixture. */
+        if (d.published === 0 || d.failed === 0) {
+          if (b.inBad !== '' || b.outBad !== '') figErr.push(`${d.date}: a column of one colour printed its figure twice`);
+        } else if (want(d.failed) >= 14) {
+          if (b.inBad !== String(d.failed)) figErr.push(`${d.date}: red says "${b.inBad}" and should say "${d.failed}"`);
+          if (b.outBad !== '') figErr.push(`${d.date}: the red holds its own figure and still printed one outside`);
+        } else {
+          if (b.outBad !== String(d.failed)) figErr.push(`${d.date}: ${d.failed} failures and nothing beside the red — got "${b.outBad}"`);
+          if (b.inBad !== '') figErr.push(`${d.date}: a figure inside ${want(d.failed)}px of red`);
+        }
+      }
+      eq(figErr, [], `${w}: each figure is inside its own colour, or beside the red when the red is too thin — ${figErr.slice(0, 3).join(' | ')}`);
 
       /* ─── "ימים עתידיים יוצגו ללא נתוני ביצועים" ───────────────────────
        * The fixture's today is the 21st, so ten days of the month are still
@@ -451,6 +623,32 @@ async function main(): Promise<void> {
          month name, which no dictionary can answer in Russian. */
       is(/21\.12\.2026/.test(title), `and the date is in its title — got "${title}"`);
       eq(crashes, [], 'the sheet threw');
+      await page.close();
+    }
+
+    /* ─── THE EXPLANATION, BEHIND ITS MARK ───────────────────────────────
+     *
+     * "להעביר את טקסט ההסבר הארוך לחלונית מידע הנפתחת בלחיצה על אייקון
+     *  מידע." Text moved off a screen has to still be reachable, from BOTH
+     *  marks that promise it: the line under the cards and the ⓘ on the
+     *  summary row the explanation is mostly about.
+     */
+    for (const opener of ['.anxp-explain', '.anxp-why']) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
+      const crashes: string[] = [];
+      page.on('pageerror', (e) => crashes.push(String(e)));
+      await page.goto(`file://${path.join(dir, 'index.html')}`);
+      await page.waitForSelector('.anxp-col');
+      eq(await page.locator('.anxp-explainrows').count(), 0, `${opener}: nothing is open before the mark is pressed`);
+      await page.locator(opener).click();
+      await page.waitForSelector('.anxp-explainrows li');
+      const rows = await page.locator('.anxp-explainrows li').allInnerTexts();
+      eq(rows.length, 6, `${opener}: the panel carries the whole explanation — got ${rows.length} lines`);
+      is(
+        rows.some((r) => r.includes('בשעון ישראל')) && rows.some((r) => r.includes('תוצאה סופית')),
+        `${opener}: including the clock it counts by and what the percentage is of`,
+      );
+      eq(crashes, [], `${opener}: the panel threw`);
       await page.close();
     }
   } finally {

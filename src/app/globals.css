@@ -4480,8 +4480,14 @@ html[dir='ltr'] .anx-ru-rows {
   gap: 14px;
   min-width: 0;
 }
-.anxp-ring { position: relative; flex: none; width: 128px; }
-.anxp-ring svg { width: 128px; height: 128px; display: block; }
+/* 20% SHORTER, AS ASKED — "להקטין את גובה כרטיס סיכום הביצועים ב־20%".
+   The ring went 128 → 102 (124 on a desktop), the rows from 14px of vertical
+   padding to 10 and from four to three. MEASURED on the suite's own fixture:
+   the card was 218px at 360/390/430 and 234 at 1280; it is 172 / 159 / 159 /
+   181 — between a fifth and a quarter off, and campaign-stats.test.ts holds
+   the ceiling. */
+.anxp-ring { position: relative; flex: none; width: 102px; }
+.anxp-ring svg { width: 102px; height: 102px; display: block; }
 .anxp-ringbad { stroke: var(--color-chart-bad); }
 .anxp-ringgood { stroke: var(--color-chart-good); }
 .anxp-ringmid {
@@ -4494,26 +4500,70 @@ html[dir='ltr'] .anx-ru-rows {
   gap: 1px;
   pointer-events: none;
 }
-.anxp-ringmid b { font-size: 21px; font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
-.anxp-ringmid span { font-size: 10px; font-weight: 700; color: var(--color-mist-500); }
+.anxp-ringmid b { font-size: 18px; font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
+.anxp-ringmid span { font-size: 9.5px; font-weight: 700; color: var(--color-mist-500); }
 .anxp-key { display: flex; flex-direction: column; gap: 0; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .anxp-key li {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
-  padding: 7px 0;
+  padding: 5px 0;
   font-size: 12.5px;
   font-weight: 700;
   color: var(--color-mist-300);
 }
+/* The square mark the reference draws beside each row — a tick, a cross and
+   a clock, each on its own tinted ground. */
+.anxp-mark {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 7px;
+}
+.anxp-mark svg { width: 12.5px; height: 12.5px; }
+.anxp-mark[data-tone="good"] { color: var(--color-chart-good); background: color-mix(in srgb, var(--color-chart-good) 14%, transparent); }
+.anxp-mark[data-tone="bad"] { color: var(--color-chart-bad); background: color-mix(in srgb, var(--color-chart-bad) 14%, transparent); }
+.anxp-mark[data-tone="skip"] { color: var(--color-mist-500); background: var(--color-ink-800); }
+/* The share at the end of the row, as the reference draws it: a tinted chip
+   rather than a second number in line with the first. */
+.anxp-share {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.anxp-share[data-tone="good"] { color: var(--color-success-400); background: color-mix(in srgb, var(--color-chart-good) 12%, transparent); }
+.anxp-share[data-tone="bad"] { color: var(--color-error-400); background: color-mix(in srgb, var(--color-chart-bad) 12%, transparent); }
+.anxp-why {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  /* A 40px target around a 16px mark, pulled back into the row's own box so
+     the row does not grow to fit it. Logical, because the mark sits at the
+     END of the line and that end is the left on this screen. */
+  margin-block: -9px;
+  margin-inline-end: -8px;
+  border-radius: 999px;
+  color: var(--color-mist-500);
+}
+.anxp-why svg { width: 16px; height: 16px; }
 .anxp-key li + li { border-top: 1px solid var(--color-ink-800); }
 /* WRAPS RATHER THAN CUTS. The label is the only part of the row that can be
    long, and in Russian it was 139px inside 119 at 360 — an ellipsis there
    hides which of the two numbers is which. A second line costs 16px and
    costs nothing that matters. */
 .anxp-key li > span { min-width: 0; overflow-wrap: anywhere; }
-.anxp-key b { margin-inline-start: auto; font-size: 17px; font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
+.anxp-key b { margin-inline-start: auto; font-size: 15px; font-weight: 800; color: var(--color-mist-100); font-variant-numeric: tabular-nums; }
 .anxp-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
 .anxp-dot[data-tone="good"] { background: var(--color-chart-good); }
 .anxp-dot[data-tone="bad"] { background: var(--color-chart-bad); }
@@ -4595,18 +4645,73 @@ html[dir='ltr'] .anx-ru-rows {
   background: none;
   cursor: pointer;
 }
+/*
+ * ─── 11.12.2026 · הסכום רוכב על העמודה שלו ──────────────────────────────
+ *
+ *   "למקם את סך הפרסומים היומי ישירות מעל כל עמודה בהתאם לגובה שלה."
+ *
+ * It was a line of its own above the whole plot, so every day's figure stood
+ * at the same height whatever its column did — the number over a day of two
+ * floated 140px above it. Absolute inside the track now, with `bottom` set
+ * per column to that column's own height.
+ */
 .anxp-sum {
+  position: absolute;
+  inset-inline: -6px;
+  text-align: center;
   font-size: 11px;
   font-weight: 800;
   line-height: 1.2;
   color: var(--color-mist-100);
   font-variant-numeric: tabular-nums;
-  min-height: 13px;
+  pointer-events: none;
+}
+/* THE COUNT INSIDE ITS OWN COLOUR — "להציג מספר הצלחות בתוך העמודה הירוקה
+   ומספר כישלונות בתוך החלק האדום".
+
+   WHITE, AND WHAT THAT COSTS: #ffffff is 3.30 on #16a34a and 3.68 on
+   #ef4444 — over the 3:1 a graphic label needs, under the 4.5 body text
+   wants. The two greens are the brief's own ("ירוק #16A34A, אדום #EF4444")
+   and the reference draws white figures inside them, so this is the pair we
+   were given. It is used for nothing but these figures, each of which is
+   also printed in the summary card and in the day's own panel in the darker
+   success/error tokens, where it carries 4.5 and more. */
+.anxp-bar > i {
+  display: block;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--color-on-state);
+  font-variant-numeric: tabular-nums;
+}
+/* AND BESIDE IT WHEN THE SEGMENT IS TOO THIN TO HOLD IT: a white chip just
+   above the red, which is the only ground that keeps a red figure readable
+   over the green. */
+.anxp-badout {
+  position: absolute;
+  inset-inline: -4px;
+  margin: 0 auto;
+  width: max-content;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--color-ink-850);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--color-chart-bad);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 .anxp-stack {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
+  /* column-reverse WITH flex-start: the main axis runs upward from the zero
+     line, so the first child (the green) sits on the axis and the red is
+     stacked above it, while the DOM keeps reading green-then-red. */
+  flex-direction: column-reverse;
+  justify-content: flex-start;
   align-items: stretch;
   width: 22px;
   height: 150px;
@@ -4616,12 +4721,19 @@ html[dir='ltr'] .anx-ru-rows {
      is. */
   background: none;
 }
-.anxp-bar { display: block; width: 100%; }
-/* "פינות העמודות יהיו מעוגלות" — on the column's own top and bottom, which is
-   why the red carries the radius too when it is the whole column. */
-.anxp-bar[data-tone="good"] { background: var(--color-chart-good); border-radius: 6px 6px 0 0; }
-.anxp-bar[data-tone="bad"] { background: var(--color-chart-bad); border-radius: 0 0 6px 6px; }
-.anxp-stack[data-top="bad"] .anxp-bar[data-tone="bad"] { border-radius: 6px; }
+.anxp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
+}
+/* "פינות העמודות יהיו מעוגלות" — square on the axis and rounded at the
+   column's own top, which is the RED whenever the day failed at all, because
+   the red is stacked above the green now (see CampaignPerformance.tsx). */
+.anxp-bar[data-tone="good"] { background: var(--color-chart-good); border-radius: 0; }
+.anxp-bar[data-tone="bad"] { background: var(--color-chart-bad); border-radius: 6px 6px 0 0; }
+.anxp-stack[data-top="good"] .anxp-bar[data-tone="good"] { border-radius: 6px 6px 0 0; }
 .anxp-day { font-size: 11px; font-weight: 700; color: var(--color-mist-500); font-variant-numeric: tabular-nums; }
 /* A day that has not happened yet carries no bar and says so quietly. */
 .anxp-col[data-ahead="yes"] .anxp-day { color: var(--color-ink-700); }
@@ -4704,13 +4816,47 @@ html[dir='ltr'] .anx-ru-rows {
 .anxp-rows b[data-tone="bad"] { color: var(--color-chart-bad); }
 .anxp-rows b[data-tone="skip"] { color: var(--color-mist-500); }
 .anxp-rows b[data-tone="brand"] { color: var(--color-brand-500); }
-.anxp-note { margin: 0; font-size: 11px; font-weight: 600; line-height: 1.5; color: var(--color-mist-500); }
+/* The four lines of small print became one line and a mark (11.12.2026). */
+.anxp-explain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-brand-400);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-style: dotted;
+}
+.anxp-explain svg { flex: none; width: 15px; height: 15px; }
+.anxp-explainrows { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0 0 10px; list-style: none; }
+.anxp-explainrows li {
+  position: relative;
+  padding-inline-start: 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--color-mist-300);
+}
+.anxp-explainrows li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-brand-400);
+}
 .anxp-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 
 /* THE DESK, where a month fits without a drag: the chart takes the room it
    needs and the summary keeps its horizontal shape under it. */
 @media (min-width: 900px) {
-  .anxp-ring, .anxp-ring svg { width: 150px; }
-  .anxp-ring svg { height: 150px; }
-  .anxp-key li { padding: 9px 0; font-size: 13.5px; }
+  .anxp-ring, .anxp-ring svg { width: 124px; }
+  .anxp-ring svg { height: 124px; }
+  .anxp-key li { padding: 7px 0; font-size: 13.5px; }
 }

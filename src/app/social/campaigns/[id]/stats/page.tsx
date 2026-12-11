@@ -18,12 +18,12 @@ import {
   windowFor,
   type PerformanceRange,
 } from '@/components/social/CampaignPerformance';
-import { Badge, ButtonLink, Card, EmptyState, Loading, Notice, SegmentedControl } from '@/components/social/ui';
+import { Badge, ButtonLink, Card, EmptyState, Loading, Notice, SegmentedControl, Sheet } from '@/components/social/ui';
 import { SearchIcon } from '@/components/icons';
 import { campaignOrdinals } from '@/components/social/CampaignCard';
 import { getCampaign, listCampaigns, listPostsForCampaign, readCampaignPerformance, type CampaignPerformance } from '@/lib/social/client';
 import { friendlyMessage } from '@/lib/social/errors';
-import { t, keep } from '@/lib/social/i18n';
+import { t } from '@/lib/social/i18n';
 import { zonedDateISO, zonedToUtc } from '@/lib/social/time';
 import type { Campaign } from '@/lib/social/types';
 
@@ -58,6 +58,7 @@ export default function CampaignStatsPage() {
   const [range, setRange] = useState<PerformanceRange>('month');
   const [anchor, setAnchor] = useState(() => thisMonthISO(new Date()));
   const [day, pickDay, closeDay] = useDaySheet();
+  const [explain, setExplain] = useState(false);
 
   /* The window the screen is looking at, as two local calendar dates. The
      query takes instants, so each end is turned into one at 00:00 Jerusalem —
@@ -123,7 +124,18 @@ export default function CampaignStatsPage() {
   const days = perf ? daySeries(perf.days, from, to) : [];
 
   return (
-    <SocialShell title="ביצועי הקמפיין" lede={`${t('כל הפרסומים של')} "${keep(campaign.name)}" ${t('לפי יום')}`}>
+    /*
+     * ─── 11.12.2026 · כותרת אחת, ולא שלוש ─────────────────────────────────
+     *
+     *   "להסיר את הכותרת הכפולה ואת כותרת המשנה מתחת לתפריט העליון."
+     *
+     * The shell prints the screen's name in the top bar AND again as the
+     * page's own heading, and a lede under it — three lines saying the same
+     * thing before the first number. `hideTitle` keeps the bar (which is the
+     * navigation) and drops the repeat; the campaign's own card is the
+     * heading this screen actually needs.
+     */
+    <SocialShell title="ביצועי הקמפיין" hideTitle>
       <div className="anxp-page">
         <Card padded={false} className="anxp-card">
           <PerformanceHead
@@ -183,13 +195,25 @@ export default function CampaignStatsPage() {
               </svg>
               {t('סיכום ביצועים')}
             </h2>
-            {perf ? <PerformanceRing perf={perf} /> : <Loading />}
+            {perf ? <PerformanceRing perf={perf} onExplain={() => setExplain(true)} /> : <Loading />}
           </Card>
         </div>
 
-        <p className="anxp-note">
-          {t('הספירה היא לפי היום שאליו הפרסום תוזמן. פרסום שממתין לאישור או שעוד לא יצא אינו נספר כהצלחה ואינו נספר ככישלון, ופרסום שהושק מחדש נספר פעם אחת בלבד.')}
-        </p>
+        {/*
+          ─── 11.12.2026 · ההסבר עבר לחלונית ────────────────────────────────
+          "להעביר את טקסט ההסבר הארוך לחלונית מידע הנפתחת בלחיצה על אייקון
+           מידע." Four lines of small print under the numbers is the part of
+          a screen nobody reads and everybody scrolls past. It is one line
+          and a mark now, and the mark is also the one on the third summary
+          row — the row the explanation is about.
+        */}
+        <button type="button" className="anxp-explain" onClick={() => setExplain(true)}>
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5.5M12 7.8v.4" />
+          </svg>
+          {t('מידע על אופן חישוב הנתונים')}
+        </button>
 
         <ButtonLink href={`/social/campaigns/${id}`} variant="secondary" size="lg">
           {t('פרטי הקמפיין')}
@@ -197,6 +221,16 @@ export default function CampaignStatsPage() {
       </div>
 
       <PerformanceDaySheet day={day} onClose={closeDay} />
+      <Sheet open={explain} onClose={() => setExplain(false)} title={t('איך הנתונים נספרים')}>
+        <ul className="anxp-explainrows">
+          <li>{t('הספירה היא לפי היום שאליו הפרסום תוזמן, בשעון ישראל.')}</li>
+          <li>{t('פרסום שיצא נספר כהצלחה, ופרסום שנכשל נספר ככישלון.')}</li>
+          <li>{t('פרסום שממתין לאישור, שממתין בתור או שעובד מחזיק אותו עכשיו אינו נספר כהצלחה ואינו נספר ככישלון.')}</li>
+          <li>{t('פרסום שדולג — למשל כדי למנוע כפילות — נספר בנפרד.')}</li>
+          <li>{t('פרסום שהושק מחדש נספר פעם אחת בלבד, לפי התוצאה האחרונה שלו.')}</li>
+          <li>{t('אחוז ההצלחה מחושב מתוך הפרסומים שהתקבלה עבורם תוצאה סופית בלבד.')}</li>
+        </ul>
+      </Sheet>
     </SocialShell>
   );
 }

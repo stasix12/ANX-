@@ -460,6 +460,8 @@ export default function CampaignsPage() {
    * clock. [] both before the first read and on a database without v52.
    */
   const [postDays, setPostDays] = useState<CampaignPostDay[]>([]);
+  /** False only when the database has not been updated yet — said on screen. */
+  const [postDaysReady, setPostDaysReady] = useState(true);
 
   /* ON OPEN, ONCE. A campaign closed and reopened re-reads, because another
      device may have taken a day in between. */
@@ -470,8 +472,10 @@ export default function CampaignsPage() {
     }
     let alive = true;
     void listCampaignPostDays([postsFor.id])
-      .then((rows) => {
-        if (alive) setPostDays(rows);
+      .then((res) => {
+        if (!alive) return;
+        setPostDays(res.days);
+        setPostDaysReady(res.installed);
       })
       .catch(() => undefined);
     return () => {
@@ -1703,9 +1707,12 @@ export default function CampaignsPage() {
             and the round behaves exactly as it did before.
           */
           postDays={postDays}
+          postDaysReady={postDaysReady}
           onSetPostDay={async (postId, weekday, on) => {
             await setCampaignPostDay({ campaignId: postsFor.id, postId, weekday, on });
-            setPostDays(await listCampaignPostDays([postsFor.id]));
+            const fresh = await listCampaignPostDays([postsFor.id]);
+            setPostDays(fresh.days);
+            setPostDaysReady(fresh.installed);
             /* The assignment decides which days this post is planned for, and
                the plan is rebuilt from the round's own schedule — the same
                call the hours sheet makes. */

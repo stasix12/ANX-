@@ -59,6 +59,7 @@ export function CampaignPostsSheet({
   schedule,
   onScheduleChange,
   postDays = [],
+  postDaysReady = true,
   onSetPostDay,
   library,
   libraryTruncated = false,
@@ -104,6 +105,14 @@ export function CampaignPostsSheet({
    * that in words rather than drawing seven empty assignment strips.
    */
   postDays?: CampaignPostDay[];
+  /*
+   * FALSE ONLY WHEN THE DATABASE HAS NOT BEEN UPDATED YET.
+   *
+   * The sheet drew seven tappable chips per post and every tap failed, with
+   * the reason only in a toast — "לא נותן לסמן ימים". A screen that cannot
+   * do the thing it is offering has to say so where the offer is.
+   */
+  postDaysReady?: boolean;
   /** Resolves when the assignment really landed, or rejects with the sentence
       the owner must read — "יום זה כבר משויך לפוסט אחר בקמפיין". */
   onSetPostDay?: (postId: string, weekday: number, on: boolean) => Promise<void>;
@@ -436,7 +445,15 @@ export function CampaignPostsSheet({
               sentence that explains every locked chip below, and a rule a
               person only meets as a refusal is a rule the screen never
               taught. */}
-          {onSetPostDay && (
+          {/* THE ONE THING THE SCREEN CANNOT DO, SAID WHERE IT IS OFFERED. */}
+          {onSetPostDay && !postDaysReady && (
+            <Notice tone="warn">
+              <span dir="auto" className="text-[12px] font-bold">
+                {t('שיוך ימים לפוסטים דורש עדכון של המסד. עד שיורץ, הימים לא נשמרים והסבב מפרסם כרגיל.')}
+              </span>
+            </Notice>
+          )}
+          {onSetPostDay && postDaysReady && (
             <p dir="auto" className="flex items-center gap-2 rounded-2xl bg-ink-800 px-2.5 py-2 text-[11.5px] font-bold leading-4 text-mist-300">
               <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-brand-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 <rect x="3" y="5" width="18" height="16" rx="3" />
@@ -639,7 +656,7 @@ export function CampaignPostsSheet({
                               type="button"
                               aria-pressed={mine}
                               aria-label={`${DAY_NAMES[day]}${taken ? ` — ${t('משויך לפוסט אחר')}` : ''}`}
-                              disabled={!inRound || busy}
+                              disabled={!inRound || busy || !postDaysReady}
                               onClick={() => void pickDay(p.id, day, !mine)}
                               className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border text-[11.5px] font-extrabold transition-colors disabled:opacity-45 ${
                                 mine

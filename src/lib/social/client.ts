@@ -1882,17 +1882,27 @@ export interface CampaignPostDay {
  * assignments has none to show. Nothing about this feature can break a round
  * that is publishing today.
  */
-export async function listCampaignPostDays(campaignIds: string[]): Promise<CampaignPostDay[]> {
+export async function listCampaignPostDays(campaignIds: string[]): Promise<{ days: CampaignPostDay[]; installed: boolean }> {
   const ids = [...new Set(campaignIds.filter(Boolean))];
-  if (!ids.length) return [];
+  if (!ids.length) return { days: [], installed: true };
   const res = await db().from('social_campaign_post_days').select('campaign_id, weekday, post_id').in('campaign_id', ids);
   if (res.error) {
-    /* 42P01 — the table is not there yet. Said once in the log, never to the
-       owner as a red wall over a screen that works without it. */
-    if (/42P01|does not exist/i.test(String(res.error.message ?? ''))) return [];
+    /*
+     * ─── 11.12.2026 (ii) · "לא נותן לסמן ימים" ──────────────────────────
+     *
+     * 42P01 — the table is not there yet, because the owner has not run the
+     * update. This used to answer [] and nothing else, which is
+     * indistinguishable from "nothing is assigned": the screen drew seven
+     * tappable chips, every tap failed, and the only explanation was a toast
+     * that had to be caught in the act.
+     *
+     * `installed` is that difference, said once, so the sheet can put the
+     * sentence ON the screen instead of behind a tap.
+     */
+    if (/42P01|does not exist|schema cache/i.test(String(res.error.message ?? ''))) return { days: [], installed: false };
     throw friendlyError(res.error);
   }
-  return (res.data ?? []) as CampaignPostDay[];
+  return { days: (res.data ?? []) as CampaignPostDay[], installed: true };
 }
 
 /**
@@ -2396,10 +2406,37 @@ export async function setCampaignPostLive(input: {
     throw new Error('לפוסט הזה אין טקסט ואין תמונה. פתחו אותו, כתבו מה מתפרסם, ואז החליפו.');
   }
 
+  /*
+   * ─── 11.12.2026 · הבלעדיות עברה מ"פוסט אחד" ל"יום אחד" ─────────────────
+   *
+   *   "הוא לא נותן להפעיל את כל הפוסטים בקמפיין במקביל"
+   *
+   * ONE LIVE POST WAS NEVER THE GOAL — it was the only guard this product
+   * had against the real hazard: evaluateQueueItem de-duplicates on
+   * (post_id, target_id) alone, so two live posts of one round really can
+   * send one group two publications on one day.
+   *
+   * Day assignment is a stronger guard and a narrower one: two posts that own
+   * different weekdays cannot collide, because their weekly plans share no
+   * day (weeklyPlanFor, proved in rounds.test.ts). So the rule becomes what
+   * the brief asked for — "לא ניתן לשייך יותר מפוסט אחד לאותו יום" — and the
+   * switch stops being exclusive THE MOMENT the post being turned on owns a
+   * day of its own.
+   *
+   * A POST WITH NO DAYS STILL CLEARS THE ROUND. Without an assignment there
+   * is nothing keeping it apart from the others, and the hazard is exactly
+   * what it always was. That is also what keeps every existing campaign
+   * behaving as it does today.
+   */
+  const myDays = (await listCampaignPostDays([campaignId])).days.filter((d) => d.post_id === postId);
+  const exclusive = myDays.length === 0;
+
   /* ── 2. כל שאר הפוסטים של הסבב, ומה שממתין להם ─────────────────────── */
-  const others = unwrap<{ id: string }[]>(
-    await db().from('social_posts').select('id').eq('campaign_id', campaignId).neq('id', postId).neq('status', 'archived'),
-  ).map((r) => r.id);
+  const others = exclusive
+    ? unwrap<{ id: string }[]>(
+        await db().from('social_posts').select('id').eq('campaign_id', campaignId).neq('id', postId).neq('status', 'archived'),
+      ).map((r) => r.id)
+    : [];
 
   let waiting: {
     target_id: string;
@@ -2858,7 +2895,7 @@ export async function syncWeeklyHours(
    * is publishing right now does not change behaviour the moment v52 lands;
    * it changes when its owner gives a day to a post, and not before.
    */
-  const assigned = await listCampaignPostDays([campaignId]);
+  const assigned = (await listCampaignPostDays([campaignId])).days;
   const daysOf = new Map<string, number[]>();
   for (const a of assigned) {
     const list = daysOf.get(a.post_id) ?? [];
@@ -3045,7 +3082,7 @@ export async function setCampaignRepeat(
    * assignments, re-arming the daily repeat would hand every post the whole
    * week back and quietly undo every assignment the owner made.
    */
-  const assignedRepeat = await listCampaignPostDays([campaign.id]);
+  const assignedRepeat = (await listCampaignPostDays([campaign.id])).days;
   const repeatDaysOf = new Map<string, number[]>();
   for (const a of assignedRepeat) {
     const list = repeatDaysOf.get(a.post_id) ?? [];

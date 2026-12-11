@@ -2510,4 +2510,4 @@ export const WORKER_VERSION = '4.93.0';
  * מנגנון הפרסום עצמו לא נגעתי בו: אין שינוי ב-rules.ts, במרווחים, בתקרות,
  * בהשהיות או בניסיונות החוזרים. 4.93.0 עדיין לא שוחררה.
  */
-export const WORKER_FINGERPRINT = '71520c3c23b53521';
+export const WORKER_FINGERPRINT = 'c5ac160ed64efb45';

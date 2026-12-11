@@ -1848,7 +1848,8 @@ export interface CampaignPostSummary {
  *    לאותו יום באותו קמפיין." — 11.12.2026
  *
  * THE RULE LIVES IN THE DATABASE, NOT HERE. social_campaign_post_days has
- * (campaign_id, weekday) as its PRIMARY KEY (supabase/social-schema-v52.sql),
+ * (campaign_id, weekday) as its PRIMARY KEY (supabase/social-latest.sql, and
+ * the migration beside it),
  * so a second post on a taken day is refused by Postgres itself. That matters
  * because there is no server between this file and the database: every
  * campaign write in this product goes straight from the browser to Supabase
@@ -1932,7 +1933,11 @@ export async function setCampaignPostDay(input: {
 
   const message = String(res.error.message ?? '');
   if (/42P01|does not exist/i.test(message)) {
-    throw new Error('שיוך ימים לפוסטים דורש את עדכון המסד v52. הריצו אותו ונסו שוב.');
+    /* ONE FILE, NEVER A VERSION NUMBER. unit.test.ts holds every screen to
+       that: the owner runs supabase/social-latest.sql, which carries every
+       migration, and a sentence naming "v52" sends him to a file he was
+       never told to look for. */
+    throw new Error('שיוך ימים לפוסטים דורש עדכון של המסד. הריצו את קובץ העדכון של המערכת ונסו שוב.');
   }
   /* 23505 — somebody already holds the day. WHO is a second read, taken only
      now, because on the ordinary path it is a query nobody needs. */

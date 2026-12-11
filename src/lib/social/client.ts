@@ -5,8 +5,8 @@ import { campaignState, type CampaignQueueRow, type CampaignState } from './camp
 import { detectCity } from './cities';
 import { COVERAGE_PER_DAY_DEFAULT, clampCoveragePerDay } from './coverage';
 import { cycleTick, type PublishCycle } from './publish-cycle';
-import { addDaysISO, counted, startOfZonedDay, zonedDateISO, zonedHM, zonedToUtc } from './time';
-import { DEFAULT_CAMPAIGN_REPEAT, MAX_GAP_SECONDS, MIN_GAP_SECONDS, MIN_REPEAT_HOURS, gapMinutesFor, dayRelativeHe, repeatWindowSentence, gapChoiceLabel, readRounds, readSchedule, readRepeat, repeatColumns, roundsColumn, roundsWindowFix, weeklyPlanFor, type RoundsVerdict, type CampaignRepeat, type CampaignRound, type CampaignSchedule, type RoundFields, type ScheduleFields } from './campaign-schedule';
+import { addDaysISO, counted, startOfZonedDay, zonedDateISO, zonedHM, zonedToUtc, zonedWeekday } from './time';
+import { DEFAULT_CAMPAIGN_REPEAT, MAX_GAP_SECONDS, MIN_GAP_SECONDS, MIN_REPEAT_HOURS, gapMinutesFor, dayRelativeHe, repeatWindowSentence, gapChoiceLabel, readRounds, readSchedule, readRepeat, repeatColumns, roundsColumn, roundStarts, roundsWindowFix, weeklyPlanFor, type RoundsVerdict, type CampaignRepeat, type CampaignRound, type CampaignSchedule, type RoundFields, type ScheduleFields } from './campaign-schedule';
 import { projectQueue, roundAnchor, spacingFrom, windowedCascade, type AccountSpacing, type CampaignGate } from './projection';
 import { JOINED_QUERY, normalizeQuery } from './discovery';
 import type { JoinProgress } from './join-run';
@@ -5414,10 +5414,94 @@ export async function runCovers(campaignIds: string[]): Promise<Record<string, M
   const missing = campaignIds.filter((id) => !out[id]);
   if (!missing.length) return out;
 
+  /*
+   * ─── 11.12.2026 (ii) · הסבב שבין סבביו, ובו יום לכל פוסט ───────────────
+   *
+   *   "התמונה בעמוד הראשי לא מסונכרנת את התמונה של הפוסט הקרוב שאמור לצאת."
+   *
+   * The queue is empty because today's round is DONE — the planner writes to
+   * the end of today and no further, so an empty queue on a running campaign
+   * means today is spent. The card beside this picture already says it: "הסבב
+   * הבא ייפתח מחר (שבת)". What goes out then is the post that owns that
+   * weekday, and until now the picture was whichever post happened to be
+   * edited last.
+   *
+   * FROM TOMORROW, NOT FROM TODAY, for that same reason: today has no row
+   * left to publish. The scan walks the next seven days in Asia/Jerusalem —
+   * calendar days through addDaysISO, never a milliseconds subtraction, so
+   * the two Israeli clock changes cannot move the edge — and stops at the
+   * first day the round is open on that also has a post assigned.
+   */
+  const assignedFor = await listCampaignPostDays(missing);
+  if (assignedFor.installed && assignedFor.days.length) {
+    const rows = unwrap<(ScheduleFields & { id: string })[]>(
+      await db().from('social_campaigns').select('id, schedule_enabled, schedule_days, schedule_start, schedule_gap_minutes, schedule_gap_seconds').in('id', missing),
+    );
+    const owner = new Map<string, string>();
+    for (const a of assignedFor.days) owner.set(`${a.campaign_id}:${a.weekday}`, a.post_id);
+
+    const now = new Date();
+    const today = zonedDateISO(now);
+    const nowHM = zonedHM(now);
+    const wanted = new Map<string, string>();
+    for (const row of rows) {
+      const schedule = readSchedule(row);
+      /* The days the SCREEN shows: a campaign that publishes every day stores
+         the flag down and leaves its day list inert. */
+      const open = new Set(schedule.enabled ? schedule.days : [0, 1, 2, 3, 4, 5, 6]);
+
+      /*
+       * WHERE THE SCAN STARTS, and it is not always tomorrow. plan.ts plans to
+       * `endOfPlanningDay` — one millisecond before midnight in
+       * Asia/Jerusalem — so the queue NEVER holds tomorrow's rows. An empty
+       * queue therefore means one of two different things, and they have
+       * different answers:
+       *
+       *   · today's occasions have all been published. Today is spent and the
+       *     next picture is tomorrow's (the owner's own case: "הסבב הושלם",
+       *     "הסבב הבא ייפתח מחר (שבת)").
+       *   · today was never planned — the PC was off, or the first pass of the
+       *     day has not run yet. Today's occasion is still ahead, and today is
+       *     the honest answer.
+       *
+       * The two are told apart by the clock, not by a flag: if a start hour of
+       * today is still in the future and the queue is empty, nothing was
+       * planned for it. Once the planner has run, a future occasion of today is
+       * an OPEN queue row and the read above already found it — so this branch
+       * cannot steal a day from a round that is working.
+       */
+      const startsToday = open.has(zonedWeekday(now)) && roundStarts(schedule, []).some((hm) => hm > nowHM);
+      for (let ahead = startsToday ? 0 : 1; ahead <= 7; ahead += 1) {
+        const day = new Date(`${addDaysISO(today, ahead)}T12:00:00Z`).getUTCDay();
+        if (!open.has(day)) continue;
+        const postId = owner.get(`${row.id}:${day}`);
+        if (postId) wanted.set(row.id, postId);
+        /* STOP AT THE FIRST OPEN DAY EITHER WAY. A day the round runs on with
+           no post assigned publishes nothing — it is not "skip to the next
+           one", it is the answer. */
+        break;
+      }
+    }
+
+    if (wanted.size) {
+      const media = unwrap<{ id: string; media?: MediaItem[] }[]>(
+        await db().from('social_posts').select('id, media').in('id', [...new Set(wanted.values())]),
+      );
+      const byPost = new Map(media.map((m) => [m.id, m.media]));
+      for (const [campaignId, postId] of wanted) {
+        const m = byPost.get(postId);
+        if (m?.length) out[campaignId] = m;
+      }
+    }
+  }
+
+  const stillMissing = campaignIds.filter((id) => !out[id]);
+  if (!stillMissing.length) return out;
+
   const { data } = await db()
     .from('social_posts')
     .select('campaign_id, media, status')
-    .in('campaign_id', missing)
+    .in('campaign_id', stillMissing)
     .neq('status', 'archived')
     /* THE LIVE POST FIRST. With nothing in the queue, "what goes out next" is
        the post that is switched on; `updated_at` only decides between two

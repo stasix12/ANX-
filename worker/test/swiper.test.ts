@@ -109,6 +109,42 @@ is(/runCovers\(ids\)/.test(page), 'the covers come from one bulk read');
   /* AND THE ROUND BETWEEN ITS ROUNDS still shows something. */
   is(/const missing = campaignIds\.filter/.test(covers), 'a round with nothing waiting falls back rather than showing an empty tile');
   is(/\.order\('status', \{ ascending: false \}\)/.test(covers), 'and the fallback prefers the post that is switched ON — ready sorts after draft');
+
+  /*
+   * ─── 11.12.2026 (ii) · ובין סבב לסבב, היום של מחר ───────────────
+   *
+   *   "התמונה בעמוד הראשי לא מסונכרנת את התמונה של הפוסט הקרוב
+   *    שאמור לצאת זה מבלבל לא סידרת את זה."
+   *
+   * The queue read above is right whenever there IS a queue, and on his
+   * screen there was not: the round had finished for the day and the card
+   * beside the picture already said the next one opens tomorrow. plan.ts
+   * plans no further than `endOfPlanningDay`, so tomorrow is never in the
+   * queue — and the live-post fallback, which knows nothing of weekdays,
+   * showed the post assigned to א׳ on the eve of a ש׳.
+   *
+   * Between the two there is now the only thing that actually answers "what
+   * goes out next": the day-to-post assignment, scanned forward.
+   */
+  is(/listCampaignPostDays\(missing\)/.test(covers), 'with nothing in the queue, the day-to-post assignment is asked next — before any guess about which post was edited last');
+  is(/assignedFor\.installed/.test(covers), 'and a database that has not been updated yet skips the scan instead of throwing');
+  is(/owner\.set\(`\$\{a\.campaign_id\}:\$\{a\.weekday\}`/.test(covers), 'the assignment is keyed by campaign AND weekday, so two rounds on the same day do not collide');
+  is(/addDaysISO\(today, ahead\)/.test(covers), 'the scan walks CALENDAR days in Asia/Jerusalem — not a 24-hour subtraction that the two Israeli clock changes would shift');
+  is(/const startsToday = /.test(covers) && /ahead = startsToday \? 0 : 1/.test(covers), 'it starts at TOMORROW once today is spent, and at today only while a start hour of today is still ahead — the PC-was-off case');
+  is(/roundStarts\(schedule, \[\]\)\.some\(\(hm\) => hm > nowHM\)/.test(covers), 'and "still ahead" is read off the round’s own start hours, not assumed');
+  is(/schedule\.enabled \? schedule\.days : \[0, 1, 2, 3, 4, 5, 6\]/.test(covers), 'a round that publishes every day stores its flag down and an inert day list — the scan reads the seven days the screen shows');
+  /* A DAY WITH NO POST IS AN ANSWER, not a day to skip. The rule the owner
+     set is that the publisher takes the post assigned to that day and
+     publishes nothing if there is none — so the next open day showing no
+     picture is the truth, and scanning past it would be a promise the
+     worker will not keep. */
+  const scan = covers.slice(covers.indexOf('for (let ahead'));
+  is(/if \(postId\) wanted\.set\(row\.id, postId\);\s*(\/\*[\s\S]*?\*\/\s*)?break;/.test(scan), 'the first open day ends the scan whether or not it has a post — an open day with no post publishes nothing');
+  /* AND THE OLD FALLBACK IS LAST, not replaced: a round with no assignments
+     at all is every round that existed before the day chips, and it keeps
+     the picture it had. */
+  is(/const stillMissing = campaignIds\.filter\(\(id\) => !out\[id\]\)/.test(covers), 'only the rounds the scan could not answer reach the live-post fallback');
+  is(covers.indexOf('listCampaignPostDays(missing)') < covers.indexOf('const stillMissing'), 'and the assignment is consulted BEFORE it, not after');
 }
 is(!/runCoverMedia\(/.test(page), 'and not one request per card');
 

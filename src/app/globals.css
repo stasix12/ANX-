@@ -4548,11 +4548,12 @@ html[dir='ltr'] .anx-ru-rows {
   place-items: center;
   width: 40px;
   height: 40px;
-  /* A 40px target around a 16px mark, pulled back into the row's own box so
-     the row does not grow to fit it. Logical, because the mark sits at the
-     END of the line and that end is the left on this screen. */
+  /* A 40px target around a 16px mark. It is pulled back VERTICALLY so the
+     row does not grow to fit it — and not sideways: a negative inline margin
+     hangs the button 8px outside the row's own box, which at 360px is an
+     overflow of exactly that, and campaign-stats.test.ts reads it as a cut
+     label (198 < 206). The row has the width without it. */
   margin-block: -9px;
-  margin-inline-end: -8px;
   border-radius: 999px;
   color: var(--color-mist-500);
 }

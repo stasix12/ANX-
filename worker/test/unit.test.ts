@@ -3171,7 +3171,22 @@ const scenario: { step: string; line: string }[] = [];
    * sub-line, which is what keeps a publication waiting for a person from
    * disappearing off this row entirely.
    */
-  pin('dashboard needs-you count', dash, '`${summary.needsHuman} דורשים אתכם`');
+  /*
+   * RE-POINTED AGAIN, 12.12.2026, AND THE RULE IS STILL UNCHANGED.
+   *
+   *   "שיקרה נתונים רק של מה שדורש טיפול שלי מאותו יום פרסום ולא כמו שיש
+   *    מלפני חודש חודשיים."
+   *
+   * הספירה צומצמה ליום אחד — 396 שורות על המסד החי, הישנה מ-30.09, ואחת
+   * מהיום. מה שלא השתנה הוא מה שנעוץ כאן: הדשבורד עדיין לא גוזר בעצמו מי
+   * ממתין לאדם. countNeedsHumanSince קוראת את NEEDS_HUMAN_STATUSES מ-status.ts,
+   * אותה רשימה בדיוק שהסיווג בנוי ממנה, ולכן הסיווג נשאר אחד. מה שהוסף הוא
+   * חלון זמן, לא רשימת סטטוסים שנייה — והנעיצה השנייה למטה אוכפת את זה.
+   */
+  pin('dashboard needs-you count', dash, '`${data.needsHumanToday} דורשים אתכם`');
+  pin('and the day-scoped count still reads the one classification',
+      readFileSync('src/lib/social/client.ts', 'utf8'),
+      ".in('status', NEEDS_HUMAN_STATUSES as unknown as string[])");
   /*
    * AND THE TILE IS NOW THE ONLY PLACE IT IS SAID — "תמחק את ההתראות
    * הכתומות האלה זה סתם מלחיץ".
@@ -3187,7 +3202,7 @@ const scenario: { step: string; line: string }[] = [];
    * The sub-line pinned above is what carries the fact now, which is why that
    * pin matters more than it did.
    */
-  pin('dashboard needs-you is the tile only', dash, '`${summary.needsHuman} דורשים אתכם`');
+  pin('dashboard needs-you is the tile only', dash, '`${data.needsHumanToday} דורשים אתכם`');
   /*
    * The cap is never printed as a total — and the rule got STRONGER when this
    * card became a window on the next 24 hours rather than the whole queue.

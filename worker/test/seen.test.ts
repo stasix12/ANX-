@@ -85,8 +85,10 @@ const page = readFileSync(new URL('../../src/app/social/page.tsx', import.meta.u
 
 /* ───────────────── and the facts, which did not move ───────────────────── */
 {
+  /* 12.12.2026 · הספירה צומצמה לאותו יום פרסום לבקשת הבעלים. העובדה
+     שנשמרת כאן היא שהשורות האלה עדיין נספרות על האריח ולא נעלמו מהמסך. */
   is(
-    page.includes('`${summary.needsHuman} דורשים אתכם`'),
+    page.includes('`${data.needsHumanToday} דורשים אתכם`'),
     'the rows waiting on a person still carry their count on the "ממתינים היום" tile — the warning went, the fact did not',
   );
   is(
@@ -103,8 +105,10 @@ const page = readFileSync(new URL('../../src/app/social/page.tsx', import.meta.u
    * So each count now opens the rows it is counting — the sub-line and the
    * tap agree, which is more than the bar ever managed.
    */
+  /* ומאז 12.12 גם עם חלון היום, כי המספר שמעליו נספר ליום אחד — זה בדיוק
+     מה שהכלל הזה דורש: שהספירה והלחיצה יסכימו. */
   is(
-    page.includes("summary.needsHuman\n                    ? '/social/history?status=needs_attention'"),
+    page.includes("data.needsHumanToday\n                    ? '/social/history?status=needs_attention&range=1'"),
     'and the column opens those rows when its sub-line is about them',
   );
   is(

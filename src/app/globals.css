@@ -1612,17 +1612,6 @@
   --glow-publish: color-mix(in oklab, #ffffff 60%, transparent);
 
   /*
-   * ─── 12.12.2026 · קוביית "פוסט חדש" בפעולות מהירות ────────────────────
-   *
-   * רפרנס מחייב מהבעלים: פנים ירוק כהה עם מסגרת ירוקה מרומזת ואייקון מנטה,
-   * במקום המילוי הירוק המלא. נדגם מהתמונה שלו: פנים #174b40, מסגרת #3d997e,
-   * אייקון #89dfc0. שלושתם נגזרים כאן מטוקני success — לא מהקסים קשיחים —
-   * ולכן המצב הבהיר פותר אותם לבדו ברשומה המקבילה למטה.
-   */
-  --quick-face: color-mix(in oklab, var(--color-success-500) 20%, var(--color-ink-900));
-  --quick-face-hi: color-mix(in oklab, var(--color-success-500) 26%, var(--color-ink-900));
-  --quick-edge: color-mix(in oklab, var(--color-success-400) 42%, var(--color-ink-700));
-  --quick-icon: color-mix(in oklab, var(--color-success-300) 70%, var(--color-mist-100));
 
   /*
    * RADIUS, as three values rather than a dozen. Unchanged by the swap: the
@@ -1874,11 +1863,6 @@ html[data-social-mode='light'] .social-theme {
      what reads here. */
   --glow-publish: color-mix(in oklab, var(--color-success-500) 55%, transparent);
 
-  /* התאומה הבהירה: אותו יחס, על קרקע בהירה. */
-  --quick-face: color-mix(in oklab, var(--color-success-500) 13%, #ffffff);
-  --quick-face-hi: color-mix(in oklab, var(--color-success-500) 19%, #ffffff);
-  --quick-edge: color-mix(in oklab, var(--color-success-500) 48%, var(--color-ink-700));
-  --quick-icon: var(--color-success-500);
   --shadow-contact: color-mix(in oklab, var(--color-shadow) 3%, transparent);
   --shadow-ambient: color-mix(in oklab, var(--color-shadow) 6%, transparent);
   --shadow-lift: color-mix(in oklab, var(--color-shadow) 6%, transparent);

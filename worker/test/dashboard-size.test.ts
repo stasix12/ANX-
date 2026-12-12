@@ -144,23 +144,7 @@ async function main(): Promise<void> {
    * produced which number — a ceiling tuned to pass on one machine is how this
    * file came to be red on another.
    */
-  /*
-   * ─── RE-BASED 12.12.2026 · כרטיס "פעולות מהירות" ───────────────
-   *
-   * רפרנס מחייב מהבעלים: שתי הפעולות עברו מצמד כפתורים חשוף
-   * לכרטיס עם כותרת, והאייקון עלה לשורה משלו. זה גובה שהוא
-   * ביקש, לא ריפוד שחזר: הכרטיס נמדד מהתמונה שלו (1097×473 פיקסל,
-   * יחס 0.431) ונבנה לאותו יחס — כ-141px ברוחב 360, מול כ-64 שהזוג
-   * החשוף תפס. הפרש של כ-77px הוא הצורה עצמה.
-   *
-   * נמדד כאן, על chromium המקומי (/opt/pw-browsers/chromium):
-   * 861 / 874 / 886 ב-360 / 390 / 430. התקרות למטה הן המספרים האלה
-   * פלוס אותה מרווחת ~4% — שגדולה ביותר מה-15px ששתי המכונות
-   * חולקות על מדידת עברית, כמתועד למעלה.
-   *
-   * מה שלא שונה: הכלל. ריפוד שיוחזר למקום עדיין מפיל את הסויטה.
-   */
-  const CEILING: Record<number, number> = { 360: 896, 390: 909, 430: 922 };
+  const CEILING: Record<number, number> = { 360: 784, 390: 798, 430: 810 };
 
   for (const width of [360, 390, 430]) {
     const view = await browser.newPage({ viewport: { width, height: 1800 }, deviceScaleFactor: 1 });

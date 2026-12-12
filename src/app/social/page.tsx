@@ -73,7 +73,7 @@ import { stampText } from '@/components/social/DateTime';
 import type { FlowRow } from '@/components/social/LiveFlow';
 import { QUEUE_STEP_LABEL, type ActivityEntry, type BrowserSettings, type Campaign, type ControlSettings, type LimitsSettings, type MediaItem, type PaceId, type QueueStatus, type QueueStep } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
-import { AlertTriangleIcon, BoltIcon, MessageIcon, PauseIcon, PencilIcon, PlayIcon, PlusIcon, RepeatIcon, SendIcon, TrashIcon, UsersIcon } from '@/components/icons';
+import { AlertTriangleIcon, MessageIcon, PauseIcon, PlayIcon, PlusIcon, RepeatIcon, SendIcon, TrashIcon, UsersIcon } from '@/components/icons';
 
 /**
  * How many upcoming rows the timeline reads. The card's subtitle prints the
@@ -1990,61 +1990,34 @@ export default function SocialDashboard() {
             SocialShell (see `paused=` below), so the two cannot disagree the
             way two independent polls would.
           */}
-          {/*
-            ─── 12.12.2026 · "פעולות מהירות" — רפרנס מחייב מהבעלים ──────────
-
-            שתי הקוביות עברו מצמד חשוף לכרטיס עם כותרת. מה שהשתנה הוא הצורה:
-            האייקון עלה לשורה משלו ובמסגרת, הכיתוב התמרכז, וההסבר התקצר
-            לשתי מילים. מה שלא השתנה: אותן שתי פעולות, אותו סדר, אותה
-            התנהגות, ואותה הבטחה — ירוק מוביל לפרסום, כחול עוצר אותו.
-
-            הירוק כאן מרומז ולא מלא (publishTile), וזה עדיין ירוק: שלושת
-            הטוקנים שלו נגזרים מ-success, ולכן המשמעות "זה מה שמפרסם" נשמרת
-            והמצב הבהיר פותר את עצמו. כשהמערכת מושהית הקובייה מאבדת את
-            הירוק לגמרי, בדיוק כמו קודם — אין להבטיח פרסום בצבע כשהתוכנה
-            לא תפרסם.
-          */}
-          <Card className="p-3">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-extrabold leading-5 text-mist-300">פעולות מהירות</h2>
-              <BoltIcon aria-hidden className="h-[18px] w-[18px] shrink-0 text-brand-400" />
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
-              <ButtonLink
-                href="/social/posts/new"
-                size="lg"
-                variant={data.control.paused ? 'secondary' : 'publishTile'}
-                className="flex-col gap-1 !py-2.5"
-              >
-                <span
-                  className={`inline-flex h-7 w-7 items-center justify-center rounded-[9px] border-2 border-current ${
-                    data.control.paused ? 'text-brand-400' : 'text-[var(--quick-icon)]'
-                  }`}
-                >
-                  <PencilIcon aria-hidden className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[16px] font-extrabold leading-5">פוסט חדש</span>
-                <span className="text-[11px] font-semibold leading-[14px] text-mist-500">יצירה ותזמון</span>
-              </ButtonLink>
-              <Button
-                size="lg"
-                variant={data.control.paused ? 'primary' : 'secondary'}
-                busy={busy === 'pause-all' || busy === 'resume'}
-                className="flex-col gap-1 !py-2.5"
-                onClick={() =>
-                  data.control.paused
-                    ? act('resume', () => setPaused(false), 'הפרסום חודש.')
-                    : act('pause-all', () => setPaused(true), 'הפרסום הושהה. התור נשמר.')
-                }
-              >
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-current">
-                  {data.control.paused ? <PlayIcon aria-hidden className="h-3.5 w-3.5" /> : <PauseIcon aria-hidden className="h-3.5 w-3.5" />}
-                </span>
-                <span className="text-[16px] font-extrabold leading-5">{data.control.paused ? 'הפעל פרסום' : 'השהה פרסום'}</span>
-                <span className="text-[11px] font-semibold leading-[14px] text-mist-500">{data.control.paused ? 'חידוש התור' : 'עצירה זמנית'}</span>
-              </Button>
-            </div>
-          </Card>
+          <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
+            <ButtonLink href="/social/posts/new" size="lg" variant={data.control.paused ? 'secondary' : 'primary'} className="flex-col !items-start gap-0 !py-2">
+              <span className="flex items-center gap-1.5 text-[15px] font-extrabold leading-5">
+                <PlusIcon aria-hidden className="h-4 w-4" />
+                פוסט חדש
+              </span>
+              <span className="text-[11px] font-semibold leading-[15px] opacity-80">צור ותזמן פוסט לקבוצות</span>
+            </ButtonLink>
+            <Button
+              size="lg"
+              variant={data.control.paused ? 'primary' : 'secondary'}
+              busy={busy === 'pause-all' || busy === 'resume'}
+              className="flex-col !items-start gap-0 !py-2"
+              onClick={() =>
+                data.control.paused
+                  ? act('resume', () => setPaused(false), 'הפרסום חודש.')
+                  : act('pause-all', () => setPaused(true), 'הפרסום הושהה. התור נשמר.')
+              }
+            >
+              <span className="flex items-center gap-1.5 text-[15px] font-extrabold leading-5">
+                {data.control.paused ? <PlayIcon aria-hidden className="h-4 w-4" /> : <PauseIcon aria-hidden className="h-4 w-4" />}
+                {data.control.paused ? 'הפעל פרסום' : 'השהה פרסום'}
+              </span>
+              <span className="text-[11px] font-semibold leading-[15px] opacity-80">
+                {data.control.paused ? 'המשך את התור מהמקום שנעצר' : 'עצור זמנית את המערכת'}
+              </span>
+            </Button>
+          </div>
 
           {/*
             1 — HOW MANY, AND IT COMES FIRST NOW.

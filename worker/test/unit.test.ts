@@ -3121,6 +3121,37 @@ const scenario: { step: string; line: string }[] = [];
    */
   pin('the reset chip says it is not today-scoped', dash, "label: 'אפס הכל'");
   /*
+   * ─── 12.12.2026 · והאיפוס שוכח גם את התוכנית ───────────────
+   *
+   *   "עשיתי איפוס ... החזרתי שוב את הקמפיין, אמורים לצאת 40
+   *    פוסטים — למה בממתינים הוא מראה 0?"
+   *
+   * Because the reset wrote to one table. The rows went to 'skipped' and
+   * social_schedules.planned_until — "this schedule is laid out to here" —
+   * stayed stamped at the end of today, so plan.ts's `plannedAhead` was true
+   * and the emptied queue could not refill until tomorrow. Nothing on the
+   * switch-off-and-on path clears it either.
+   *
+   * The clear comes BEFORE the cancel: a failure then destroys nothing and
+   * says so, instead of emptying his queue and leaving it unable to refill
+   * while the screen reports success.
+   *
+   * ACTIVE ONLY — a 'now'/'once'/'drip' schedule is retired the moment it is
+   * laid out and carries the stamp for that reason; clearing it would re-plan
+   * a round that has already gone out.
+   */
+  const resetSrc = readFileSync(new URL('../../src/lib/social/client.ts', import.meta.url), 'utf8');
+  pin('the reset clears the planner stamp too', resetSrc, "update({ planned_until: null })");
+  pin('and only on schedules that are still live', resetSrc, ".in('id', schedules).eq('active', true)");
+  {
+    const fn = resetSrc.slice(resetSrc.indexOf('export async function cancelAllScheduled'));
+    const body = fn.slice(0, fn.indexOf('\n}\n'));
+    assert.ok(
+      body.indexOf('planned_until') < body.indexOf("skip_reason: 'בוטל"),
+      'והוא נמחק לפני הביטול — כשל שם לא משאיר תור מרוקן שלא יכול להתמלא',
+    );
+  }
+  /*
    * RE-POINTED. needsHuman no longer has a tile of its own — it read 0 on
    * every screenshot the owner sent, and a tile that is always zero teaches
    * people to stop reading the row, so its place went to the comments. The

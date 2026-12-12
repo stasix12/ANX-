@@ -5874,6 +5874,59 @@ export async function markManualPublished(id: string, permalink: string): Promis
 }
 
 export async function cancelAllScheduled(): Promise<number> {
+  /*
+   * ─── 12.12.2026 · והאיפוס חייב לשכוח גם את התוכנית ──────────
+   *
+   *   "עשיתי איפוס למעלה איפה שמראה 0, אחרי זה החזרתי שוב את הקמפיין,
+   *    אמורים לצאת 40 פוסטים — למה בממתינים הוא מראה 0?"
+   *
+   * Because this function wrote to ONE table. The rows went to 'skipped' and
+   * `social_schedules.planned_until` — the stamp that says "this schedule is
+   * already laid out to here" — was left exactly as the last successful pass
+   * wrote it: the end of today, in Asia/Jerusalem.
+   *
+   * plan.ts then does what it is supposed to do:
+   *     const plannedAhead = Boolean(schedule.planned_until)
+   *                       && new Date(schedule.planned_until) > now;
+   * — true, so the occasion is already planned, so nothing is written. The
+   * queue the owner just emptied cannot refill until tomorrow, and nothing on
+   * any screen says why. Switching the campaign off and on does not help:
+   * nothing on that path clears the stamp either, and the one function that
+   * does clear it (revivePlanFailures, plan.ts) is deliberately narrow — it
+   * wants a RETIRED schedule that failed to plan in the last week.
+   *
+   * So the stamp is cleared here, for the schedules whose rows this call just
+   * cancelled. "אפס הכל" now means what it says: forget today's plan, not
+   * delete today's rows and go on pretending they exist.
+   *
+   * BEFORE THE CANCEL, NOT AFTER. If this write fails, nothing has been
+   * destroyed and the owner gets an honest error; the other order would
+   * cancel his queue and then leave it unable to refill, with the screen
+   * reporting success.
+   *
+   * ACTIVE SCHEDULES ONLY. A 'now', 'once' or 'drip' schedule is retired the
+   * moment plan.ts has laid it out, and it carries a `planned_until` for that
+   * reason — clearing it would re-plan a round that has already gone out, at
+   * new instants, to the same groups. plan.ts's own revive carries that
+   * warning in its docstring; this is the same rule.
+   *
+   * AND IT CANNOT DOUBLE-POST. occupiedSlots() counts 'published' rows as
+   * holding their slot, and the repeat guard in rules.ts refuses the same
+   * post to the same group inside the account's floor. Re-planning offers
+   * the round again; it does not re-publish what already went out.
+   */
+  const waiting = unwrap<{ schedule_id: string | null }[]>(
+    await db()
+      .from('social_queue')
+      .select('schedule_id')
+      .neq('step', MAYBE_LIVE_STEP)
+      .in('status', CANCELLABLE),
+  );
+  const schedules = [...new Set(waiting.map((r) => r.schedule_id).filter((id): id is string => Boolean(id)))];
+  if (schedules.length) {
+    unwrap(await db().from('social_schedules').update({ planned_until: null }).in('id', schedules).eq('active', true));
+  }
+
   const rows = unwrap<{ id: string }[]>(
     await db()
       .from('social_queue')

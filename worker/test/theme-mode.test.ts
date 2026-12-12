@@ -259,6 +259,36 @@ ok(
   );
 }
 
+/* ── 4c. a literal inside a .social-theme rule needs a light twin ───────
+ *
+ * While every `.social-theme` rule was written in TOKENS, the light mode
+ * needed almost no rules of its own: the same names re-resolved and the
+ * component came out the light palette by itself. That stops the moment a
+ * rule holds a literal — and .grad-hero now does, because its stops are the
+ * dark page's sampled colours, which exist only in the dark. The band went
+ * out teal on a white card for exactly one build, and only a rendered
+ * screenshot showed it.
+ *
+ * So: any `.social-theme` rule that paints a background-image from literal
+ * hexes must have a `html[data-social-mode='light']` rule for the same
+ * selector. A token-only rule needs nothing and is left alone.
+ */
+{
+  const seen: string[] = [];
+  for (const m of css.matchAll(/\n(\.social-theme [^{\n]*)\{([^}]*)\}/g)) {
+    const selector = m[1].trim();
+    const body = m[2];
+    if (!/background-image:[^;]*#[0-9a-f]{6}/i.test(body)) continue;
+    seen.push(selector);
+    ok(
+      css.includes(`html[data-social-mode='light'] ${selector} {`),
+      `${selector} paints a literal colour, so the light mode inherits the dark one — give it a html[data-social-mode='light'] rule`,
+    );
+  }
+  /* Asserted so a renamed class cannot make this guard silently cover nothing. */
+  ok(seen.length >= 1, 'no .social-theme rule paints a literal background-image — if that is deliberate, this check has nothing left to guard');
+}
+
 /* ── 5. the boot script and the store write the same three things ──────────
  *
  * The script runs before any bundle and therefore cannot import the store, so

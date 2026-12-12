@@ -1951,16 +1951,55 @@ body:has(.social-theme) .site-backdrop {
   background-image: linear-gradient(135deg, var(--color-brand-700) 0%, var(--color-brand-600) 100%);
 }
 
-/* The deeper one, for a full-width feature area. */
+/*
+ * The deeper one, for a full-width feature area.
+ *
+ * ─── 12.12.2026 · במשפחת הרקע, לא בכחול הכפתורים ──────────────
+ *
+ *   "את הצבע הכחול איפה שהתמונה תתאים אותו לצבעים של הרקעים
+ *    אם הגרדיאנט." · IMG_4914
+ *
+ * This band is the strip the campaign's photograph sits on, and it was the
+ * BUTTON blue — the brand fill family, 700 → 600 → 500 — which on the muted
+ * sampled ground reads as a royal slab dropped onto somebody else's page.
+ *
+ * The three stops are the PAGE's own colours now, lifted far enough to read
+ * as a raised band on the card under it: #224159 → #1B3F53 → #1C4742, the
+ * right-hand ramp of the background, each taken a step toward white. It
+ * travels blue to teal exactly as the page behind it does, so the strip
+ * belongs to the screen instead of interrupting it.
+ *
+ * MEASURED, both ways that matter. White on the three stops reads
+ * 10.04 / 9.52 / 8.62, so the campaign name, the figures and the ring are
+ * well clear of AA; and against the card it sits on (#142833) the stops read
+ * 1.51 / 1.60 / 1.76 — a rise an eye follows without a colour that shouts.
+ * The brand blue stays where a brand blue belongs: .grad-primary above, on
+ * the buttons.
+ */
 .social-theme .grad-hero {
-  /* EVERY STOP IS MEASURED AGAINST THE WHITE TEXT ON IT, because
-     contrast.test.ts measures tokens and cannot see a gradient stop. Dark
-     mode runs the fill family 700 → 600 → 500: white reads 10.60 / 8.15 /
-     6.18. The light mode's own three stops are measured in its rule below
-     (11.11 / 6.24 / 5.17), which is the ramp this line used to hold. */
-  background-image: linear-gradient(135deg, var(--color-brand-700) 0%, var(--color-brand-600) 50%, var(--color-brand-500) 100%);
+  background-image: linear-gradient(135deg, #24455f 0%, #1f4a60 50%, #1d5450 100%);
   box-shadow: 0 16px 40px var(--shadow-cast);
 }
+
+html[data-social-mode='light'] .social-theme .grad-hero {
+  background-image: linear-gradient(135deg, var(--color-brand-700) 0%, var(--color-brand-500) 50%, var(--color-brand-300) 100%);
+}
+
+/*
+ * AND THE LIGHT MODE KEEPS ITS OWN RAMP, WHICH NOW HAS TO BE SAID OUT LOUD.
+ *
+ * While the rule above was written in tokens, the light mode needed no rule
+ * of its own: the same three token names re-resolved to the light palette and
+ * the band came out the light theme's blue by itself. The stops above are
+ * literals — they are the PAGE's sampled colours, which exist only in the
+ * dark — so the moment they went in, the light mode inherited a dark teal
+ * band on a white card. Caught by measuring the rendered band in both modes,
+ * which is the only place it shows.
+ *
+ * These three are the ramp it had: brand-700 → brand-500 → brand-300, white
+ * on them 11.11 / 6.24 / 5.17.
+ */
+
 
 /* No grey tap-flash on iOS — the scale dip below is the feedback. 150ms and
    a single easing, so a press, a colour change and a nav pill all settle on

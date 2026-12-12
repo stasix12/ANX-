@@ -123,7 +123,41 @@ const card = src('src/components/social/CampaignCard.tsx');
    */
   is(/const myDays = \(await listCampaignPostDays\(\[campaignId\]\)\)\.days\.filter/.test(body), 'המתג קורא את הימים של הפוסט שמדליקים');
   is(/const exclusive = myDays\.length === 0;/.test(body), 'ובלעדיות קיימת רק לפוסט בלי ימים');
-  is(/const others = exclusive\s*\n\s*\? unwrap/.test(body), 'פוסט שיש לו ימים לא מכבה אף אחד — זו כל הבקשה "להפעיל את כל הפוסטים במקביל"');
+  is(/const others = exclusive \? roundOthers : \[\];/.test(body), 'פוסט שיש לו ימים לא מכבה אף אחד — זו כל הבקשה "להפעיל את כל הפוסטים במקביל"');
+
+  /*
+   * ─── 12.12.2026 · והסבב שאין לו תזמון ─────────────────────────
+   *
+   * Measured on the owner's live database on 12.12: every post of a round
+   * with a post on each weekday came back with ZERO schedule rows — switched
+   * on, 'ready', and nothing that could publish them. The round published
+   * nothing at all, for days.
+   *
+   * The cause was this file's own feature. The round's repeating plan, which
+   * is what a post with no schedule of its own copies, was gathered inside
+   * `if (others.length)` — and `others` is empty exactly when the post owns a
+   * day. So the moment per-post days worked, the template disappeared.
+   *
+   * TWO LISTS, AND THEY MUST STAY TWO. `roundOthers` is where the plan comes
+   * FROM; `others` is who the switch RETIRES.
+   */
+  is(/const roundOthers = unwrap<\{ id: string \}\[\]>\(/.test(body), 'הסבב כולו נקרא תמיד, בלי קשר לבלעדיות');
+  is(/for \(const other of roundOthers\) \{\s*\n\s*for \(const sc of await listSchedules\(other\)\) if \(sc\.active\) live_schedules\.push\(sc\);/.test(body), 'והתזמון החוזר של הסבב נאסף ממנו — לא מרשימת המכובים');
+  is(!/for \(const other of others\) \{\s*\n\s*for \(const sc of await listSchedules/.test(body), 'והוא לא נאסף עוד מרשימת המכובים, שריקנה אותו');
+  is(body.indexOf('live_schedules.push(sc)') > body.indexOf('waiting = truncated'), 'והאיסוף יצא אל מחוץ לבלוק של התור הממתין');
+
+  /*
+   * הימים של הפוסט, השעות של הסבב. העתקה של מפה כמות שהיא
+   * לוקחת את הימים של פוסט אחר, שהם בהגדרה לא של זה.
+   */
+  is(/const myWeekdays = myDays\.map\(\(d\) => d\.weekday\);/.test(body), 'המתג יודע באילו ימים מדובר');
+  is(/if \(!myWeekdays\.length\) return was;/.test(body), 'ופוסט בלי ימים שומר את המפה שהייתה לו — כל קמפיין שקדם לשבבי הימים');
+  is(/weekly: sc\.mode === 'weekly' \? planForMe\(sc\.weekly\) : sc\.weekly/.test(body), 'מפה מועתקת מצטמצמת לימי הפוסט הזה');
+  is(/const weekly = sc\.mode === 'weekly' \? planForMe\(sc\.weekly\) : null;/.test(body), 'וגם מפה שמוחזרת לחיים אחרי כיבוי');
+  /* השעות מהתוכניות החיות של הסבב ולא מ-schedule_days, שרדומה
+     בסבב שמפרסם כל יום — זו חצי-ההחלפה שכבר עלתה לתכונה הזאת פעמיים. */
+  is(/const roundHours = \(\(\) => \{/.test(body) && !/schedule_days/.test(body.slice(body.indexOf('const roundHours'), body.indexOf('const roundHours') + 600)), 'השעות נלקחות ממה שהסבב באמת מתוכנן בו, לא מעמודה שיכולה להיות רדומה');
+  is(/if \(!hours\.length\) return was;/.test(body), 'ובלי שום שעה לא נכתבת מפה ריקה שתשב פעילה ולא תתכנן כלום');
   is(/: \[\];/.test(body), 'ורשימת מי שמכבים ריקה במקרה הזה, ולא "כולם חוץ מ-"');
 
   /* ─ עדכון צר, לא savePost ─ */
@@ -176,7 +210,7 @@ const card = src('src/components/social/CampaignCard.tsx');
    * וסבב שלא מפרסם.
    */
   is(/const revivable = ownSchedules\.filter\(\(sc\) => !sc\.active && \(sc\.mode === 'weekly' \|\| sc\.mode === 'interval'\)\)/.test(body), 'הדלקה מחזירה לחיים את התזמון החוזר של הפוסט עצמו');
-  is(/update\(\{ active: true \}\)/.test(body), 'וכותבת active: true בפועל');
+  is(/\.update\(weekly \? \{ active: true, weekly \} : \{ active: true \}\)/.test(body), 'וכותבת active: true בפועל — ועימו המפה המצומצמת, כשיש כזו');
   is(/keptOwnSchedule = ownSchedules\.some\(\(sc\) => sc\.active\) \|\| revivable\.length > 0/.test(body), 'ואז לא מעתיקה עוד אחד על גביו');
   is(!/sc\.mode === 'drip'/.test(body) && !/sc\.mode === 'once'/.test(body), "ו-now/once/drip לא חוזרים: plan.ts פורש אותם ברגע שתכנן, והחזרתם מפרסמת מחדש סבב שכבר יצא");
   is(/post_id: postId,\s*mode: sc\.mode/.test(body), 'וההעתקה היא שדה אחרי שדה ולא spread של השורה — listSchedules הוא select(*), ו-spread היה נושא updated_at של השורה שהוחלפה');

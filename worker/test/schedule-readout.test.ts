@@ -815,8 +815,22 @@ const st = (
      the round was assigned. The claim is unchanged: one builder, never an
      inline copy of the arithmetic. */
   is(/weeklyPlanFor\(schedule,/.test(client), 'the weekly plan must be built from the campaign’s own hours through the one shared builder');
+  /* ── 12.12.2026 ── and the list it walks is the one the SCREEN shows, but only
+     where a post narrows it. Reading the stored list raw is how a ש׳ ticked on a
+     round that publishes every day armed a post for no day at all; resolving it
+     unconditionally would hand every existing round new days by deployment. */
   is(
-    /for \(const day of schedule\.days\) \{\s*\n\s*if \(allowed && !allowed\.has\(day\)\) continue;\s*\n\s*weekly\[String\(day\)\] = \[\.\.\.starts\];/.test(code('src/lib/social/campaign-schedule.ts')),
+    /const days = allowed \? shownSchedule\(schedule\)\.days : schedule\.days;/.test(code('src/lib/social/campaign-schedule.ts')),
+    'the days are resolved through shownSchedule() when a post narrows them, and left exactly as stored when none does',
+  );
+  /* THE HOUR IS NOT RESOLVED WITH THEM. shownSchedule() answers midnight for an
+     unlimited round, and that hour is the only one the plan has. */
+  is(
+    /const starts = roundStarts\(schedule, \[\]\);/.test(code('src/lib/social/campaign-schedule.ts')),
+    'and the hour still comes from the schedule as stored — resolving it would move every such post to midnight',
+  );
+  is(
+    /for \(const day of days\) \{\s*\n\s*if \(allowed && !allowed\.has\(day\)\) continue;\s*\n\s*weekly\[String\(day\)\] = \[\.\.\.starts\];/.test(code('src/lib/social/campaign-schedule.ts')),
     'and that builder still writes one entry per CHOSEN day — a plan for a day the owner did not pick is a publication he did not ask for',
   );
 }

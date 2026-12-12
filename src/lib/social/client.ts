@@ -2432,11 +2432,25 @@ export async function setCampaignPostLive(input: {
   const exclusive = myDays.length === 0;
 
   /* ── 2. כל שאר הפוסטים של הסבב, ומה שממתין להם ─────────────────────── */
-  const others = exclusive
-    ? unwrap<{ id: string }[]>(
-        await db().from('social_posts').select('id').eq('campaign_id', campaignId).neq('id', postId).neq('status', 'archived'),
-      ).map((r) => r.id)
-    : [];
+  /*
+   * ─── 12.12.2026 · הסבב שאין לו תזמון — רגרסיה שלי ────────────────
+   *
+   * Measured on the owner's live database: all three posts of a round with a
+   * post on each weekday came back with ZERO schedule rows — switched on,
+   * status 'ready', and nothing that could ever publish them.
+   *
+   * TWO LISTS, BECAUSE THEY ANSWER TWO DIFFERENT QUESTIONS, and collapsing
+   * them into one is what broke it. `roundOthers` is "the rest of the round",
+   * and it is where a post with no schedule of its own takes the round's
+   * repeating plan from. `others` is "the posts this switch RETIRES", which
+   * the day assignments correctly emptied: a post that owns a weekday clears
+   * nobody. Gathering the template inside `if (others.length)` tied the first
+   * to the second, so the moment the feature worked the template vanished.
+   */
+  const roundOthers = unwrap<{ id: string }[]>(
+    await db().from('social_posts').select('id').eq('campaign_id', campaignId).neq('id', postId).neq('status', 'archived'),
+  ).map((r) => r.id);
+  const others = exclusive ? roundOthers : [];
 
   let waiting: {
     target_id: string;
@@ -2459,12 +2473,13 @@ export async function setCampaignPostLive(input: {
     const all = (waitingRes.data ?? []) as typeof waiting;
     truncated = all.length > SWAP_ROW_LIMIT;
     waiting = truncated ? all.slice(0, SWAP_ROW_LIMIT) : all;
+  }
 
-    /* התזמון החוזר של הסבב, לפני שהכיבוי מכבה אותו. רק weekly/interval
-       שורדים עד כאן — plan.ts מכבה now/once/drip ברגע שתכננו. */
-    for (const other of others) {
-      for (const sc of await listSchedules(other)) if (sc.active) live_schedules.push(sc);
-    }
+  /* התזמון החוזר של הסבב, לפני שהכיבוי מכבה אותו. רק weekly/interval
+     שורדים עד כאן — plan.ts מכבה now/once/drip ברגע שתכננו.
+     מ-roundOthers ולא מ-others: ראה ההערה למעלה. */
+  for (const other of roundOthers) {
+    for (const sc of await listSchedules(other)) if (sc.active) live_schedules.push(sc);
   }
 
   /* משבצות שהפוסט הנדלק כבר תופס — אותה שאלה ש-occupiedSlots שואל
@@ -2542,9 +2557,55 @@ export async function setCampaignPostLive(input: {
 
   /* ── 6. והחזרה של הסבב, אם הייתה ──────────────────────────────────────
      קודם שלו, אם כובתה; ורק אם אין לו — של מי שכובה עכשיו. */
+  /*
+   * הימים של הפוסט הזה, השעות של הסבב.
+   *
+   * A schedule revived or copied here used to carry the map it happened to
+   * have: the post's own stale one, or — worse — another post's, whose days
+   * are by construction NOT this post's. Either way the round could publish
+   * the wrong post on a day it does not own, which is the rule the owner set
+   * ("כל יום יכול להיות משויך רק לפוסט אחד בסבב") written the only
+   * place the planner can read it.
+   *
+   * THE HOURS COME FROM THE ROUND'S OWN LIVE PLANS and not from the campaign
+   * columns, deliberately. `schedule_days` is INERT on a round that publishes
+   * every day — shownSchedule() resolves it and weeklyPlanFor() does not — so
+   * deriving days from that column is the half-substitution that has already
+   * cost this feature twice. What the other posts of the round are actually
+   * planned at needs no resolving: it is what the engine will do.
+   *
+   * AND A POST WITH NO ASSIGNED DAY IS UNTOUCHED. It keeps the map it had,
+   * which is every campaign that existed before the day chips.
+   */
+  const myWeekdays = myDays.map((d) => d.weekday);
+  const roundHours = (() => {
+    const hours = new Set<string>();
+    for (const sc of live_schedules) {
+      for (const list of Object.values((sc.weekly ?? {}) as WeeklyPlan)) for (const hm of list ?? []) hours.add(hm);
+    }
+    return [...hours].sort();
+  })();
+  const planForMe = (fallback: WeeklyPlan | null | undefined): WeeklyPlan => {
+    const was = (fallback ?? {}) as WeeklyPlan;
+    if (!myWeekdays.length) return was;
+    const hours = roundHours.length ? roundHours : [...new Set(Object.values(was).flat())].sort();
+    /* No hour to be had anywhere means there is nothing to narrow, and an
+       empty map would sit active planning nothing. Leave it as it was. */
+    if (!hours.length) return was;
+    const out: WeeklyPlan = {};
+    for (const day of myWeekdays) out[String(day)] = [...hours];
+    return out;
+  };
+
   let schedulesRevived = 0;
   for (const sc of revivable) {
-    unwrap(await db().from('social_schedules').update({ active: true }).eq('id', sc.id));
+    const weekly = sc.mode === 'weekly' ? planForMe(sc.weekly) : null;
+    unwrap(
+      await db()
+        .from('social_schedules')
+        .update(weekly ? { active: true, weekly } : { active: true })
+        .eq('id', sc.id),
+    );
     schedulesRevived += 1;
   }
   let schedulesCopied = 0;
@@ -2555,7 +2616,7 @@ export async function setCampaignPostLive(input: {
         mode: sc.mode,
         timezone: sc.timezone,
         run_at: sc.run_at,
-        weekly: sc.weekly,
+        weekly: sc.mode === 'weekly' ? planForMe(sc.weekly) : sc.weekly,
         interval_days: sc.interval_days,
         interval_time: sc.interval_time,
         drip_per_day: sc.drip_per_day,

@@ -1186,6 +1186,30 @@ export default function CampaignsPage() {
         `swap-${c.id}`,
         async () => {
           outcome = await setCampaignPostLive({ campaignId: c.id, postId, live });
+          /*
+           * ─── 12.12.2026 · והמתג מסנכרן גם הוא ────────────────────
+           *
+           * The day chips re-plan every post of the round after a tap; this
+           * handler re-planned nothing, and a switch changes exactly the same
+           * thing — which post is armed for which day. Measured on the owner's
+           * database on 12.12: three posts of a seven-day round, each assigned
+           * one weekday, none with a usable plan.
+           *
+           * setCampaignPostLive now writes the switched post's own map, so
+           * this is the round's other posts: one of them may hold a day this
+           * switch has just taken, or a map from before the chips existed.
+           * The same call the chips make, with the same arguments — one
+           * answer, not a second derivation.
+           *
+           * It never fails the switch. The post IS on; a plan that did not
+           * re-sync is the next tap's problem, not a reason to tell the owner
+           * his switch did not work.
+           */
+          try {
+            await syncWeeklyHours(c.id, scheduleOf(c));
+          } catch {
+            /* ignored on purpose — see above */
+          }
         },
         /*
          * WHOLE SENTENCES, PICKED BY WHAT THE WRITE RETURNED — never one

@@ -608,8 +608,34 @@ export function weeklyPlanFor(
    */
   const starts = roundStarts(schedule, []);
   const allowed = onlyDays ? new Set(onlyDays) : null;
+  /*
+   * ─── 12.12.2026 · הימים שהמסך מראה, ורק כשיש מה לחתוך איתו ─────
+   *
+   *   "עדיין לא מסנכרן לי את התמונה של הפוסט שצריך לצאת בקמפיין."
+   *
+   * The chips the owner taps are drawn from shownSchedule(schedule).days —
+   * all seven on a round that publishes every day, whose stored day list is
+   * INERT. This loop read that stored list RAW, so a ש׳ he ticked, and the
+   * assignment table accepted, intersected to NOTHING: an active schedule
+   * with no occasion, on the post that owned today. Measured on his database
+   * on 12.12 — a seven-day round, one weekday per post, publishing nothing.
+   *
+   * It is the same half-substitution that has now cost this one feature three
+   * times: the days are resolved in one place and read raw in another.
+   *
+   * ONLY THE DAYS. `starts` above still reads the schedule as stored, because
+   * shownSchedule() answers DAY_OPENS for an unlimited round and that hour is
+   * not cosmetic here — it is the only hour the plan has, so taking it would
+   * move every such post to midnight.
+   *
+   * AND ONLY WHEN `onlyDays` IS GIVEN. With no assignments the answer must be
+   * exactly what it was before the day chips existed: an every-day round has
+   * never had a weekly map, and growing one here would hand every existing
+   * campaign new publishing days by deployment rather than by its owner.
+   */
+  const days = allowed ? shownSchedule(schedule).days : schedule.days;
   const weekly: Record<string, string[]> = {};
-  for (const day of schedule.days) {
+  for (const day of days) {
     if (allowed && !allowed.has(day)) continue;
     weekly[String(day)] = [...starts];
   }

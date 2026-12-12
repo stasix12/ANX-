@@ -289,6 +289,28 @@ const repeat = (enabled: boolean, minHours = 20): CampaignRepeat => ({ enabled, 
       JSON.stringify(weeklyPlanFor(week, [0, 1, 2, 3, 4])),
       'a round with no assignments plans every one of its days, exactly as it did before',
     );
+
+    /*
+     * ─── 12.12.2026 · והסבב שמפרסם כל יום ───────────────────────
+     *
+     *   "עדיין לא מסנכרן לי את התמונה של הפוסט שצריך לצאת."
+     *
+     * A round that publishes every day stores `enabled: false` and leaves its
+     * day list inert — shownSchedule() is the one place that knows the row
+     * means all seven. This loop read the stored list raw, so a ש׳ the owner
+     * ticked, and the assignment table accepted, intersected to NOTHING: an
+     * active schedule with no occasion, on the post that owned today.
+     * Measured on his database on 12.12 — three posts, one weekday each, and
+     * the round published nothing for days.
+     */
+    const everyDay = { ...DEFAULT_CAMPAIGN_SCHEDULE, enabled: false, days: [0, 1, 2, 3, 4], start: '08:00' };
+    eq(Object.keys(weeklyPlanFor(everyDay, [6])), ['6'], 'את מה שהמסך מראה אפשר לשייך: יום שמחוץ לרשימה הרדומה מתכנן, כי הסבב מפרסם בכל ימות השבוע');
+    eq(weeklyPlanFor(everyDay, [6])['6'], ['08:00'], 'ובשעה השמורה, לא בחצות — shownSchedule פותרת את הימים בלבד');
+    eq(Object.keys(weeklyPlanFor(everyDay, [1, 6])).sort(), ['1', '6'], 'ושני ימים לפוסט אחד שניהם מתכננים');
+    /* AND THE SILENT HALF OF THE SAME RULE: with NO assignments an every-day
+       round keeps the empty plan it has always had. Widening it here would
+       add publishing days to every existing round by deployment. */
+    eq(JSON.stringify(weeklyPlanFor(everyDay)), JSON.stringify(weeklyPlanFor({ ...everyDay, enabled: true })), 'ובלי שיוכים התשובה היא בדיוק זו שהייתה — הרשימה השמורה, בלי הרחבה');
   }
 
   const plan = { mode: 'weekly' as const, timezone: 'Asia/Jerusalem', run_at: null, weekly, interval_days: null, interval_time: null };

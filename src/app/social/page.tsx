@@ -762,6 +762,23 @@ export default function SocialDashboard() {
          scanner as a single §-sentence the length of the whole dialog. */
       body: [
         'הפרסומים שממתינים — בכל סבבי הפרסום, וגם לימים הבאים — יבוטלו ולא יצאו.',
+        /*
+         * ─── 12.12.2026 · שני מספרים על אותו מסך ──────────────────
+         *
+         *   "למה למחוק 304 שיש רק 97 בתור?"
+         *
+         * Both numbers are right and they count different things: the tile is
+         * `waitingToday`, and the title is `summary.cancellable` — every
+         * waiting row with no date bound, which is exactly what the write
+         * delivers. The chip's `title` attribute says so, and a phone has no
+         * hover, so on the one device he uses it has never been read.
+         *
+         * No numbers in this line. The two he needs are already on screen —
+         * 304 in the title above and 97 in the tile behind the sheet — and a
+         * third derived figure in a dialog is one more thing to disagree with
+         * them later.
+         */
+        'המספר כולל גם פרסומים שמתוזמנים לימים הבאים, ולכן הוא גדול ממספר הממתינים להיום.',
         ...(alsoPause ? ['המערכת גם תושהה.'] : []),
         'זה ביטול ולא השהיה: סבב שהתור שלו בוטל יירשם "הסבב הושלם", והקבוצות שבוטלו לא ימשיכו מאיפה שעצרו — הן יקבלו פרסום רק כשייפתח הסבב הבא.',
         'לעצירה זמנית בלי לאבד את התור יש "השהה פרסום" — הכל ממשיך מאותו מקום כשמפעילים אותה מחדש.',

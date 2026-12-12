@@ -1445,7 +1445,7 @@ export default function GroupsPage() {
                     aria-label={`הסר את ${keep(g.name)}`}
                     title={t('הסר מהרשימה')}
                     disabled={busy === `del-${g.id}`}
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-mist-500 transition-colors hover:bg-bad-400/10 hover:text-bad-400 disabled:opacity-50"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-mist-500 transition-colors hover:bg-error-400/10 hover:text-error-400 disabled:opacity-50"
                     onClick={async () => {
                       const ok = await confirm.ask({
                         title: `להסיר את "${g.name}"?`,

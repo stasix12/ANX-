@@ -116,28 +116,37 @@ import { Badge, Button, ButtonLink, OverflowMenu, TONE_FILL, type MenuAction, ty
  * brief forbids changing the database. Creating a campaign — the common
  * event — never moves anybody, because a new row sorts last.
  */
+/*
+ * ─── 12.12.2026 · הצבע עבר ל-CSS, הצורה נשארה כאן ────────────
+ *
+ * This was eight objects of hex literals — ink, deep, line, glow — injected
+ * through style props, which put the one colour in the product a theme could
+ * not reach outside every guard the app has. They were chosen for a WHITE
+ * card and stayed chosen for it after the ground went dark: #0B63CE as a word
+ * on #142833 measures 1.95.
+ *
+ * So the colours are five custom properties per slot in globals.css, one set
+ * per mode, and what stays here is the SLOT (which campaign is which, by
+ * creation order — "אין לשנות צבע של קמפיין לאחר שנוצר") and the
+ * ICON, which is shape rather than colour and is what lets two campaigns be
+ * told apart by somebody who cannot separate blue from violet.
+ */
 export type CampaignIdentity = {
-  /** The strong colour: chip fill, selected controls, edit label, icons. */
-  ink: string;
-  /** The chip's gradient end, a step deeper than `ink`. */
-  deep: string;
-  /** The hairline round the card — the identity, washed out. */
-  line: string;
-  /** The bloom outside the card, and the wash behind a soft control. */
-  glow: string;
+  /** 1-8. Drawn onto the card as `data-identity`; globals.css holds its five colours. */
+  slot: number;
   /** The mark on the number chip, so two cards differ by shape and not only by hue. */
   Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 };
 
 export const CAMPAIGN_IDENTITIES: CampaignIdentity[] = [
-  { ink: '#0B63CE', deep: '#0A47B8', line: '#7FB6F2', glow: 'rgba(11,99,206,0.20)', Icon: MegaphoneIcon },
-  { ink: '#8B2FC9', deep: '#6D21A6', line: '#C396E8', glow: 'rgba(139,47,201,0.20)', Icon: RocketIcon },
-  { ink: '#0E7490', deep: '#0B5C73', line: '#7CC3D6', glow: 'rgba(14,116,144,0.20)', Icon: SparklesIcon },
-  { ink: '#15803D', deep: '#116532', line: '#86CFA2', glow: 'rgba(21,128,61,0.20)', Icon: TargetIcon },
-  { ink: '#B45309', deep: '#8F4208', line: '#E6B37A', glow: 'rgba(180,83,9,0.20)', Icon: FlameIcon },
-  { ink: '#BE123C', deep: '#9A0F31', line: '#EC9BB0', glow: 'rgba(190,18,60,0.20)', Icon: GemIcon },
-  { ink: '#4338CA', deep: '#362DA3', line: '#A5A0EB', glow: 'rgba(67,56,202,0.20)', Icon: TrophyIcon },
-  { ink: '#A21CAF', deep: '#82168C', line: '#DD93E4', glow: 'rgba(162,28,175,0.20)', Icon: StarIcon },
+  { slot: 1, Icon: MegaphoneIcon },
+  { slot: 2, Icon: RocketIcon },
+  { slot: 3, Icon: SparklesIcon },
+  { slot: 4, Icon: TargetIcon },
+  { slot: 5, Icon: FlameIcon },
+  { slot: 6, Icon: GemIcon },
+  { slot: 7, Icon: TrophyIcon },
+  { slot: 8, Icon: StarIcon },
 ];
 
 /** The identity of the campaign numbered `ordinal` (1-based). */
@@ -565,8 +574,9 @@ export function CampaignCard({
     /* The radius is the reference's and it is written here rather than pushed
        into --radius-card: that token is every card in the product. */
     <div
+      data-identity={id.slot}
       className="relative overflow-hidden rounded-[20px] border bg-ink-850 p-2.5"
-      style={{ borderColor: id.line, boxShadow: `0 10px 26px -14px ${id.glow}` }}
+      style={{ borderColor: 'var(--id-line)', boxShadow: '0 10px 26px -14px var(--id-glow)' }}
     >
       {/*
         ─── THE CORNER THE CAMPAIGN IS RECOGNISED BY ───────────────────────
@@ -592,8 +602,8 @@ export function CampaignCard({
         <svg viewBox="0 0 112 104" className="h-full w-full" preserveAspectRatio="none">
           <defs>
             <linearGradient id={`${panelId}-sweep`} x1="1" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={id.ink} />
-              <stop offset="100%" stopColor={id.deep} />
+              <stop offset="0%" style={{ stopColor: 'var(--id-ink)' }} />
+              <stop offset="100%" style={{ stopColor: 'var(--id-deep)' }} />
             </linearGradient>
           </defs>
           <path d="M0,0 L112,0 C78,14 34,34 18,104 L0,104 Z" fill={`url(#${panelId}-sweep)`} opacity="0.32" />
@@ -710,7 +720,7 @@ export function CampaignCard({
             */}
             <span
               className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-on-brand"
-              style={{ backgroundImage: `linear-gradient(90deg, ${id.ink}, ${id.deep})` }}
+              style={{ backgroundImage: 'linear-gradient(90deg, var(--id-ink), var(--id-deep))' }}
             >
               <id.Icon aria-hidden className="h-3.5 w-3.5 shrink-0" />
               קמפיין #{ordinal}
@@ -924,11 +934,12 @@ export function CampaignCard({
       {!open && (schedule || pace || repeat) && (
         <div
           className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-2xl border p-1.5"
-          style={{ borderColor: `${id.line}66` }}
+          /* was `${id.line}66` — 0x66 of 255 is 40%. */
+          style={{ borderColor: 'color-mix(in oklab, var(--id-line) 40%, transparent)' }}
         >
           {schedule && (
             <span className="inline-flex min-h-8 items-center gap-1 rounded-full border border-ink-700 bg-ink-900 px-2 text-[11px] font-bold text-mist-100">
-              <CalendarIcon aria-hidden className="h-3.5 w-3.5 shrink-0" style={{ color: id.ink }} />
+              <CalendarIcon aria-hidden className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--id-word)' }} />
               {/*
                 THROUGH shownSchedule(), LIKE EVERY OTHER READOUT. A round
                 whose window is off still holds days and an hour that nothing
@@ -944,7 +955,7 @@ export function CampaignCard({
           {paceProfile(pace)?.label && (
             <span
               className="inline-flex min-h-8 items-center gap-1 rounded-full border bg-ink-900 px-2 text-[11px] font-extrabold"
-              style={{ borderColor: id.line, color: id.ink }}
+              style={{ borderColor: 'var(--id-line)', color: 'var(--id-word)' }}
             >
               <BoltIcon aria-hidden className="h-3.5 w-3.5 shrink-0" />
               {paceProfile(pace)?.label}
@@ -952,7 +963,7 @@ export function CampaignCard({
           )}
           {repeat && (
             <span className="inline-flex min-h-8 items-center gap-1 rounded-full border border-ink-700 bg-ink-900 px-2 text-[11px] font-bold text-mist-100">
-              <RepeatIcon aria-hidden className="h-3.5 w-3.5 shrink-0" style={{ color: id.ink }} />
+              <RepeatIcon aria-hidden className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--id-word)' }} />
               חזרה יומית
               <span className={`ms-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${repeat.enabled ? 'bg-success-400/12 text-success-400' : 'bg-ink-800 text-mist-500'}`}>
                 {repeat.enabled ? 'פעילה' : 'כבויה'}
@@ -1112,7 +1123,14 @@ export function CampaignCard({
           size="md"
           variant="secondary"
           className="h-11 grow !min-h-11 !rounded-2xl justify-center gap-2 !text-[13px] !font-extrabold"
-          style={{ backgroundColor: `${id.ink}14`, borderColor: `${id.ink}59`, color: id.ink }}
+          /* was `${id.ink}14` / `${id.ink}59` — 0x14 is 8% and 0x59 is 35% of
+             255. The WORD step, not the fill step: this label sits on the
+             card, not on a filled chip. */
+          style={{
+            backgroundColor: 'color-mix(in oklab, var(--id-word) 8%, transparent)',
+            borderColor: 'color-mix(in oklab, var(--id-word) 35%, transparent)',
+            color: 'var(--id-word)',
+          }}
         >
           <PencilIcon aria-hidden className="h-4 w-4" />
           {editHref ? 'עריכת קמפיין' : 'פתח קמפיין'}

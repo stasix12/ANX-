@@ -945,7 +945,7 @@ export function LiveCampaignHero({
           a previous round would be a false sentence over a true number.
         */}
         {state.todayOnly && (state.publishedOutsidePlanToday ?? 0) > 0 && (
-          <p className="mt-1.5 text-xs text-mist-400">
+          <p className="mt-1.5 text-xs text-mist-300">
             {`ועוד ${state.outsidePlanIsWhole === false ? 'לפחות ' : ''}${counted(state.publishedOutsidePlanToday ?? 0, 'פרסום אחד', 'פרסומים', 'שני פרסומים')} של הסבב יצאו היום מחוץ למתוכנן להיום`}
           </p>
         )}

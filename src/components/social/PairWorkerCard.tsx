@@ -74,7 +74,7 @@ export function PairWorkerCard() {
       {code && (
         <code
           dir="ltr"
-          className="mt-3 block select-all break-all rounded-xl bg-ink-900/60 px-3 py-2 text-xs text-mist-200"
+          className="mt-3 block select-all break-all rounded-xl bg-ink-900/60 px-3 py-2 text-xs text-mist-100"
         >
           {code}
         </code>

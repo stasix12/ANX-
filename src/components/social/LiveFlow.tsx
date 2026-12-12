@@ -685,7 +685,7 @@ export function LiveFlow({
                   {r.state === 'done' ? (
                     <svg className="anxf-mark-done" viewBox="0 0 24 24" fill="currentColor">
                       <circle cx="12" cy="12" r="11" />
-                      <path d="m6.6 12.4 3.6 3.6 7.2-8" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="m6.6 12.4 3.6 3.6 7.2-8" fill="none" stroke="var(--color-on-state)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   ) : r.state === 'skipped' ? (
                     /* A circle with a line through it: nothing was attempted,
@@ -697,7 +697,7 @@ export function LiveFlow({
                   ) : r.state === 'failed' ? (
                     <svg className="anxf-mark-failed" viewBox="0 0 24 24" fill="currentColor">
                       <circle cx="12" cy="12" r="11" />
-                      <path d="M8.6 8.6 15.4 15.4M15.4 8.6 8.6 15.4" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+                      <path d="M8.6 8.6 15.4 15.4M15.4 8.6 8.6 15.4" fill="none" stroke="var(--color-on-state)" strokeWidth="2.4" strokeLinecap="round" />
                     </svg>
                   ) : r.state === 'live' ? (
                     <svg className="anxf-mark-live anx-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">

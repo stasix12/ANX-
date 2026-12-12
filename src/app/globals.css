@@ -2098,6 +2098,163 @@ body:has(.social-theme) .site-backdrop {
 
 
 /*
+ * ═══ 12.12.2026 · שמונה זהויות הקמפיין, כטוקנים ══════════════
+ *
+ *   "להשתמש בצבע הזיהוי במסגרת, בפינה העליונה, בתג מספר הקמפיין ובהדגשות."
+ *   "אין לשנות צבע של קמפיין לאחר שנוצר, גם לאחר רענון או כניסה מחדש."
+ *
+ * THE HUE NEVER MOVES. Campaign #3 is the teal one in both modes, for as long
+ * as it exists — that is the owner's rule and it is why these are eight slots
+ * keyed by creation order rather than eight colours picked per screen.
+ *
+ * WHAT MOVES IS THE STEP OF THE HUE THE GROUND CAN CARRY, and splitting the
+ * roles is what makes that possible. The eight palettes were chosen for a
+ * WHITE card, where one value could be both the chip's fill and the word
+ * beside it. On #142833 that one value cannot be both: #0B63CE under a white
+ * label measures 5.69 and is right, and the same #0B63CE as a word ON the
+ * card measures 1.95 and is unreadable. So `ink`/`deep` stayed exactly what
+ * they were — they are the FILL, and a white label on them passes in either
+ * mode — and `word` is new: the same hue raised until it clears 4.5 on the
+ * dark card, which is the number in each rule's comment. In the light mode
+ * `word` IS `ink`, so that side renders what it always rendered.
+ *
+ * `line` is the hairline round the card and is decorative (no text sits on
+ * it), but a pale light-theme edge like #7FB6F2 reads as a bright frame on a
+ * dark ground, so the dark side uses a mid step of the hue instead: 2.98-3.79
+ * against the card, present without glowing.
+ *
+ * AND THEY ARE CSS NOW, NOT JAVASCRIPT. They were eight objects of hex
+ * literals injected through style props — outside every token guard, and the
+ * one part of the product a theme could not reach. The component sets
+ * `data-identity` and reads var(--id-*); the colours live here with every
+ * other colour in the app. CampaignCard.tsx keeps the icons, which are shape
+ * rather than colour and are what let two campaigns be told apart by a reader
+ * who cannot separate blue from violet.
+ */
+.social-theme [data-identity='1'] {
+  /* כחול · white on the fill 5.69, the word 4.60 on a card */
+  --id-ink: #0b63ce;
+  --id-deep: #0a47b8;
+  --id-word: #3a8ef4;
+  --id-line: #1777ec;
+  --id-glow: rgba(11,99,206,0.20);
+}
+.social-theme [data-identity='2'] {
+  /* סגול · white on the fill 6.27, the word 4.65 on a card */
+  --id-ink: #8b2fc9;
+  --id-deep: #6d21a6;
+  --id-word: #b373de;
+  --id-line: #9f4fd6;
+  --id-glow: rgba(139,47,201,0.20);
+}
+.social-theme [data-identity='3'] {
+  /* טורקיז · white on the fill 5.36, the word 4.64 on a card */
+  --id-ink: #0e7490;
+  --id-deep: #0b5c73;
+  --id-word: #139abf;
+  --id-line: #1087a8;
+  --id-glow: rgba(14,116,144,0.20);
+}
+.social-theme [data-identity='4'] {
+  /* ירוק · white on the fill 5.02, the word 4.74 on a card */
+  --id-ink: #15803d;
+  --id-deep: #116532;
+  --id-word: #1ba54f;
+  --id-line: #189246;
+  --id-glow: rgba(21,128,61,0.20);
+}
+.social-theme [data-identity='5'] {
+  /* כתום · white on the fill 5.02, the word 4.66 on a card */
+  --id-ink: #b45309;
+  --id-deep: #8f4208;
+  --id-word: #e66a0b;
+  --id-line: #c75f10;
+  --id-glow: rgba(180,83,9,0.20);
+}
+.social-theme [data-identity='6'] {
+  /* ורוד · white on the fill 6.29, the word 4.61 on a card */
+  --id-ink: #be123c;
+  --id-deep: #9a0f31;
+  --id-word: #ef587d;
+  --id-line: #ea2152;
+  --id-glow: rgba(190,18,60,0.20);
+}
+.social-theme [data-identity='7'] {
+  /* אינדיגו · white on the fill 7.90, the word 4.62 on a card */
+  --id-ink: #4338ca;
+  --id-deep: #362da3;
+  --id-word: #8a83de;
+  --id-line: #665ed4;
+  --id-glow: rgba(67,56,202,0.20);
+}
+.social-theme [data-identity='8'] {
+  /* מגנטה · white on the fill 6.32, the word 4.66 on a card */
+  --id-ink: #a21caf;
+  --id-deep: #82168c;
+  --id-word: #d858e4;
+  --id-line: #cc27dc;
+  --id-glow: rgba(162,28,175,0.20);
+}
+
+/* …and the light mode, which is the eight palettes exactly as they shipped. */
+html[data-social-mode='light'] .social-theme [data-identity='1'] {
+  --id-ink: #0b63ce;
+  --id-deep: #0a47b8;
+  --id-word: #0b63ce;
+  --id-line: #7fb6f2;
+  --id-glow: rgba(11,99,206,0.20);
+}
+html[data-social-mode='light'] .social-theme [data-identity='2'] {
+  --id-ink: #8b2fc9;
+  --id-deep: #6d21a6;
+  --id-word: #8b2fc9;
+  --id-line: #c396e8;
+  --id-glow: rgba(139,47,201,0.20);
+}
+html[data-social-mode='light'] .social-theme [data-identity='3'] {
+  --id-ink: #0e7490;
+  --id-deep: #0b5c73;
+  --id-word: #0e7490;
+  --id-line: #7cc3d6;
+  --id-glow: rgba(14,116,144,0.20);
+}
+html[data-social-mode='light'] .social-theme [data-identity='4'] {
+  --id-ink: #15803d;
+  --id-deep: #116532;
+  --id-word: #15803d;
+  --id-line: #86cfa2;
+  --id-glow: rgba(21,128,61,0.20);
+}
+html[data-social-mode='light'] .social-theme [data-identity='5'] {
+  --id-ink: #b45309;
+  --id-deep: #8f4208;
+  --id-word: #b45309;
+  --id-line: #e6b37a;
+  --id-glow: rgba(180,83,9,0.20);
+}
+html[data-social-mode='light'] .social-theme [data-identity='6'] {
+  --id-ink: #be123c;
+  --id-deep: #9a0f31;
+  --id-word: #be123c;
+  --id-line: #ec9bb0;
+  --id-glow: rgba(190,18,60,0.20);
+}
+html[data-social-mode='light'] .social-theme [data-identity='7'] {
+  --id-ink: #4338ca;
+  --id-deep: #362da3;
+  --id-word: #4338ca;
+  --id-line: #a5a0eb;
+  --id-glow: rgba(67,56,202,0.20);
+}
+html[data-social-mode='light'] .social-theme [data-identity='8'] {
+  --id-ink: #a21caf;
+  --id-deep: #82168c;
+  --id-word: #a21caf;
+  --id-line: #dd93e4;
+  --id-glow: rgba(162,28,175,0.20);
+}
+
+/*
  * ─── THE SIGN-IN SCREEN (/social/login) ───────────────────────────────────
  *
  * "התמונה המצורפת היא רפרנס עיצובי מחייב … יש לשחזר אותה ברמת Pixel Perfect,
@@ -2243,6 +2400,7 @@ html[data-social-mode='light'] .anxa-page {
   --a-ok-bg: #ecfdf3;
   --a-ok-ink: #12834a;
 }
+
 
 /* ── the decorative waves, top and bottom ──────────────────────────────────
    Drawn, not photographed: two stacked SVGs in a background-image, so they

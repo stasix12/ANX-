@@ -179,10 +179,10 @@ function RoundCommentFailures({ campaignId, open }: { campaignId: string | null;
       <ul className="mt-2 space-y-2">
         {rows.map((r) => (
           <li key={r.id} className="rounded-lg bg-ink-900 p-2">
-            <p dir="auto" className="text-[11.5px] font-bold text-mist-200">
+            <p dir="auto" className="text-[11.5px] font-bold text-mist-100">
               {r.target?.name ? <span data-no-translate>{r.target.name}</span> : t('קבוצה')}
             </p>
-            <p dir="auto" className="mt-0.5 text-[11px] leading-snug text-mist-400">
+            <p dir="auto" className="mt-0.5 text-[11px] leading-snug text-mist-300">
               {r.comment_note || commentLabel(r.comment_status)}
             </p>
             <div className="mt-1 flex items-center gap-2">

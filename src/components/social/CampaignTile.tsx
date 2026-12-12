@@ -421,7 +421,7 @@ export function CampaignTile({
   const identity = campaignIdentity(ordinal);
 
   return (
-    <div className="anxt-tile" data-tone={status.tone}>
+    <div className="anxt-tile" data-tone={status.tone} data-identity={identity.slot}>
       {/* ── the body and the picture beside it ───────────────────────────
           IN THIS ORDER BECAUSE THE PAGE IS RTL: the first child is the one
           on the RIGHT, which is where the reference puts the words, and the
@@ -452,7 +452,11 @@ export function CampaignTile({
             <span className="anxt-words">
               <span className="anxt-name" dir="auto" data-no-translate>{campaign.name}</span>
               <span className="anxt-no">
-                <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" style={{ color: identity.ink }}>
+                {/* The WORD step of the campaign's hue, not the fill step: this
+                    gem sits on the tile, not on a filled chip, and the fill
+                    step measures under 2 on a dark one. globals.css holds both,
+                    one set per mode, keyed by the slot on the tile root. */}
+                <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" style={{ color: 'var(--id-word)' }}>
                   <path d="M6 3h12l4 6-10 12L2 9z" />
                 </svg>
                 קמפיין #{ordinal}

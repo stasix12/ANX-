@@ -131,8 +131,16 @@ const fn = client.slice(client.indexOf('export async function refreshQueuedText'
     for (const [what, file] of greens) {
       /* Either spelling: a plain variant="publish", or the dashboard's
          ternary, which keeps the paused tile grey. */
+      /*
+       * ─── 12.12.2026 · הירוק המרומז של הקובייה בעמוד הראשי ───────────
+       *
+       * הרפרנס המחייב של הבעלים החליף את המילוי הירוק המלא בקובייה בפנים
+       * ירוק כהה עם מסגרת. זה עדיין הירוק שלו: `publishTile` נבנה משלושה
+       * טוקנים שכולם נגזרים מ-success, ולמטה נאכף שהם אכן כאלה. מה שהכלל
+       * הזה אוסר מעולם לא היה "מילוי" — זה "כחול על כפתור שמפרסם".
+       */
       is(
-        /variant=(\{[^}]*)?['"]publish['"]/.test(readFileSync(file, 'utf8')),
+        /variant=(\{[^}]*)?['"]publish(Tile)?['"]/.test(readFileSync(file, 'utf8')),
         `${what} must carry the publish variant — it is the one colour that means "this one publishes"`,
       );
     }
@@ -149,9 +157,23 @@ const fn = client.slice(client.indexOf('export async function refreshQueuedText'
        own actions; if it drifts from the page it is measuring a screen that
        does not exist. */
     is(
-      /variant: 'publish'/.test(readFileSync('worker/test/render-dash.tsx', 'utf8')),
+      /variant: 'publish(Tile)?'/.test(readFileSync('worker/test/render-dash.tsx', 'utf8')),
       'render-dash draws the post tile as the page does',
     );
+    /* ואם הקובייה לובשת את הווריאנט המרומז — שלושת הטוקנים שלו חייבים לבוא
+       מ-success בשני המצבים, אחרת "ירוק" הפך להסכמה בעל פה. */
+    if (/publishTile/.test(readFileSync('src/app/social/page.tsx', 'utf8'))) {
+      is(/publishTile:\s*\n?\s*'border border-\[var\(--quick-edge\)\] bg-\[var\(--quick-face\)\]/.test(ui),
+         'the tile variant paints itself from the quick-* tokens');
+      for (const mode of [css.slice(css.indexOf('.social-theme {')), css.slice(css.indexOf("html[data-social-mode='light'] .social-theme {"))]) {
+        const face = /--quick-face:\s*([^;]+);/.exec(mode);
+        const edge = /--quick-edge:\s*([^;]+);/.exec(mode);
+        const icon = /--quick-icon:\s*([^;]+);/.exec(mode);
+        is(face !== null && /--color-success-/.test(face[1]), 'the tile face is a success colour in this mode');
+        is(edge !== null && /--color-success-/.test(edge[1]), 'and so is its edge');
+        is(icon !== null && /--color-success-/.test(icon[1]), 'and so is its icon');
+      }
+    }
   }
 
   /*

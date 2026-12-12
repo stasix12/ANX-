@@ -245,7 +245,7 @@ export function scrollToTop(): void {
   }
 }
 
-type ButtonVariant = 'primary' | 'publish' | 'secondary' | 'danger' | 'ghost';
+type ButtonVariant = 'primary' | 'publish' | 'publishTile' | 'secondary' | 'danger' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
@@ -308,6 +308,19 @@ const buttonClass: Record<ButtonVariant, string> = {
    */
   publish:
     'grad-publish bg-success-400 text-on-state shadow-[0_7px_18px_var(--shadow-lift),0_0_16px_-1px_var(--glow-publish),0_0_44px_-6px_var(--glow-publish)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none',
+  /*
+   * ─── 12.12.2026 · הקובייה הירוקה של "פעולות מהירות" ───────────
+   *
+   * אותה משמעות כמו `publish` — ירוק, לעולם לא כחול — אבל כפנים
+   * מרומז עם מסגרת, לפי הרפרנס המחייב של הבעלים. הוא בנוי בדיוק
+   * כמו `secondary` מתחת — מסגרת, פנים, טקסט — רק שהוא שואב מ-success
+   * במקום מ-brand, דרך שלושה טוקנים שלשני המצבים פותרים לבדם.
+   *
+   * בלי הילה: ההילה שייכת לכפתור שממלא את עצמו בירוק, וקובייה
+   * שיושבת בתוך כרטיס לא מזהירה מעצמה.
+   */
+  publishTile:
+    'border border-[var(--quick-edge)] bg-[var(--quick-face)] text-mist-100 hover:bg-[var(--quick-face-hi)] active:bg-[var(--quick-face-hi)]',
   secondary: 'border border-ink-700 bg-ink-900 text-brand-400 hover:bg-ink-800 active:bg-ink-800',
   danger: 'bg-error-500 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-[#9a1e14] active:bg-[#851a11] disabled:shadow-none',
   ghost: 'text-brand-400 hover:bg-ink-800 active:bg-ink-800',

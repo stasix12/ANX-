@@ -22,11 +22,11 @@
  */
 import { createElement } from 'react';
 import { renderSnapshot } from './render-html';
-import { AlertTriangleIcon, MessageIcon, PauseIcon, PlusIcon, SendIcon, UsersIcon } from '@/components/icons';
+import { AlertTriangleIcon, BoltIcon, MessageIcon, PauseIcon, PencilIcon, SendIcon, UsersIcon } from '@/components/icons';
 import { IdentityBar } from '@/components/social/SocialShell';
 import { LiveQueueHero } from '@/components/social/LiveCampaignHero';
 import type { FlowRow } from '@/components/social/LiveFlow';
-import { Button, ButtonLink, StatStrip, type StatStripItem } from '@/components/social/ui';
+import { Button, ButtonLink, Card, StatStrip, type StatStripItem } from '@/components/social/ui';
 
 const ic = { className: 'h-[18px] w-[18px]', 'aria-hidden': true } as const;
 
@@ -40,7 +40,10 @@ const ic = { className: 'h-[18px] w-[18px]', 'aria-hidden': true } as const;
 const COLUMN = 'space-y-3';
 
 /** The two action buttons' own override, pinned the same way. */
-const BTN = 'flex-col !items-start gap-0 !py-2';
+const BTN = 'flex-col gap-1 !py-2.5';
+const GLYPH = 'inline-flex h-7 w-7 items-center justify-center border-2 border-current';
+const TITLE = 'text-[16px] font-extrabold leading-5';
+const SUB = 'text-[11px] font-semibold leading-[14px] text-mist-500';
 
 /* The same two paddings SocialShell puts on <main> for a screen with hideTitle. */
 const MAIN = 'crm-page mx-auto min-w-0 max-w-6xl overflow-x-clip px-4 pb-4 pt-1';
@@ -97,29 +100,39 @@ const queue: FlowRow[] = [
 
 /* The two actions, exactly as the dashboard builds them when nothing is paused. */
 const actions = createElement(
-  'div',
-  { className: 'grid grid-cols-2 gap-2.5 [&>*]:min-w-0' },
+  Card,
+  { className: 'p-3' } as never,
   createElement(
-    ButtonLink,
-    { href: '/social/posts/new', size: 'lg', variant: 'publish', className: BTN } as never,
-    createElement(
-      'span',
-      { className: 'flex items-center gap-1.5 text-[15px] font-extrabold leading-5' },
-      createElement(PlusIcon, { 'aria-hidden': true, className: 'h-4 w-4' }),
-      'פוסט חדש',
-    ),
-    createElement('span', { className: 'text-[11px] font-semibold leading-[15px] opacity-80' }, 'צור ותזמן פוסט לקבוצות'),
+    'div',
+    { className: 'mb-2.5 flex items-center justify-between gap-2' },
+    createElement('h2', { className: 'text-[15px] font-extrabold leading-5 text-mist-300' }, '\u05e4\u05e2\u05d5\u05dc\u05d5\u05ea \u05de\u05d4\u05d9\u05e8\u05d5\u05ea'),
+    createElement(BoltIcon, { 'aria-hidden': true, className: 'h-[18px] w-[18px] shrink-0 text-brand-400' }),
   ),
   createElement(
-    Button,
-    { size: 'lg', variant: 'secondary', className: BTN } as never,
+    'div',
+    { className: 'grid grid-cols-2 gap-2.5 [&>*]:min-w-0' },
     createElement(
-      'span',
-      { className: 'flex items-center gap-1.5 text-[15px] font-extrabold leading-5' },
-      createElement(PauseIcon, { 'aria-hidden': true, className: 'h-4 w-4' }),
-      'השהה פרסום',
+      ButtonLink,
+      { href: '/social/posts/new', size: 'lg', variant: 'publishTile', className: BTN } as never,
+      createElement(
+        'span',
+        { className: `${GLYPH} rounded-[9px] text-[var(--quick-icon)]` },
+        createElement(PencilIcon, { 'aria-hidden': true, className: 'h-3.5 w-3.5' }),
+      ),
+      createElement('span', { className: TITLE }, '\u05e4\u05d5\u05e1\u05d8 \u05d7\u05d3\u05e9'),
+      createElement('span', { className: SUB }, '\u05d9\u05e6\u05d9\u05e8\u05d4 \u05d5\u05ea\u05d6\u05de\u05d5\u05df'),
     ),
-    createElement('span', { className: 'text-[11px] font-semibold leading-[15px] opacity-80' }, 'עצור זמנית את המערכת'),
+    createElement(
+      Button,
+      { size: 'lg', variant: 'secondary', className: BTN } as never,
+      createElement(
+        'span',
+        { className: `${GLYPH} rounded-full` },
+        createElement(PauseIcon, { 'aria-hidden': true, className: 'h-3.5 w-3.5' }),
+      ),
+      createElement('span', { className: TITLE }, '\u05d4\u05e9\u05d4\u05d4 \u05e4\u05e8\u05e1\u05d5\u05dd'),
+      createElement('span', { className: SUB }, '\u05e2\u05e6\u05d9\u05e8\u05d4 \u05d6\u05de\u05e0\u05d9\u05ea'),
+    ),
   ),
 );
 

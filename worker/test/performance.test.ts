@@ -774,4 +774,50 @@ const code = (rel: string) =>
   }
 }
 
+/*
+ * ─── 12.12.2026 · המתג — ומה שלא הוקבל בכוונה ───────────────────────────
+ *
+ *   "שאני מפעיל או מכבה את המתג אני רוצה שזה יגיב ישר ולא יחכה ככ הרבה זמן."
+ *
+ * נמדד: המסד ב-ap-northeast-1 והבעלים בישראל, הלוך-חזור כ-350ms, ולחיצה
+ * אחת עשתה 18 פניות סדרתיות. ארבע קריאות נקיות אוחדו לגל אחד.
+ *
+ * אבל החשוב כאן הוא מה שנשאר סדרתי. heldRes נחתכת עם `waiting` כדי להחליט
+ * אילו שורות להוסיף ל-social_queue, ושם schedule_id הוא NULL — ההערה בקוד
+ * אומרת ש"המסד לא יכול לסרב לתאום". היא השומר היחיד מפני אותה קבוצה
+ * שמקבלת את אותו פוסט פעמיים באותו רגע.
+ *
+ * שני מאמתים חלקו על זה. אחד אמר שהקבוצה בטוחה, השני מצא את החיתוך הזה.
+ * השני צדק, ולכן heldRes מחוץ לגל. הבדיקה הזאת היא מה שמונע מהעתיד
+ * "לסיים את העבודה" ולמשוך אותה פנימה.
+ */
+{
+  const c = src('src/lib/social/client.ts');
+  const fn = c.slice(c.indexOf('export async function setCampaignPostLive'));
+  const body = fn.slice(0, fn.indexOf('\nexport '));
+
+  const wave = body.indexOf('const [to, assignedRead, roundOthersRes, ownSchedules] = await Promise.all([');
+  is(wave > 0, 'the switch asks its four independent questions in one wave');
+  const waveEnd = body.indexOf(']);', wave);
+  const inWave = body.slice(wave, waveEnd);
+  is(!/heldRes|social_queue/.test(inWave), 'and heldRes is NOT in it — it guards a queue insert the database cannot refuse');
+
+  const waiting = body.indexOf('waiting = truncated ?');
+  const held = body.indexOf('const heldRes = await');
+  const firstWrite = body.indexOf('retired += await retirePost(');
+  is(waiting > 0 && held > 0 && firstWrite > 0, 'the three landmarks are all still there');
+  is(waiting < held, 'held is still snapshotted AFTER waiting — the pair it is intersected with');
+  is(held < firstWrite, 'and both still before the first write, so no read crosses a mutation');
+  is(wave < waiting, 'the wave runs before either of them, which is the whole saving');
+
+  is(
+    /for \(const scs of await Promise\.all\(roundOthers\.map\(\(other\) => listSchedules\(other\)\)\)\)/.test(body),
+    'the round\'s other posts are read in one wave, not one request each',
+  );
+  is(
+    !/for \(const other of roundOthers\) \{\s*\n\s*for \(const sc of await listSchedules/.test(body),
+    'and the serial loop that cost a round trip per post is gone',
+  );
+}
+
 console.log(`performance-pass guards OK — ${checks} assertions`);

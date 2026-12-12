@@ -121,7 +121,11 @@ const card = src('src/components/social/CampaignCard.tsx');
    * המתג מפסיק להיות בלעדי ברגע שלפוסט שמדליקים יש יום משלו — ונשאר בלעדי
    * כשאין לו, כי אז שום דבר לא מפריד בינו לבין האחרים.
    */
-  is(/const myDays = \(await listCampaignPostDays\(\[campaignId\]\)\)\.days\.filter/.test(body), 'המתג קורא את הימים של הפוסט שמדליקים');
+  /* 12.12.2026 · הקריאה עברה לתוך גל מקבילי של ארבע קריאות עצמאיות, כדי
+     שהמתג לא ישלם ארבעה הלוך-חזור לטוקיו. הדרישה כאן אף פעם לא הייתה היכן
+     ה-await יושב אלא שהמתג אכן שואל את השאלה ומסנן לפי הפוסט שמדליקים. */
+  is(/listCampaignPostDays\(\[campaignId\]\)/.test(body), 'המתג קורא את הימים של הפוסט שמדליקים');
+  is(/const myDays = assignedRead\.days\.filter\(\(d\) => d\.post_id === postId\)/.test(body), 'ומסנן אותם לפוסט הזה בדיוק');
   is(/const exclusive = myDays\.length === 0;/.test(body), 'ובלעדיות קיימת רק לפוסט בלי ימים');
   is(/const others = exclusive \? roundOthers : \[\];/.test(body), 'פוסט שיש לו ימים לא מכבה אף אחד — זו כל הבקשה "להפעיל את כל הפוסטים במקביל"');
 
@@ -142,7 +146,13 @@ const card = src('src/components/social/CampaignCard.tsx');
    * FROM; `others` is who the switch RETIRES.
    */
   is(/const roundOthers = unwrap<\{ id: string \}\[\]>\(/.test(body), 'הסבב כולו נקרא תמיד, בלי קשר לבלעדיות');
-  is(/for \(const other of roundOthers\) \{\s*\n\s*for \(const sc of await listSchedules\(other\)\) if \(sc\.active\) live_schedules\.push\(sc\);/.test(body), 'והתזמון החוזר של הסבב נאסף ממנו — לא מרשימת המכובים');
+  /* 12.12.2026 · הלולאה הפכה לגל אחד (Promise.all) במקום פנייה לכל פוסט,
+     כי כל אחת עלתה הלוך-חזור לטוקיו. הכלל כאן אינו צורת הלולאה אלא מאיזו
+     רשימה נאסף התזמון: roundOthers — הסבב כולו — ולא others, רשימת המכובים.
+     Promise.all שומר סדר, ולכן live_schedules נבנה באותו סדר בדיוק. */
+  is(/Promise\.all\(roundOthers\.map\(\(other\) => listSchedules\(other\)\)\)/.test(body), 'והתזמון החוזר של הסבב נאסף ממנו — לא מרשימת המכובים');
+  is(/if \(sc\.active\) live_schedules\.push\(sc\)/.test(body), 'ורק תזמון פעיל נאסף, כמו קודם');
+  is(!/listSchedules\(other\)\) if \(sc\.active\)/.test(body), 'ולא נשארה פנייה סדרתית לכל פוסט');
   is(!/for \(const other of others\) \{\s*\n\s*for \(const sc of await listSchedules/.test(body), 'והוא לא נאסף עוד מרשימת המכובים, שריקנה אותו');
   is(body.indexOf('live_schedules.push(sc)') > body.indexOf('waiting = truncated'), 'והאיסוף יצא אל מחוץ לבלוק של התור הממתין');
 
@@ -165,7 +175,11 @@ const card = src('src/components/social/CampaignCard.tsx');
   is(!/savePost\(/.test(body), 'ולא savePost, שכותב כל שדה מוצהר ויכול להחזיר שורה מיושנת על מה שהוקלד במקום אחר');
 
   /* ─ לא לסמוך על ID מהפרונט ─ */
-  is(/const to = await getPost\(postId\)/.test(body), 'הפוסט הנכנס נקרא מהשורה עצמה — "לעולם לא לסמוך על ID שמגיע מהפרונט"');
+  /* 12.12.2026 · getPost עברה לגל המקבילי. הכלל — לעולם לא לסמוך על ID
+     שמגיע מהפרונט — הוא שהשורה נקראת מהמסד ושהבדיקות שלמטה רצות עליה,
+     ולא היכן ה-await יושב. */
+  is(/Promise\.all\(\[\s*\n\s*getPost\(postId\)/.test(body), 'הפוסט הנכנס נקרא מהשורה עצמה — "לעולם לא לסמוך על ID שמגיע מהפרונט"');
+  is(/if \(!to\) throw new Error/.test(body), 'ואם הוא לא קיים — ההחלפה נעצרת');
   is(/to\.status === 'archived'/.test(body), 'ופוסט בארכיון נדחה במקום להפוך לפוסט של סבב פעיל');
   is(/to\.campaign_id && to\.campaign_id !== campaignId/.test(body), 'ופוסט שמשויך לסבב אחר נדחה — rules.ts פותר שורה ממתינה כ-item.campaign_id ?? post.campaign_id, ולכן העברה בין סבבים מותירה את השורות הממתינות נשפטות מול הסבב הקודם');
   is(/if \(!live\) \{/.test(body), 'וכיבוי הוא ענף משלו, שלא קורא כלום ולא בונה כלום');

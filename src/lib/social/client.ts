@@ -2394,7 +2394,29 @@ export async function setCampaignPostLive(input: {
   }
 
   /* ── 1. הפוסט שמדליקים, מהשורה עצמה ────────────────────────────────── */
-  const to = await getPost(postId);
+  /*
+   * ─── 12.12.2026 · ארבע שאלות בגל אחד, לא ארבעה הלוך-חזור ─────────────
+   *
+   *   "שאני מפעיל או מכבה את המתג אני רוצה שזה יגיב ישר."
+   *
+   * המסד ב-ap-northeast-1 והבעלים בישראל: הלוך-חזור אחד הוא כ-350ms, ולכן
+   * כל await סדרתי כאן הוא שליש שנייה מול האצבע שלו. ארבע הקריאות האלה
+   * שואלות רק על postId ועל campaignId — שניהם ארגומנטים של הפונקציה —
+   * ואף אחת מהן לא כותבת, ולכן אף אחת לא יכולה לראות את התוצאה של אחרת.
+   * הכתיבה הראשונה עדיין היא לולאת ה-retire למטה, וכל בדיקה שיכולה לסרב
+   * להחלפה עדיין רצה לפניה.
+   *
+   * heldRes אינה כאן, בכוונה. היא נחתכת עם `waiting` כדי להחליט על הוספת
+   * שורות לתור, ושם schedule_id הוא NULL — ההערה למטה אומרת ש"המסד לא
+   * יכול לסרב לתאום". היא השומר היחיד מפני אותה קבוצה שמקבלת את אותו פוסט
+   * פעמיים באותו רגע, והיא נשארת בדיוק איפה ואחרי מה שהיא היום.
+   */
+  const [to, assignedRead, roundOthersRes, ownSchedules] = await Promise.all([
+    getPost(postId),
+    listCampaignPostDays([campaignId]),
+    db().from('social_posts').select('id').eq('campaign_id', campaignId).neq('id', postId).neq('status', 'archived'),
+    listSchedules(postId),
+  ]);
   if (!to) throw new Error('הפוסט שביקשתם להחליף אליו לא נמצא.');
   if (to.status === 'archived') throw new Error('הפוסט הזה בארכיון. שחזרו אותו מהארכיון קודם.');
   if (to.campaign_id && to.campaign_id !== campaignId) {
@@ -2428,7 +2450,7 @@ export async function setCampaignPostLive(input: {
    * what it always was. That is also what keeps every existing campaign
    * behaving as it does today.
    */
-  const myDays = (await listCampaignPostDays([campaignId])).days.filter((d) => d.post_id === postId);
+  const myDays = assignedRead.days.filter((d) => d.post_id === postId);
   const exclusive = myDays.length === 0;
 
   /* ── 2. כל שאר הפוסטים של הסבב, ומה שממתין להם ─────────────────────── */
@@ -2447,9 +2469,7 @@ export async function setCampaignPostLive(input: {
    * nobody. Gathering the template inside `if (others.length)` tied the first
    * to the second, so the moment the feature worked the template vanished.
    */
-  const roundOthers = unwrap<{ id: string }[]>(
-    await db().from('social_posts').select('id').eq('campaign_id', campaignId).neq('id', postId).neq('status', 'archived'),
-  ).map((r) => r.id);
+  const roundOthers = unwrap<{ id: string }[]>(roundOthersRes).map((r) => r.id);
   const others = exclusive ? roundOthers : [];
 
   let waiting: {
@@ -2478,8 +2498,10 @@ export async function setCampaignPostLive(input: {
   /* התזמון החוזר של הסבב, לפני שהכיבוי מכבה אותו. רק weekly/interval
      שורדים עד כאן — plan.ts מכבה now/once/drip ברגע שתכננו.
      מ-roundOthers ולא מ-others: ראה ההערה למעלה. */
-  for (const other of roundOthers) {
-    for (const sc of await listSchedules(other)) if (sc.active) live_schedules.push(sc);
+  /* גל אחד במקום פנייה לכל פוסט. Promise.all שומר על סדר המערך, ולכן
+     live_schedules נבנה באותו סדר בדיוק שהלולאה הסדרתית בנתה אותו. */
+  for (const scs of await Promise.all(roundOthers.map((other) => listSchedules(other)))) {
+    for (const sc of scs) if (sc.active) live_schedules.push(sc);
   }
 
   /* משבצות שהפוסט הנדלק כבר תופס — אותה שאלה ש-occupiedSlots שואל
@@ -2513,7 +2535,6 @@ export async function setCampaignPostLive(input: {
    * 'interval' are the two that are inactive ONLY because the switch turned
    * them off, and they are exactly what "tomorrow" depends on.
    */
-  const ownSchedules = await listSchedules(postId);
   const revivable = ownSchedules.filter((sc) => !sc.active && (sc.mode === 'weekly' || sc.mode === 'interval'));
   const keptOwnSchedule = ownSchedules.some((sc) => sc.active) || revivable.length > 0;
 

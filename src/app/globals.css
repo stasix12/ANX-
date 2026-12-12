@@ -1600,6 +1600,18 @@
   --shadow-cast: color-mix(in oklab, var(--color-shadow) 34%, transparent);
 
   /*
+   * ─── 12.12.2026 · ההילה סביב כפתור הפרסום ─────────────────
+   *
+   *   "תעשה אותו חזק יותר עם הילה החוצה."
+   *
+   * WHITE ON THE DARK GROUND, which is what he asked for, and it only works
+   * because the ground is dark: a white halo on the light mode's #EAF1FD
+   * page would be nothing at all. So the light mode glows in the button's
+   * OWN green instead — the same colour, seen against the page it has.
+   */
+  --glow-publish: color-mix(in oklab, #ffffff 48%, transparent);
+
+  /*
    * RADIUS, as three values rather than a dozen. Unchanged by the swap: the
    * reference's corners are the same soft radii this theme already draws, and
    * moving them would be a rebuild rather than a repaint.
@@ -1845,6 +1857,9 @@ html[data-social-mode='light'] .social-theme {
      ground reads as grey dirt; the ground's own hue, darkened, reads as depth.
      And at the light alphas — the four steps the dark block raises. */
   --color-shadow: #0b2545;
+  /* A white halo would be invisible on this page; the button's own green is
+     what reads here. */
+  --glow-publish: color-mix(in oklab, var(--color-success-500) 55%, transparent);
   --shadow-contact: color-mix(in oklab, var(--color-shadow) 3%, transparent);
   --shadow-ambient: color-mix(in oklab, var(--color-shadow) 6%, transparent);
   --shadow-lift: color-mix(in oklab, var(--color-shadow) 6%, transparent);

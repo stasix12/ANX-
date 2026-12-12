@@ -290,13 +290,20 @@ const buttonClass: Record<ButtonVariant, string> = {
    * product: dark on the bright green, white on the deep one. Measured
    * 8.92 / 6.50 in the dark mode and 5.69 / 5.48 in the light.
    */
-  /* וקצה לבן זוהר — "תדגיש אותו קצת מקצוות אם לבן זוהר". A
-     ring rather than a border: it is drawn INSIDE the button, so the
-     green keeps its exact size and nothing on the grid beside it moves.
-     35% and inset, which on the bright green reads as a lit edge rather
-     than as a white outline round a button. */
+  /*
+   * וקצה לבן זוהר עם הילה — "תעשה אותו חזק יותר עם הילה החוצה".
+   *
+   * TWO THINGS, AND THEY DO DIFFERENT JOBS. The ring is INSET — drawn inside
+   * the button — so the green keeps its exact size and nothing on the grid
+   * beside it moves; at 2px and 70% it is a lit rim rather than the hairline
+   * it started as. The halo is the second shadow layer, spread outward from
+   * the edge in --glow-publish (globals.css), which is white on the dark page
+   * and the button's own green on the light one.
+   *
+   * Both go when the button is disabled: a paused system must not glow.
+   */
   publish:
-    'grad-publish bg-success-400 text-on-state ring-1 ring-inset ring-white/35 shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none disabled:ring-0',
+    'grad-publish bg-success-400 text-on-state ring-2 ring-inset ring-white/70 shadow-[0_7px_18px_var(--shadow-lift),0_0_26px_-2px_var(--glow-publish)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none disabled:ring-0',
   secondary: 'border border-ink-700 bg-ink-900 text-brand-400 hover:bg-ink-800 active:bg-ink-800',
   danger: 'bg-error-500 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-[#9a1e14] active:bg-[#851a11] disabled:shadow-none',
   ghost: 'text-brand-400 hover:bg-ink-800 active:bg-ink-800',

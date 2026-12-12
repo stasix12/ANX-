@@ -111,7 +111,18 @@ is(/runCovers\(ids\)/.test(page), 'the covers come from one bulk read');
 
   /* THE CHIPS DECIDE, AND THEY DECIDE FIRST. */
   is(covers.indexOf('listCampaignPostDays(campaignIds)') < covers.indexOf("from('social_queue')"), 'השיוך נשאל לפני התור — התמונה היא תוית של היום, לא קבלה על התור');
-  is(/for \(let ahead = 0; ahead <= 7/.test(covers), 'והסריקה מתחילה היום: היום הוא היום עד חצות בשעון ירושלים');
+  /* והבחירה עצמה יושבת במקום אחד, כי שני מסכים שואלים אותה:
+     כרטיס הקמפיין שאל עד היום "על מי התור ממתין", ושתי התשובות
+     נחלקו באותה שבת עצמה. */
+  is(/postOfDay\(schedule, owner\.get\(campaignId\)/.test(covers), 'הבחירה עוברת דרך postOfDay() — אותה קריאה שמסך הקמפיינים עושה');
+  {
+    const sched = code('src/lib/social/campaign-schedule.ts');
+    const fn = sched.slice(sched.indexOf('export function postOfDay'));
+    is(/for \(let ahead = 0; ahead <= 7/.test(fn), 'והסריקה מתחילה היום: היום הוא היום עד חצות בשעון ירושלים');
+    is(/addDaysISO\(today, ahead\)/.test(fn), 'ובימי לוח, לא בחיסור של 24 שעות');
+    is(/shownSchedule\(schedule\)\.days/.test(fn), 'והימים הפתוחים מ-shownSchedule()');
+    is(/return owner\.get\(day\) \?\? null;/.test(fn), 'והיום הפתוח הראשון עוצר את הסריקה בין שיש לו פוסט ובין שאין');
+  }
   is(/const unassigned = campaignIds\.filter\(\(id\) => !out\[id\]\)/.test(covers), 'ולתור מגיעים רק הסבבים שהשבבים לא ענו עליהם');
   is(/\.in\('campaign_id', unassigned\)/.test(covers), 'והקריאה מהתור לא שואלת על הסבבים האלה בכלל');
 
@@ -121,15 +132,11 @@ is(/runCovers\(ids\)/.test(page), 'the covers come from one bulk read');
   is(/assignedFor\.installed/.test(covers), 'ומסד שלא עודכן מדלג עליה');
 
   /* היום של הסבב, דרך הפונקציה שהמסך מצייר בה את השבבים עצמם. */
-  is(/shownSchedule\(schedule\)\.days/.test(covers), 'הימים הפתוחים מגיעים מ-shownSchedule(), לא מעותק מוטבע של הכלל');
   is(/campaignWindows\(withDays\)/.test(covers), 'ולוחות הזמנים מהקריאה שכבר קיימת לאותן שש העמודות');
-  is(/addDaysISO\(today, ahead\)/.test(covers), 'והסריקה הולכת בימי לוח — לא בחיסור של 24 שעות ששני מעברי השעון בישראל היו מזיזים');
-  is(/owner\.set\(`\$\{a\.campaign_id\}:\$\{a\.weekday\}`/.test(covers), 'והשיוך ממופתח לפי קמפיין ויום, כך ששני סבבים באותו יום לא מתנגשים');
+  is(/byDay\.set\(a\.weekday, a\.post_id\)/.test(covers) && /owner\.get\(a\.campaign_id\)/.test(covers), 'והשיוך ממופתח לפי קמפיין ויום, כך ששני סבבים באותו יום לא מתנגשים');
 
   /* יום פתוח בלי פוסט אינו יום לדלג עליו: ללבוש את התמונה של
      מחרתיים ביום שאין בו פרסום הוא לומר דבר לא נכון על היום. */
-  const scan = covers.slice(covers.indexOf('for (let ahead'));
-  is(/if \(postId\) wanted\.set\(campaignId, postId\);\s*(\/\*[\s\S]*?\*\/\s*)?break;/.test(scan), 'היום הפתוח הראשון עוצר את הסריקה בין שיש לו פוסט ובין שאין');
   is(/\.neq\('status', 'archived'\)/.test(covers), 'ופוסט בארכיון לא מלביש את הכרטיס');
 
   /* ושום קריאה כאן לא זורקת. הקורא היחיד תופס ומוחק את כל המפה,

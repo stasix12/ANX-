@@ -6,7 +6,7 @@ import { detectCity } from './cities';
 import { COVERAGE_PER_DAY_DEFAULT, clampCoveragePerDay } from './coverage';
 import { cycleTick, type PublishCycle } from './publish-cycle';
 import { addDaysISO, counted, startOfZonedDay, zonedDateISO, zonedHM, zonedToUtc } from './time';
-import { DEFAULT_CAMPAIGN_REPEAT, MAX_GAP_SECONDS, MIN_GAP_SECONDS, MIN_REPEAT_HOURS, gapMinutesFor, dayRelativeHe, repeatWindowSentence, gapChoiceLabel, readRounds, readSchedule, readRepeat, repeatColumns, roundsColumn, roundsWindowFix, shownSchedule, weeklyPlanFor, type RoundsVerdict, type CampaignRepeat, type CampaignRound, type CampaignSchedule, type RoundFields, type ScheduleFields } from './campaign-schedule';
+import { DEFAULT_CAMPAIGN_REPEAT, MAX_GAP_SECONDS, MIN_GAP_SECONDS, MIN_REPEAT_HOURS, gapMinutesFor, dayRelativeHe, repeatWindowSentence, gapChoiceLabel, readRounds, readSchedule, readRepeat, repeatColumns, postOfDay, roundsColumn, roundsWindowFix, shownSchedule, weeklyPlanFor, type RoundsVerdict, type CampaignRepeat, type CampaignRound, type CampaignSchedule, type RoundFields, type ScheduleFields } from './campaign-schedule';
 import { projectQueue, roundAnchor, spacingFrom, windowedCascade, type AccountSpacing, type CampaignGate } from './projection';
 import { JOINED_QUERY, normalizeQuery } from './discovery';
 import type { JoinProgress } from './join-run';
@@ -5491,31 +5491,24 @@ export async function runCovers(campaignIds: string[]): Promise<Record<string, M
   if (assignedFor.installed && assignedFor.days.length) {
     const withDays = campaignIds.filter((id) => assignedFor.days.some((d) => d.campaign_id === id));
     const schedules = await campaignWindows(withDays);
-    const owner = new Map<string, string>();
-    for (const a of assignedFor.days) owner.set(`${a.campaign_id}:${a.weekday}`, a.post_id);
+    const owner = new Map<string, Map<number, string>>();
+    for (const a of assignedFor.days) {
+      let byDay = owner.get(a.campaign_id);
+      if (!byDay) owner.set(a.campaign_id, (byDay = new Map<number, string>()));
+      byDay.set(a.weekday, a.post_id);
+    }
 
-    const today = zonedDateISO(new Date());
+    /* postOfDay() IS THE ANSWER, and it is the campaigns screen's answer too.
+       The scan used to be written out here, and the card on /social/campaigns
+       asked a different question entirely ("which post is the queue waiting
+       on"), so the two screens disagreed on the same Saturday. */
+    const now = new Date();
     const wanted = new Map<string, string>();
     for (const campaignId of withDays) {
       const schedule = schedules[campaignId];
       if (!schedule) continue;
-      /* THE DAYS THE SCREEN SHOWS, through the same function the screen uses:
-         a round that publishes every day stores the flag down and leaves its
-         day list inert, and shownSchedule() is the one place that knows it. */
-      const open = new Set(shownSchedule(schedule).days);
-      if (!open.size) continue;
-      for (let ahead = 0; ahead <= 7; ahead += 1) {
-        const day = new Date(`${addDaysISO(today, ahead)}T12:00:00Z`).getUTCDay();
-        if (!open.has(day)) continue;
-        const postId = owner.get(`${campaignId}:${day}`);
-        if (postId) wanted.set(campaignId, postId);
-        /* STOP AT THE FIRST OPEN DAY EITHER WAY. A day the round runs on with
-           no post assigned publishes nothing, so scanning past it would wear
-           the picture of a post that is not that day's. Such a round falls
-           through to the layers below and keeps the picture it had before the
-           chips existed. */
-        break;
-      }
+      const postId = postOfDay(schedule, owner.get(campaignId) ?? new Map(), now);
+      if (postId) wanted.set(campaignId, postId);
     }
 
     if (wanted.size) {

@@ -240,9 +240,26 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
   is(/media=\{coverOf\(face\?\.media\)\}/.test(page), 'the grid tile gets the cover through the shared rule, not media[0]');
   is(!/\.media\?\.\[0\]/.test(page), 'and the blind pick is gone from this screen');
   is(
-    /const face = mine\.find\(\(p\) => live\.includes\(p\.id\) && p\.media\?\.length\)/.test(page),
+    /const face = dayFace \?\? mine\.find\(\(p\) => live\.includes\(p\.id\) && p\.media\?\.length\)/.test(page),
     'and the face of the run is the post that is PUBLISHING, with the newest one only as the fallback',
   );
+
+/*
+ * ─── 12.12.2026 · והשבב של היום קודם לכולם ─────────────────────
+ *
+ *   "מעולה עכשיו עובד, רק שיסתנכרן גם במסך הזה."
+ *
+ * "Which post is the queue waiting on" answers with whatever the queue
+ * happens to hold, and on a round with a post per weekday that was the
+ * previous day's post. The owner's rule is that ש׳ belongs to the post he
+ * assigned to ש׳, and the dashboard hero already obeys it — through
+ * postOfDay(), which this screen now calls too, so the two cannot drift.
+ */
+is(/postOfDay\(scheduleOf\(c\), ownerOfToday\)/.test(page), 'הכרטיס שואל את אותה פונקציה שהעמוד הראשי שואל');
+is(/listCampaignPostDays\(ids\)/.test(page), 'והשיוכים נקראים לכל הרשימה בקריאה אחת, לא אחת לכרטיס');
+is(/const ownerOfToday = daysByCampaign\.get\(c\.id\)/.test(page), 'וכל כרטיס מקבל את השיוך של הקמפיין שלו בלבד');
+/* וסבב בלי שיוכים — כל סבב שקדם לתכונה — נופל בדיוק לשתי השורות שהיו כאן קודם. */
+is(/const dayFace = dayPostId \? mine\.find\(\(p\) => p\.id === dayPostId && p\.media\?\.length\) \?\? null : null;/.test(page), 'ובלי שיוך הכלל הישן עומד במקומו בדיוק כפי שהיה');
 }
 
 /* ══════════ 2b. THE SHEET: ONE HOUR, AND IT SAVES BEFORE IT SAYS SO ════ */

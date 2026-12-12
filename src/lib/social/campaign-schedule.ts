@@ -643,6 +643,45 @@ export function weeklyPlanFor(
 }
 
 /**
+ * ─── 12.12.2026 · של מי היום ───────────────────────────────────
+ *
+ *   "מעולה עכשיו עובד, רק שיסתנכרן גם במסך הזה."
+ *
+ * The post whose weekday it is: today if the round runs today, otherwise the
+ * first day forward that it does run on. Returns null when the round has no
+ * open day, or when the day it lands on has no post — a day the round runs on
+ * with no assignment publishes nothing, and that is an answer, not a day to
+ * scan past.
+ *
+ * IT LIVES HERE, ONCE, because two screens ask it. The dashboard hero asked
+ * it inside runCovers and the campaigns card asked "which post is the queue
+ * waiting on", and the two gave different answers on the same Saturday. This
+ * file already carries the lesson twice over: a rule expressed in two places
+ * is a rule that disagrees with itself within the week.
+ *
+ * CALENDAR DAYS through addDaysISO, never a 24-hour subtraction, so neither
+ * Israeli clock change can move the edge; and the open days come from
+ * shownSchedule(), because a round that publishes every day stores its flag
+ * down and leaves its day list inert.
+ */
+export function postOfDay(
+  schedule: CampaignSchedule,
+  /** weekday (0 = ראשון) → post id, for ONE campaign. */
+  owner: ReadonlyMap<number, string>,
+  now: Date = new Date(),
+): string | null {
+  const open = new Set(shownSchedule(schedule).days);
+  if (!open.size) return null;
+  const today = zonedDateISO(now);
+  for (let ahead = 0; ahead <= 7; ahead += 1) {
+    const day = new Date(`${addDaysISO(today, ahead)}T12:00:00Z`).getUTCDay();
+    if (!open.has(day)) continue;
+    return owner.get(day) ?? null;
+  }
+  return null;
+}
+
+/**
  * 'HH:MM' plus N hours, wrapping at midnight.
  *
  * Used for the hour a NEW round opens at: twelve hours after the last one,

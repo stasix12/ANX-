@@ -54,7 +54,7 @@ import {
 } from '@/lib/social/client';
 import { campaignFinished, campaignState, cancellableRows, type CampaignState } from '@/lib/social/campaign';
 import { SNAPSHOT, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
-import { MIN_REPEAT_HOURS, readRepeat, readSchedule, repeatColumns, repeatFloorFrom, scheduleColumns, type CampaignRepeat, type CampaignSchedule, readRounds, roundsColumn, roundsSavedMessage, type CampaignRound,} from '@/lib/social/campaign-schedule';
+import { MIN_REPEAT_HOURS, readRepeat, postOfDay, readSchedule, repeatColumns, repeatFloorFrom, scheduleColumns, type CampaignRepeat, type CampaignSchedule, readRounds, roundsColumn, roundsSavedMessage, type CampaignRound,} from '@/lib/social/campaign-schedule';
 import { accountGapLabel } from '@/lib/social/rules';
 import { counted, startOfZonedDay } from '@/lib/social/time';
 import { scheduleReadout, type AccountSpacing } from '@/lib/social/schedule-readout';
@@ -462,6 +462,47 @@ export default function CampaignsPage() {
   const [postDays, setPostDays] = useState<CampaignPostDay[]>([]);
   /** False only when the database has not been updated yet — said on screen. */
   const [postDaysReady, setPostDaysReady] = useState(true);
+
+  /*
+   * ─── 12.12.2026 · וגם הכרטיסים במסך הזה ────────────────────
+   *
+   *   "מעולה עכשיו עובד, רק שיסתנכרן גם במסך הזה."
+   *
+   * The sheet's own read below answers for ONE campaign, the one that is
+   * open. The cards need every campaign on screen, because each wears the
+   * picture of whichever of its posts owns today. One read for the list, not
+   * one per card — the same shape as the covers read on the dashboard.
+   */
+  const [cardDays, setCardDays] = useState<CampaignPostDay[]>([]);
+  useEffect(() => {
+    const ids = (campaigns ?? []).map((c) => c.id);
+    if (!ids.length) {
+      setCardDays([]);
+      return;
+    }
+    let alive = true;
+    void listCampaignPostDays(ids)
+      .then((res) => {
+        if (alive) setCardDays(res.days);
+      })
+      /* A database without the chips, or a read that failed, means no
+         assignments — and the face falls back to what it was before them. */
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [campaigns]);
+
+  /** campaign id → (weekday → post id), for postOfDay(). */
+  const daysByCampaign = useMemo(() => {
+    const out = new Map<string, Map<number, string>>();
+    for (const d of cardDays) {
+      let byDay = out.get(d.campaign_id);
+      if (!byDay) out.set(d.campaign_id, (byDay = new Map<number, string>()));
+      byDay.set(d.weekday, d.post_id);
+    }
+    return out;
+  }, [cardDays]);
 
   /* ON OPEN, ONCE. A campaign closed and reopened re-reads, because another
      device may have taken a day in between. */
@@ -1516,7 +1557,23 @@ export default function CampaignsPage() {
                * to prefer and the newest one is the honest answer.
                */
               const live = livePostsOf(c);
-              const face = mine.find((p) => live.includes(p.id) && p.media?.length) ?? mine.find((p) => p.media?.length) ?? null;
+              /*
+               * ─── 12.12.2026 · והפנים היא של השבב של היום ──────────
+               *
+               * On a round with a post per weekday the question below — which
+               * post is the queue waiting on — answers with whatever the queue
+               * happens to hold, and the owner's rule is that ש׳ belongs to
+               * the post he assigned to ש׳. postOfDay() is the same call the
+               * dashboard hero makes, so the two screens cannot drift apart.
+               *
+               * Only a round that uses the chips is affected: with no
+               * assignment postOfDay() answers null and the two rules below
+               * stand exactly as they were.
+               */
+              const ownerOfToday = daysByCampaign.get(c.id);
+              const dayPostId = ownerOfToday ? postOfDay(scheduleOf(c), ownerOfToday) : null;
+              const dayFace = dayPostId ? mine.find((p) => p.id === dayPostId && p.media?.length) ?? null : null;
+              const face = dayFace ?? mine.find((p) => live.includes(p.id) && p.media?.length) ?? mine.find((p) => p.media?.length) ?? null;
               return (
                 <CampaignTile
                   key={c.id}

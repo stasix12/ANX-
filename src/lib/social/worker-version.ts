@@ -2549,4 +2549,15 @@ export const WORKER_VERSION = '4.95.0';
  * שרץ בדפדפן על לוח הבקרה, וה-bundler מסיר אותו מהחבילה של
  * העובד. לכן 4.95.0 נשארת ורק הטביעה מתעדכנת.
  */
-export const WORKER_FINGERPRINT = '19e24c7060d68534';
+/*
+ * ─── 12.12.2026 (iii) · מיקבול הקריאות של המתג ───────────────────
+ *
+ * מה שזז בתוך הטביעה: client.ts בלבד — setCampaignPostLive מאחדת
+ * ארבע קריאות לגל אחד, ואיסוף התזמון של הסבב הפסיק להיות N+1.
+ *
+ * האם זה חייב להגיע למחשב? לא, ונמדד: אחרי npm run build:app,
+ * setCampaignPostLive, assignedRead ו-roundOthersRes מופיעים
+ * ב-dist/app/worker.cjs אפס פעמים. זה מסלול של מסך הקמפיינים
+ * בדפדפן; העובד מתקשר לתור ישירות. 4.95.0 נשארת.
+ */
+export const WORKER_FINGERPRINT = 'df1369f737ab7937';

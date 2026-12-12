@@ -5,6 +5,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
+/** brand-400 — "every blue WORD" — as the browser renders it, read from the
+ *  theme block the page under test is wearing. */
+function brandWord(): string {
+  const css = readFileSync('src/app/globals.css', 'utf8');
+  const open = css.indexOf('{', css.indexOf('.social-theme {'));
+  const block = css.slice(open, css.indexOf('\n}', open));
+  const hex = /--color-brand-400:\s*(#[0-9a-fA-F]{6})/.exec(block);
+  assert.ok(hex, 'brand-400 is not declared as a hex in .social-theme');
+  const n = parseInt(hex![1].slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
 /**
  * "תזמון פרסום" — PRESSED, not just rendered.
  *
@@ -493,7 +505,17 @@ async function main(): Promise<void> {
       is(saving!.shown, 'and it is on screen, with a box of its own');
       is(saving!.text.includes('שומר'), `and it says what is happening — "${saving!.text}"`);
       is(saving!.turning > 0, 'THE CIRCLE IS ACTUALLY TURNING — a spin class with no animation behind it is a still picture');
-      eq(saving!.colour, 'rgb(21, 80, 196)', 'and it is the product\'s own blue, as he asked');
+      /*
+       * ─── 12.12.2026 · הכחול של התוכנה, לא הקסבע הזה ─────────────
+       *
+       * The claim is unchanged — the spinner is the product's own blue and not
+       * a colour this component invented. It used to be spelled rgb(21, 80,
+       * 196), which was brand-400's value while the app had one palette; it
+       * has two now, so a typed hex here asserts the LIGHT mode's blue about
+       * a page rendered in the dark one. It reads the token instead, which is
+       * the claim that was always meant.
+       */
+      eq(saving!.colour, brandWord(), 'and it is the product\'s own blue, as he asked');
       eq(saving!.aria, 'true', 'the panel announces itself busy to a screen reader too');
       eq(saving!.dayOff, true, 'the days stay switched off while the write runs — the old behaviour, which was right');
       eq(saving!.hourOff, true, 'and so does the hour');

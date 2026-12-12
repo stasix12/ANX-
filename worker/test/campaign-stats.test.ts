@@ -196,6 +196,35 @@ async function main(): Promise<void> {
       await page.goto(`file://${path.join(dir, 'index.html')}`);
       await page.waitForSelector('.anxp-col');
 
+      /*
+       * THE SAME CHART, READ IN EITHER MODE. The attribute on <html> is the
+       * whole mechanism (src/lib/social/mode.ts), so this is exactly what the
+       * switch in Settings does — no second fixture, and nothing that could
+       * pass while the real switch is broken.
+       *
+       * AND READ SETTLED: the bars carry a colour transition, so a value read
+       * in the same tick as the attribute change is the colour the chart is
+       * LEAVING, not the one it is arriving at.
+       */
+      async function chartIn(mode: 'dark' | 'light') {
+        await page.evaluate((m) => {
+          document.documentElement.setAttribute('data-social-mode', m);
+        }, mode);
+        await page.waitForTimeout(260);
+        return page.evaluate(() => {
+          const good = document.querySelector('.anxp-bar[data-tone="good"]') as HTMLElement;
+          const bad = document.querySelector('.anxp-bar[data-tone="bad"]') as HTMLElement;
+          const rg = document.querySelector('.anxp-ringgood') as unknown as HTMLElement;
+          const rb = document.querySelector('.anxp-ringbad') as unknown as HTMLElement;
+          return {
+            goodFill: getComputedStyle(good).backgroundColor,
+            badFill: getComputedStyle(bad).backgroundColor,
+            ringGood: getComputedStyle(rg).stroke,
+            ringBad: getComputedStyle(rb).stroke,
+          };
+        });
+      }
+
       /* NO NAMED ARROW INSIDE evaluate(): tsx transpiles this file with
          esbuild's keepNames, which wraps `const f = () => …` in a __name
          helper that does not exist in the page. Everything here is inline. */
@@ -576,16 +605,33 @@ async function main(): Promise<void> {
       is(seen.bars[17].good === 0 && seen.bars[17].bad > 0, `${w}: a day that only failed is drawn, and in red`);
 
       /*
-       * THE COLOURS ARE THE BRIEF'S OWN, THROUGH TOKENS — "ירוק הצלחה:
-       * #16A34A · אדום כישלון: #EF4444". Asserted as the rendered rgb so a
-       * rule that types a hex of its own, or drifts to the darker text
-       * greens, fails here. The tokens live in the .social-theme block;
-       * nothing under .anxp-* writes a colour literal.
+       * THE COLOURS ARE THE BRIEF'S OWN, THROUGH TOKENS — AND THERE ARE TWO
+       * BRIEFS NOW, so there are two pairs and both are asserted.
+       *
+       *   light  "ירוק הצלחה: #16A34A · אדום כישלון: #EF4444"
+       *   dark   "ירוק פעיל: #28E98C · אדום כשלים: #F05252"
+       *
+       * Four values the owner typed himself, so all four are typed here
+       * rather than read back out of the stylesheet — a guard that reads its
+       * own expectation proves only that somebody typed the same thing
+       * twice. Asserted as the RENDERED rgb, so a rule that writes a hex of
+       * its own, or drifts to the darker text greens, still fails. The
+       * tokens live in the two .social-theme blocks; nothing under .anxp-*
+       * writes a colour literal.
        */
-      eq(seen.goodFill, 'rgb(22, 163, 74)', `${w}: the green bar is --color-chart-good (#16A34A)`);
-      eq(seen.badFill, 'rgb(239, 68, 68)', `${w}: the red bar is --color-chart-bad (#EF4444)`);
-      eq(seen.ringGood, seen.goodFill, `${w}: the ring is drawn in the same green as the bars`);
-      eq(seen.ringBad, seen.badFill, `${w}: and the same red`);
+      const chart = await chartIn('dark');
+      const chartLight = await chartIn('light');
+      eq(chart.goodFill, 'rgb(40, 233, 140)', `${w}: dark mode — the green bar is --color-chart-good (#28E98C)`);
+      eq(chart.badFill, 'rgb(240, 82, 82)', `${w}: dark mode — the red bar is --color-chart-bad (#F05252)`);
+      eq(chartLight.goodFill, 'rgb(22, 163, 74)', `${w}: light mode — the green bar is --color-chart-good (#16A34A)`);
+      eq(chartLight.badFill, 'rgb(239, 68, 68)', `${w}: light mode — the red bar is --color-chart-bad (#EF4444)`);
+      for (const [mode, c] of [['dark', chart], ['light', chartLight]] as const) {
+        eq(c.ringGood, c.goodFill, `${w}: ${mode} mode — the ring is drawn in the same green as the bars`);
+        eq(c.ringBad, c.badFill, `${w}: ${mode} mode — and the same red`);
+      }
+      /* Back to the default before anything else in this width is read: the
+         helper leaves the document in whichever mode it looked at last. */
+      await chartIn('dark');
 
       eq(seen.firstDay, '01', `${w}: the first column is the first of the month`);
       eq(seen.scrollAt, 0, `${w}: and the chart opens on it rather than on the 31st`);

@@ -1350,15 +1350,43 @@ export function SocialShell({
    */
   const furniture = (
     <>
-      {/* Phone: iOS-style bottom tab bar, thumb-reachable. */}
+      {/*
+        ─── 12.12.2026 · סרגל הכלים צף ושקוף ─────────────────────────
+
+          "את הסרגל כלים לעשות אותו בהשראה כמו בתמונה הזאת וגם שיהיה קצת שקוף."
+
+        A PILL THAT FLOATS, not a strip glued to the bottom edge. It is inset
+        from both sides and lifted off the bottom, so the page runs on
+        underneath it — which is what makes "קצת שקוף" mean anything. A bar
+        flush against the edge with content stopping dead above it has nothing
+        to be translucent about.
+
+        88% AND NOT LESS, AND THAT NUMBER IS MEASURED. Whatever scrolls under
+        the bar composites into the ground its labels stand on, so the floor
+        is set by the BRIGHTEST surface in the product passing beneath it —
+        the success green #5CF2A8. mist-500 on the bar over that green reads
+        4.67 at 88%, 4.50 at 86% and 3.82 at 80%; over the page's own pools it
+        is 6.2-6.3 either way. 88% is the last step where the dimmest label in
+        the bar still clears AA against the worst thing that can pass behind
+        it, so that is where it sits.
+
+        THE SAFE AREA MOVED FROM THE PADDING TO THE OFFSET. The bar used to
+        absorb the home-indicator inset by growing taller; a floating bar
+        cannot — it has to sit ABOVE the indicator instead. Same token, same
+        promise ("הסרגל כלים למטה לא מקובע"), read as a distance from the
+        bottom rather than as padding inside. The page's own reserved strip
+        (4.5rem + --safe-b, further up this file) still clears it: the pill is
+        ~54px plus the 8px gap.
+
+        Nothing inside it changed — same four tabs, same order, same labels,
+        same icons, same handlers. "אין להזיז כפתורים" is about the
+        arrangement, and the arrangement is untouched.
+      */}
       <nav
         aria-label={t('ניווט ראשי')}
-        // The bar lifts off the content in the ground's own hue, darkened —
-        // a violet shade rather than black, which on a white-purple page
-        // reads as grey dirt rather than as depth.
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-700 bg-ink-850/96 pb-[var(--safe-b)] shadow-[0_-6px_24px_var(--shadow-ambient)] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.5rem+var(--safe-b))] z-40 mx-auto max-w-lg overflow-hidden rounded-full border border-ink-700 bg-ink-850/88 shadow-[0_10px_30px_var(--shadow-cast)] backdrop-blur-2xl md:hidden"
       >
-        <ul className="mx-auto flex max-w-lg items-stretch">
+        <ul className="flex items-stretch">
           {nav
             .filter((n) => MOBILE_TABS.includes(n.href))
             .map(({ href, label, icon: Icon, exact }) => {
@@ -1368,7 +1396,7 @@ export function SocialShell({
                   <Link
                     href={href}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-300 ${active ? 'text-brand-400' : 'text-mist-500'}`}
+                    className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-300 ${active ? 'text-brand-400' : 'text-mist-500'}`}
                   >
                     <span className={`grid h-7 w-13 place-items-center rounded-full transition-[background-color,transform] duration-200 ${active ? 'scale-105 bg-brand-300/12 shadow-[0_4px_12px_var(--shadow-lift)]' : ''}`}>
                       <Icon className="h-5.5 w-5.5" />

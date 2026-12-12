@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { keep, t } from '@/lib/social/i18n';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckIcon, SparklesIcon, TrashIcon } from '@/components/icons';
+import { CheckIcon, TrashIcon } from '@/components/icons';
 import { LiveBoard } from '@/components/social/LiveBoard';
 import { StartFromLibrary } from '@/components/social/StartFromLibrary';
 import { MediaUploader } from '@/components/social/MediaUploader';
@@ -38,12 +38,11 @@ import {
   setScheduleActive,
   type PostInput,
 } from '@/lib/social/client';
-import { generateVariantSeeds, renderPostText, whatsappUrlFor } from '@/lib/social/compose';
+import { renderPostText, whatsappUrlFor } from '@/lib/social/compose';
 import { AUTOMATIC_WAITING_STATUSES, IN_FLIGHT_STATUSES } from '@/lib/social/status';
 import { agree, counted, startOfZonedDay, zonedDateISO } from '@/lib/social/time';
 import { stampText } from './DateTime';
 import {
-  CTA_OPTIONS,
   DEFAULT_BROWSER,
   DEFAULT_LIMITS,
   DEFAULT_BUSINESS,
@@ -51,7 +50,6 @@ import {
   type LimitsSettings,
   type BusinessSettings,
   type Campaign,
-  type CtaType,
   type Language,
   type MediaItem,
   type Post,
@@ -428,20 +426,6 @@ export function PostEditor({ postId }: { postId?: string }) {
     setVariants((v) => [...v, { key: crypto.randomUUID(), label, text: seed?.text ?? '', language: seed?.language ?? post.language, approval: 'pending' }]);
   }
 
-  function generate() {
-    const seeds = generateVariantSeeds({
-      service: campaign?.service || business.services[0],
-      city: campaign?.city || business.cities[0],
-      language: post.language,
-      business,
-    });
-    setVariants((v) => [
-      ...v,
-      ...seeds.map((s) => ({ key: crypto.randomUUID(), label: `${s.label} · ${s.title}`, text: s.text, language: s.language, approval: 'pending' as const })),
-    ]);
-    setMessage({ tone: 'info', text: 'נוצרו 4 גרסאות התחלתיות. ערכו ואשרו כל אחת בנפרד — רק גרסאות מאושרות מתפרסמות.' });
-  }
-
   async function persist(status: PostInput['status'] = post.status): Promise<string> {
     const saved = await savePost({ ...post, status, id: savedId });
     const savedVariants = await saveVariants(
@@ -706,28 +690,35 @@ export function PostEditor({ postId }: { postId?: string }) {
                 <textarea className={`${inputClass} min-h-36`} value={post.base_text} onChange={(e) => update('base_text', e.target.value)} dir="auto" />
               </Field>
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
-              <Field label="שפה">
-                <select className={inputClass} value={post.language} onChange={(e) => update('language', e.target.value as Language)}>
-                  <option value="he">עברית</option>
-                  <option value="ru">Русский</option>
-                </select>
-              </Field>
-              <Field label="קישור" hint="כרטיס קישור וכפתור CTA מופיעים רק בפוסט ללא תמונות">
-                <input className={inputClass} dir="ltr" value={post.link_url} onChange={(e) => update('link_url', e.target.value)} placeholder="https://" />
-              </Field>
-              <Field label="כפתור (CTA)">
-                <select className={inputClass} value={post.cta_type} onChange={(e) => update('cta_type', e.target.value as CtaType)}>
-                  {CTA_OPTIONS.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="טלפון">
-                <input className={inputClass} dir="ltr" value={post.phone} onChange={(e) => update('phone', e.target.value)} />
-              </Field>
+            {/*
+              ─── 12.12.2026 · מה שנשאר במסך הפוסט ────────────────────
+
+                "בכרטיסיה של פוסט חדש להסיר: שפה, קישור, כפתור CTA, טלפון,
+                 את האופציה של 4 גרסאות."
+
+              FOUR FIELDS LEFT THE FORM, AND NOT ONE COLUMN LEFT THE DATABASE.
+              A post still HAS a language, a link, a CTA and a phone; the
+              screen simply stops asking, and each one keeps answering the way
+              it already did when nobody filled it in:
+
+                שפה     — 'he', the default in emptyPost. Nothing in publishing
+                          reads a post's language: the group query filters on
+                          the GROUP's language, and a variant carries its own.
+                          Verified before removing, not assumed.
+                קישור / CTA — empty, which is what nearly every post already
+                          carried; the link card only ever appeared on a post
+                          with no pictures.
+                טלפון    — the business phone, which is where this field was
+                          pre-filled FROM on every new post anyway. The number
+                          still goes out; it is now only ever edited in one
+                          place, which is what the hint under the text already
+                          promised: "הטלפון וקישור ה-WhatsApp מצורפים
+                          אוטומטית בסוף".
+
+              The WhatsApp link stays, because he did not ask for it to go and
+              it is the one of the five a post is routinely given by hand.
+            */}
+            <div className="mt-4">
               <Field label="קישור WhatsApp" hint="wa.me — נבנה אוטומטית מהטלפון בהגדרות">
                 <input className={inputClass} dir="ltr" value={post.whatsapp_url} onChange={(e) => update('whatsapp_url', e.target.value)} />
               </Field>
@@ -741,14 +732,13 @@ export function PostEditor({ postId }: { postId?: string }) {
           <Card
             title={`גרסאות (${approvedCount}/${variants.length} מאושרות)`}
             action={
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={generate}>
-                  <SparklesIcon className="h-4 w-4" /> צור 4 גרסאות
-                </Button>
-                <Button variant="secondary" onClick={() => addVariant()}>
-                  + גרסה
-                </Button>
-              </div>
+              /* "את האופציה של 4 גרסאות" — the generator that dropped
+                 four ready-made texts in at once is gone. Writing a version
+                 by hand is not: that is the button that is left, and it is
+                 the one that produces a text somebody actually approved. */
+              <Button variant="secondary" onClick={() => addVariant()}>
+                + גרסה
+              </Button>
             }
           >
             {variants.length === 0 ? (

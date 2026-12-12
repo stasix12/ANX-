@@ -152,6 +152,53 @@ ok(
   'the light mode must switch the gradient pools off — the theme it restores had none',
 );
 
+/* ── 4b. the gradient pools are grounds, and text stands on them ──────────
+ *
+ *   "והרקע באפליקציה לעשות בגרדיאנט כמו באפליקציה כאן"
+ *
+ * The pools run at FULL strength so the gradient reads the way the app he
+ * pointed at reads, which means the lightest point of each one is its own
+ * hex and the page's text stands on THAT, not on --color-ink-950. The
+ * contrast guard measures declared pairs and cannot see a gradient stop, so
+ * the six pairs are measured here: three pools × fine print and body text.
+ *
+ * This is the assertion that stops a pool being lightened for looks. The
+ * tightest of the six is the teal at 4.99 — a tenth above AA.
+ */
+{
+  const before = css.indexOf('body:has(.social-theme)::before');
+  ok(before > -1, 'the dark page still paints its pools');
+  const rule = css.slice(before, css.indexOf('}', before));
+  const pools = [...rule.matchAll(/radial-gradient\([^#]*(#[0-9a-f]{6})\s*0%/g)].map((m) => m[1]);
+  ok(pools.length === 3, `three pools, one per colour he named — found ${pools.length}`);
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  };
+  const cr = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  /* Every pool his brief names, plus the base the blend bottoms out on. */
+  for (const ground of [...pools, dark['--color-ink-950']]) {
+    for (const fg of ['--color-mist-500', '--color-mist-100'] as const) {
+      const got = cr(dark[fg], ground);
+      ok(got >= 4.5, `${fg.slice(8)} on the page's ${ground} measures ${got.toFixed(2)}:1 — under the 4.5:1 body text needs`);
+    }
+  }
+  /* And the light mode has no pools at all, which is what it shipped with. */
+  const lightBefore = css.indexOf("html[data-social-mode='light'] body:has(.social-theme)::before");
+  ok(lightBefore > -1, 'the light mode still switches the pools off');
+  ok(
+    /background-image:\s*none/.test(css.slice(lightBefore, css.indexOf('}', lightBefore))),
+    'and switches them off rather than recolouring them — the theme it restores had a flat page',
+  );
+}
+
 /* ── 5. the boot script and the store write the same three things ──────────
  *
  * The script runs before any bundle and therefore cannot import the store, so

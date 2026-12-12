@@ -626,7 +626,25 @@ export function LiveCampaignHero({
           * Nothing here reads a new value. The cover is the same media, the
           * ring the same percent, the figures the same pair.
         */}
-        <PostCover media={media} className="h-11 w-14 shrink-0 sm:h-14 sm:w-[72px]" />
+        {/*
+          ─── 12.12.2026 · התמונה במידת הרפרנס ─────────────────────
+          *
+          *   "תגדיל את כרטיסיית התמונה במסך הראשי — רפרנס מחייב 1-1."
+          *
+          * MEASURED OFF THE REFERENCE, not estimated: the screenshot is
+          * 1206px wide at 3×, so 402pt of device. In it the blue band is
+          * 126pt tall and the picture inside it runs x 232..384pt — 150pt
+          * wide — and fills the band but for a small inset. It was 44×56.
+          *
+          * BASE AND NOT `sm:`. His phone is 402pt and the `sm:` breakpoint is
+          * 640, so the base classes are the ones he actually sees; the old
+          * pair grew the cover only on a screen he never uses.
+          *
+          * object-cover inside PostCover, so a portrait photo in a landscape
+          * box is cropped and never letterboxed — the same rule the library
+          * grid and the quick-publish sheet follow.
+        */}
+        <PostCover media={media} className="h-[106px] w-[150px] shrink-0 sm:h-[118px] sm:w-[166px]" />
         <div className="min-w-0 grow">
           <Link
             href={`/social/campaigns/${campaign.id}`}

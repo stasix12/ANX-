@@ -294,6 +294,30 @@ is(/bg-brand-300\/20/.test(code('src/components/social/CampaignSchedulePanel.tsx
 is(/border-ink-600/.test(board) && !/border-ink-700/.test(board), 'and the boxes carry the control edge, not the decorative hairline');
 is(/text-warning-400/.test(nextPubSrc), 'with the warning in the token whose ratio was checked');
 
+/*
+ * ─── 12.12.2026 · כרטיסיית התמונה, במידת הרפרנס ──────────────
+ *
+ *   "תגדיל את כרטיסיית התמונה במסך הראשי — רפרנס מחייב 1-1."
+ *
+ * The reference is a 1206px screenshot at 3×, so 402pt of device; in it the
+ * picture is 150pt wide and fills the blue band but for a small inset. It was
+ * 44×56, which is the size the band had been shrunk to when the ask was the
+ * opposite one ("לצמצם את הגובה בכ-30%-40%") — so the number is pinned
+ * here with the reference that set it, or the next height pass takes it back.
+ *
+ * BASE CLASSES, NOT `sm:`. His phone is 402pt and `sm:` begins at 640, so the
+ * pair that grew only on `sm:` grew the cover only on a screen he never uses.
+ */
+{
+  const heroSrc = code('src/components/social/LiveCampaignHero.tsx');
+  const cover = /<PostCover media=\{media\} className="([^"]+)"/.exec(heroSrc)?.[1] ?? '';
+  is(/\bh-\[106px\]/.test(cover) && /\bw-\[150px\]/.test(cover), 'התמונה במידה שנמדדה מהרפרנס: 150 רוחב על 106 גובה');
+  is(!/^h-11 /.test(cover) && !/\bw-14\b/.test(cover), 'ולא ה-44×56 שהיה כאן לפני כן');
+  /* The old pair put the growth behind `sm:`, which on a 402pt phone never
+     fires. Whatever `sm:` says, the BASE size has to be the reference's. */
+  is(/^h-\[\d+px\] w-\[\d+px\]/.test(cover.trim()), 'והמידה הבסיסית היא זו שנמדדה — לא מידה שמתגלה רק מ-640 ומעלה');
+}
+
 /* ───────────────────────────── the browser pass ─────────────────────────── */
 
 const CHUNKS = path.resolve('.next/static/chunks');

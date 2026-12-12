@@ -737,9 +737,36 @@ export default function SocialDashboard() {
   async function discardQueue(alsoPause: boolean) {
     const ok = await confirm.ask({
       title: pending ? `למחוק ${counted(pending, 'פרסום אחד', 'פרסומים')} מהתור?` : 'למחוק את התור?',
-      body: `הפרסומים שממתינים — בכל סבבי הפרסום — יבוטלו ולא יצאו.${
-        alsoPause ? ' המערכת גם תושהה.' : ''
-      } מה שכבר פורסם נשאר בהיסטוריה. אי אפשר לבטל את הפעולה.`,
+      /*
+       * ─── 12.12.2026 · מה שהחלון לא אמר, ועלה לבעלים ביום עבודה ───
+       *
+       *   "אז שאני לוחץ אפס סבב זה מוחק את כל התור ומבחינתו הסבב גמור?"
+       *   "למה הוא לא ממשיך מאיפה שעצר אחרי שהחזרתי?"
+       *
+       * He pressed it, the round came back reading "הסבב הושלם" at 16 of 57,
+       * and the 41 groups that had been cancelled never resumed. Every word of
+       * that is what the button does, and the dialog said none of it: it spoke
+       * about "הפרסומים" and left the SHAPE of what is left behind unsaid.
+       *
+       * The two sentences added here are the two he had to learn from a
+       * database: a cancelled publication is finished rather than paused, so
+       * its round reads completed and its groups wait for the NEXT round; and
+       * "השהיה" is the other button, the one that keeps the queue.
+       *
+       * A warning that lists what it will destroy and not what that means is a
+       * warning he can agree to and still be surprised by.
+       */
+      /* ONE SENTENCE PER LINE, joined — not one template with the rest glued
+         to its tail. The dictionary answers whole sentences, and a
+         concatenation that opens with an interpolation reads to the Russian
+         scanner as a single §-sentence the length of the whole dialog. */
+      body: [
+        'הפרסומים שממתינים — בכל סבבי הפרסום, וגם לימים הבאים — יבוטלו ולא יצאו.',
+        ...(alsoPause ? ['המערכת גם תושהה.'] : []),
+        'זה ביטול ולא השהיה: סבב שהתור שלו בוטל יירשם "הסבב הושלם", והקבוצות שבוטלו לא ימשיכו מאיפה שעצרו — הן יקבלו פרסום רק כשייפתח הסבב הבא.',
+        'לעצירה זמנית בלי לאבד את התור יש "השהה פרסום" — הכל ממשיך מאותו מקום כשמפעילים אותה מחדש.',
+        'מה שכבר פורסם נשאר בהיסטוריה. אי אפשר לבטל את הפעולה.',
+      ].join('\n\n'),
       confirmLabel: 'מחק',
       danger: true,
     });

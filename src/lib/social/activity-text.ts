@@ -191,6 +191,10 @@ const TITLE: Record<string, string> = {
   /* The sentence the engine wrote says WHICH read failed and is shown beneath
      this headline; the headline says what it cost: the post is still waiting. */
   rule_read_failed: 'הפרסום ממתין — נתון לא נקרא',
+  /* Its own headline, because the read-failure one above sent the owner
+     looking for a broken database when the answer was a day chip he had
+     not ticked. The sentence under it names the sheet to open. */
+  post_has_no_day: 'הפרסום תקוע — לפוסט אין יום בסבב',
   rounds_column_missing: 'חסר עדכון במסד — הסבבים לא מסומנים',
 
   // The machine and the session.

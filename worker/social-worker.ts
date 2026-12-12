@@ -3920,7 +3920,7 @@ async function runJobInner(state: WorkerState, item: QueueItem, jobEnv: JobEnv):
      * moving with nothing anywhere saying why — and that is how every defect
      * in this product has been found so far: by the owner, not by the system.
      */
-    if (decision.attention) await logActivity('warn', 'rule_read_failed', decision.reason, { queueId: item.id, until: decision.until });
+    if (decision.attention) await logActivity('warn', decision.code ?? 'rule_read_failed', decision.reason, { queueId: item.id, until: decision.until });
     await finish({ status: 'scheduled', step: 'pending', scheduled_at: decision.until, attempts: item.attempts });
     console.log(`[worker] ⏸ "${t?.name ?? item.target_id}": ${decision.reason}`);
     return;

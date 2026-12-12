@@ -47,7 +47,15 @@ export type RuleDecision =
    * with nothing anywhere saying why — which is the shape of every bug in
    * this product the owner has had to discover for himself.
    */
-  | { action: 'wait'; until: string; reason: string; attention?: boolean };
+  /**
+   * `code` names the ONE kind of attention-wait that is not the machine's
+   * fault and that the owner can clear himself in ten seconds. It exists so
+   * the bell can say WHICH thing is stuck instead of "נתון לא נקרא", which is
+   * what a failed read is and what this is not. Measured on 12.12.2026: the
+   * queue sat for an hour writing 222 identical warnings under the read-failure
+   * headline, and the owner read them and still had to ask why nothing came out.
+   */
+  | { action: 'wait'; until: string; reason: string; attention?: boolean; code?: 'post_has_no_day' };
 
 export interface RuleContext {
   item: QueueItem;
@@ -780,6 +788,7 @@ export async function evaluateQueueItem(db: SupabaseClient, ctx: RuleContext): P
               until: new Date(now.getTime() + WAIT_MINUTES * 60_000).toISOString(),
               reason: 'לפוסט הזה לא משויך אף יום בסבב, ולכן אין יום שבו הוא אמור לצאת. שייכו לו יום בגיליון הפוסטים של הסבב.',
               attention: true,
+              code: 'post_has_no_day',
             };
           }
           return {

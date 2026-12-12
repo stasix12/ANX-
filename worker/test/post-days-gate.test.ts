@@ -161,9 +161,41 @@ async function main(): Promise<void> {
   {
     const { decision } = await decide({ days: [{ weekday: 1, post_id: 'p-other' }, { weekday: 6, post_id: 'p-other' }] });
     eq(decision.action, 'wait', 'פוסט בלי אף יום ממתין');
-    is(decision.action === 'wait' && decision.attention === true, 'ומופיע ב"דורשים אתכם"');
+    is(decision.action === 'wait' && decision.attention === true, 'ומסומן כמחכה לטיפול');
     is(decision.action === 'wait' && /יום/.test(decision.reason), 'עם משפט שאומר לו מה לעשות');
     is(decision.action !== 'skip', 'ולא נמחק');
+    /*
+     * ─── 12.12.2026 · והכותרת אומרת מה תקוע ─────────────────
+     *
+     *   "לא הבנתי למה זה לא מפרסם עכשיו?"
+     *
+     * השורה הזאת נכתבה 222 פעמים במשך שעה על המסד החי של הבעלים,
+     * תחת הכותרת "הפרסום ממתין — נתון לא נקרא". הוא קרא אותן ועדיין
+     * היה צריך לשאול למה לא יוצא כלום — כי שום קריאה לא נכשלה כאן.
+     * ה-code הוא מה שמפריד בין תקלת מכונה לבין דבר שהבעלים מתקן בעשר שניות.
+     */
+    eq(decision.action === 'wait' ? decision.code : null, 'post_has_no_day',
+       'ונושא code משלו, כדי שהפעמון יגיד מה תקוע ולא "נתון לא נקרא"');
+  }
+
+  /* ── 6ב. ה-code מגיע למסך — בשני ה-workers ובשתי השפות ─────────
+     שני ה-workers כותבים את אותה שורה; אם רק אחד מהם יעבור ל-code,
+     המסך יגיד דבר אחד כשהמחשב עובד ודבר אחר כשהשרת עובד. */
+  {
+    const WRITE = /logActivity\('warn', decision\.code \?\? 'rule_read_failed', decision\.reason/;
+    for (const f of ['../../worker/social-worker.ts', '../../src/lib/social/server/worker.ts']) {
+      const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+      is(WRITE.test(src), `${f} כותב את ה-code כשיש אחד`);
+    }
+    const titles = readFileSync(new URL('../../src/lib/social/activity-text.ts', import.meta.url), 'utf8');
+    const m = /post_has_no_day: '([^']+)'/.exec(titles);
+    is(m !== null, 'לאירוע יש כותרת משלו');
+    is(m !== null && /יום/.test(m[1]) && !/נקרא/.test(m[1]),
+       'שמדברת על יום בסבב ולא על קריאה שנכשלה');
+    const ru = readFileSync(new URL('../../src/lib/social/i18n.ts', import.meta.url), 'utf8');
+    is(m !== null && ru.includes(`'${m[1]}':`), 'והכותרת מתורגמת לרוסית');
+    const cat = readFileSync(new URL('../../src/lib/social/activity.ts', import.meta.url), 'utf8');
+    is(/post_has_no_day: '[a-z]+'/.test(cat), 'ומשוייך לקטגוריה, כמו כל אירוע אחר');
   }
 
   /* ── 7. והשער יושב לפני הספירות, לא אחריהן ───────────────────────────

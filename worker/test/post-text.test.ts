@@ -29,6 +29,7 @@
  *      "השמירה נכשלה" would be false in the other direction.
  */
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { renderPostText, dedupeKey } from '@/lib/social/compose';
 import { TERMINAL_STATUSES, IN_FLIGHT_STATUSES } from '@/lib/social/status';
@@ -108,6 +109,40 @@ const fn = client.slice(client.indexOf('export async function refreshQueuedText'
 /* ───────── 4. the editor stops saying the queue is up to date ──────────── */
 {
   const editor = src('../../src/components/social/PostEditor.tsx');
+
+  /*
+   * ─── 12.12.2026 · גלילה תחת scroll-behavior: smooth ────────────────
+   *
+   *   "שלא יפתח לי את העמוד מהאמצע אלה מהראש כמו בכל העמודים."
+   *
+   * globals.css sets `html { scroll-behavior: smooth }`, which turns every
+   * programmatic scroll in the product into an animation. The legacy
+   * two-argument window.scrollTo(x, y) has no way to opt out of it: measured
+   * in a real browser from y=2000, one frame later the page was still at 1998
+   * and only arrived hundreds of milliseconds on — long enough for a thumb on
+   * the screen to cancel it half way, which is how this screen kept opening
+   * in the middle even with a scroll-to-top in it.
+   *
+   * So: no bare two-argument scrollTo anywhere under src/, and this screen's
+   * own scroll must be instant AND keyed on `loading` — the commit where the
+   * spinner gives way to the full-height editor, which is a later commit than
+   * the navigation the router scrolls for.
+   */
+  {
+    /* COMMENTS STRIPPED FIRST, as every other negative assertion in this repo
+       does: the note above this check names the very call it forbids, and the
+       first version of the guard reported its own explanation. */
+    const files = execSync(`grep -rlE "scrollTo" src/ || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    const offenders = files
+      .flatMap((f) => {
+        const bare = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        return [...bare.matchAll(/scrollTo\(\s*[0-9]/g)].map(() => f);
+      })
+      .join('\n  ');
+    is(offenders === '', `a scroll uses the legacy two-argument form, which cannot escape scroll-behavior: smooth:\n  ${offenders}`);
+    is(/behavior: 'instant'/.test(editor), 'the editor scrolls to the top instantly, not on the CSS\'s smooth animation');
+    is(/\}, \[loading\]\);/.test(editor), 'and it does it on the commit that makes the page tall, not on mount');
+  }
   const save = code(editor.slice(editor.indexOf('async function onSave()'), editor.indexOf('async function onSchedule()')));
   is(save.length > 300, 'onSave is found');
   is(/queued = await refreshQueuedText\(id\);/.test(save), 'saving a post no longer reaches the publications already waiting — which is the whole defect');

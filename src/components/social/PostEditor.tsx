@@ -395,8 +395,41 @@ export function PostEditor({ postId }: { postId?: string }) {
    * put its first field on screen there too.
    */
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+    /*
+     * ─── 12.12.2026 · המסך נפתח מהראש ───────────────────────────
+     *
+     *   "מתי שאני לוחץ על פוסט חדש שלא יפתח לי את העמוד מהאמצע
+     *    אלה מהראש כמו בכל העמודים." · "עדיין לא נפתח בהכי למעלה"
+     *
+     * `behavior: 'instant'` IS THE WHOLE FIX, and the first attempt at this
+     * was a plain window.scrollTo(0, 0), which did nothing visible. The
+     * reason is three lines in globals.css: `html { scroll-behavior: smooth }`.
+     * Under it a programmatic scroll is an ANIMATION, and the legacy
+     * two-argument form has no way to opt out — measured in a real browser
+     * from y=2000: one frame after scrollTo(0, 0) the page was still at 1998
+     * and took hundreds of milliseconds to arrive, while the same scroll with
+     * `behavior: 'instant'` was at 0 on the very next frame. A scroll that
+     * takes hundreds of milliseconds is a scroll a thumb on the screen
+     * cancels half way, which is exactly the "פותח אותו באמצע" he kept
+     * getting.
+     *
+     * AND IT FIRES ON THE COMMIT THAT MAKES THE PAGE TALL, not on mount. This
+     * screen renders twice — the `if (loading)` branch below is a spinner in
+     * the shell, barely taller than the viewport, and the editor itself only
+     * arrives once the post, the targets and the settings have loaded. A
+     * scroll issued during the first render is issued while there is nothing
+     * to scroll, and the router's own scroll handling for the navigation runs
+     * in that same commit, after this effect. `loading` only ever goes
+     * true -> false once, so this cannot reach in while somebody is typing.
+     *
+     * The extra frame catches a browser that re-anchors as content grows.
+     */
+    if (loading) return;
+    const top = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    top();
+    const again = requestAnimationFrame(top);
+    return () => cancelAnimationFrame(again);
+  }, [loading]);
 
   const previewVariant = variants.find((v) => v.key === previewKey) ?? null;
   const previewText = useMemo(() => renderPostText(post, previewVariant), [post, previewVariant]);

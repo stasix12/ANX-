@@ -145,8 +145,27 @@ const groundRule = (sel: string) => {
   assert.ok(at > -1, `ground rule not found: ${sel}`);
   return /background-color:\s*(#[0-9a-f]{6})/i.exec(css.slice(at, css.indexOf('}', at)))?.[1];
 };
-ok(groundRule('html:has(.social-theme),') === GROUND.dark, 'the html/body ground is not the dark mode page colour');
-ok(groundRule("html[data-social-mode='light']:has(.social-theme),") === GROUND.light, 'the light html/body ground is not the light mode page colour');
+/*
+ * ─── 12.12.2026 · הקרקע על <html> בלבד, וה-body שקוף ─────────────
+ *
+ * Both used to carry it. In the root stacking context <body>'s background
+ * paints AFTER a negative-z-index ::before, so the opaque body was covering
+ * the page's own gradient — drawn every frame and never seen. <html> keeps
+ * the colour, because it is the canvas, the overscroll gap and the strip
+ * behind the browser's chrome; <body> must stay transparent for the pools to
+ * reach the screen. The pixel check in dashboard-size.test.ts is what proves
+ * they do; these three are what keep the rule itself from drifting back.
+ */
+ok(groundRule('html:has(.social-theme) {') === GROUND.dark, 'the html ground is not the dark mode page colour');
+ok(groundRule("html[data-social-mode='light']:has(.social-theme) {") === GROUND.light, 'the light html ground is not the light mode page colour');
+{
+  const at = css.indexOf('body:has(.social-theme) {');
+  ok(at > -1, 'the body half of the ground rule is gone entirely — it has to be there, and transparent');
+  ok(
+    /background-color:\s*transparent/.test(css.slice(at, css.indexOf('}', at))),
+    'body must be TRANSPARENT under .social-theme: an opaque body paints over the page\'s own gradient',
+  );
+}
 ok(
   css.includes(`html[data-social-mode='light'] body:has(.social-theme)::before`),
   'the light mode must switch the gradient pools off — the theme it restores had none',

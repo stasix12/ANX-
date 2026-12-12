@@ -177,7 +177,11 @@ export function IdentityBar({
        * white belongs to the card inside it. The blur stays: it is what keeps
        * content legible as it scrolls under the gutters.
        */
-      className={`sticky top-0 z-40 bg-ink-950/90 px-3 pb-1.5 pt-[max(env(safe-area-inset-top),4px)] ${
+      /* 55% and not 90%: the gutters beside the card are the one place the
+         page's gradient reaches the top of the screen, and at 90% they were
+         a flat strip across it. The blur is what keeps content legible as it
+         scrolls under them — the alpha was never doing that job. */
+      className={`sticky top-0 z-40 bg-ink-950/55 px-3 pb-1.5 pt-[max(env(safe-area-inset-top),4px)] ${
         whoOpen ? '' : 'backdrop-blur-lg'
       }`}
     >
@@ -951,8 +955,32 @@ export function SocialShell({
    * THE SCROLLING PAGE, AND THE FURNITURE THAT MUST NOT SCROLL. Two blocks and
    * not one on purpose — the reason is written out at `furniture` below.
    */
+  /*
+   * ─── 12.12.2026 · ולמה הגרדיאנט לא נראה ───────────────────────
+   *
+   *   "גרדיאנט עדיין לא אותו דבר שים לב להבדלים." · IMG_4908
+   *
+   * THIS DIV WAS PAINTING OVER IT. The page's three pools are a fixed
+   * `body::before` at z-index -1 (globals.css), and a negative z-index child
+   * paints above its parent's BACKGROUND but below the parent's in-flow
+   * content — and this div is in-flow, full width, min-h-dvh and, until now,
+   * `bg-ink-950`. So the app spread one flat #102D40 sheet over the whole
+   * gradient and nothing of it ever reached a screen. Strengthening the pools
+   * from 65% to 100% changed nothing for the same reason, which is what his
+   * second photograph was showing.
+   *
+   * MEASURED, NOT REASONED, both before and after: the four corners of a
+   * rendered dashboard all read #102D40 with this class on, and spread across
+   * the pools' own colours with it off. worker/test/theme-mode.test.ts now
+   * renders the page in a browser and fails if the corners agree — the one
+   * check that would have caught this, and the reason a token-level guard
+   * could not.
+   *
+   * The ground is not lost by removing it: html and body both carry #102D40
+   * in globals.css, which is what the pools are painted over.
+   */
   const page = (
-    <div className="min-h-dvh bg-ink-950 pb-[calc(4.5rem+var(--safe-b))] md:pb-10">
+    <div className="min-h-dvh pb-[calc(4.5rem+var(--safe-b))] md:pb-10">
       {/*
         A quiet identity bar, and identity here means the OWNER's, not the
         product's. It carries a greeting by name, the state of the system in

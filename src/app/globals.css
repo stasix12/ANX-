@@ -1611,13 +1611,37 @@
  * same value as --color-ink-950 in the block above, and the two change
  * together.
  */
-html:has(.social-theme),
-body:has(.social-theme) {
+html:has(.social-theme) {
   /* The page ground, repeated here because a :root-level element cannot read
      a variable its own descendant declares. Kept in step with
      --color-ink-950 by hand — the one place in this file where the same
      colour is written twice, and the reason it carries this note. */
   background-color: #102d40;
+}
+
+/*
+ * ─── 12.12.2026 · וה-body חייב להיות שקוף, אחרת אין גרדיאנט ──────
+ *
+ *   "גרדיאנט עדיין לא אותו דבר שים לב להבדלים."
+ *
+ * THE PAINTING ORDER IS THE WHOLE STORY, and it is not the obvious one. The
+ * pools below are a `body::before` at z-index -1. Inside the ROOT stacking
+ * context the order is: the root element's background, then negative-z-index
+ * children — the pools — and only THEN the backgrounds of in-flow
+ * descendants, of which <body> is one. So `body { background-color }` paints
+ * ON TOP of its own ::before, and this rule used to set it to the same opaque
+ * #102D40 the pools sit on. The gradient was being drawn, every frame, and
+ * covered every frame; measured on a rendered dashboard, all four corners
+ * read #102D40 while the ::before's computed background-image held all three
+ * radial-gradients.
+ *
+ * So <html> keeps the ground — it is the canvas, the overscroll gap and the
+ * strip behind the browser's own chrome — and <body> is transparent, which
+ * lets the layer between them through. The two together still never leave a
+ * gap: wherever the pools do not reach, html's colour is behind them.
+ */
+body:has(.social-theme) {
+  background-color: transparent;
 }
 
 /*
@@ -1773,8 +1797,7 @@ html[data-social-mode='light'] .social-theme {
  * two move together. The light theme had NO gradient pools — a flat pale blue
  * is what it was — so the pool layer is switched off rather than recoloured.
  */
-html[data-social-mode='light']:has(.social-theme),
-html[data-social-mode='light'] body:has(.social-theme) {
+html[data-social-mode='light']:has(.social-theme) {
   background-color: #eaf1fd;
 }
 html[data-social-mode='light'] body:has(.social-theme)::before {

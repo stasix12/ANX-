@@ -244,6 +244,47 @@ async function main(): Promise<void> {
     );
     is(read.card <= 56, `${at}: the bar's card is ${read.card}px — the reference's is about 50`);
 
+    /*
+     * ─── 12.12.2026 · הגרדיאנט מגיע למסך, לא רק לגיליון ───────────
+     *
+     *   "גרדיאנט עדיין לא אותו דבר שים לב להבדלים."
+     *
+     * THE ONE CHECK A STYLESHEET GUARD CANNOT MAKE. Every token-level test in
+     * this repo passed while the page's three pools were painted and then
+     * covered, twice over: first by the shell's own `bg-ink-950`, and under
+     * that by `body { background-color }`, which in the root stacking context
+     * paints AFTER a negative-z-index ::before rather than before it. The
+     * CSS was right, the computed background-image held all three gradients,
+     * and all four corners of the rendered page read one flat #102D40.
+     *
+     * So this reads PIXELS, off a real screenshot of the real page, and asks
+     * the only question that was ever in doubt: are the corners the same
+     * colour? If a future layer covers the ground again, this is what says so.
+     */
+    const corners = await view.screenshot({ clip: { x: 0, y: 0, width, height: 600 } });
+    const px = await view.evaluate(async (b64) => {
+      const im = new Image();
+      im.src = 'data:image/png;base64,' + b64;
+      await im.decode();
+      const c = document.createElement('canvas');
+      c.width = im.naturalWidth;
+      c.height = im.naturalHeight;
+      const g = c.getContext('2d')!;
+      g.drawImage(im, 0, 0);
+      /* Inline, for the keepNames reason this file documents above. */
+      const a = g.getImageData(2, c.height - 3, 1, 1).data;
+      const b = g.getImageData(c.width - 3, c.height - 3, 1, 1).data;
+      return { left: [a[0], a[1], a[2]], right: [b[0], b[1], b[2]] };
+    }, corners.toString('base64'));
+    /* The smoky violet runs down the physical LEFT and the teal pools on the
+       physical RIGHT, so the two bottom corners are the pair furthest apart.
+       A flat page gives 0 here; the pools give tens. */
+    const spread = Math.max(...[0, 1, 2].map((i) => Math.abs(px.left[i] - px.right[i])));
+    is(
+      spread >= 8,
+      `${at}: the page's two bottom corners differ by ${spread}/255 — the gradient is being covered, not drawn (left ${px.left}, right ${px.right})`,
+    );
+
     await view.close();
   }
 

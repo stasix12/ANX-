@@ -177,7 +177,7 @@ const bar = createElement(IdentityBar, {
 
 const page = createElement(
   'div',
-  { className: 'min-h-dvh bg-ink-950 pb-[calc(4.5rem+var(--safe-b))]' },
+  { className: 'min-h-dvh pb-[calc(4.5rem+var(--safe-b))]' },
   bar,
   createElement(
     'main',
@@ -191,7 +191,7 @@ process.stdout.write(
   `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="app.css">
-<body class="bg-ink-950">
+<body>
 <div class="social-theme">${renderSnapshot(page)}</div>
 </body></html>`,
 );

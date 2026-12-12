@@ -176,14 +176,30 @@ const fn = client.slice(client.indexOf('export async function refreshQueuedText'
     /* COMMENTS STRIPPED FIRST, as every other negative assertion in this repo
        does: the note above this check names the very call it forbids, and the
        first version of the guard reported its own explanation. */
-    const files = execSync(`grep -rlE "scrollTo" src/ || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    const files = execSync(`grep -rlE "window\\.scrollTo" src/ || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    /*
+     * ONE FILE MAY HOLD THE LEGACY FORM, AND ONLY AS A FALLBACK.
+     * `behavior: 'instant'` is an enum value, and an engine that does not know
+     * it throws a TypeError rather than ignoring it — which, in an effect in
+     * SocialShell, takes every screen in the product down. So ui.tsx's
+     * scrollToTop() catches and falls back to window.scrollTo(0, 0). That
+     * fallback animates under `scroll-behavior: smooth`, but /social sets
+     * `auto` on itself, so it lands instantly there too.
+     *
+     * Everywhere ELSE still has to go through the helper: a crash guard that
+     * only half the callers have is not a crash guard.
+     */
     const offenders = files
+      .filter((f) => !f.endsWith('components/social/ui.tsx'))
       .flatMap((f) => {
         const bare = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-        return [...bare.matchAll(/scrollTo\(\s*[0-9]/g)].map(() => f);
+        return [...bare.matchAll(/window\.scrollTo\(/g)].map(() => f);
       })
       .join('\n  ');
-    is(offenders === '', `a scroll uses the legacy two-argument form, which cannot escape scroll-behavior: smooth:\n  ${offenders}`);
+    is(offenders === '', `a screen calls window.scrollTo directly instead of ui.tsx's scrollToTop(), so it has no crash guard:\n  ${offenders}`);
+    const uiSrc = readFileSync('src/components/social/ui.tsx', 'utf8');
+    is(/export function scrollToTop/.test(uiSrc), 'ui.tsx must export the one scroll helper');
+    is(/catch \{[\s\S]{0,120}window\.scrollTo\(0, 0\)/.test(uiSrc), "and it must catch — behavior: 'instant' throws on an engine that does not know the value");
     is(/behavior: 'instant'/.test(editor), 'the editor scrolls to the top instantly, not on the CSS\'s smooth animation');
     is(/\}, \[loading\]\);/.test(editor), 'and it does it on the commit that makes the page tall, not on mount');
 
@@ -209,8 +225,8 @@ const fn = client.slice(client.indexOf('export async function refreshQueuedText'
     );
     is(/scroll-behavior:\s*smooth/.test(css), 'the storefront keeps its own smooth anchors — this is scoped, not a global removal');
     const shell = readFileSync('src/components/social/SocialShell.tsx', 'utf8');
-    const at = shell.indexOf("window.scrollTo({ top: 0, left: 0, behavior: 'instant' });");
-    is(at > -1, 'the shell must take every screen to the top, instantly');
+    const at = shell.indexOf('scrollToTop();');
+    is(at > -1, 'the shell must take every screen to the top, through the guarded helper');
     is(
       /\}, \[pathname\]\);/.test(shell.slice(at, at + 200)),
       'and keyed on the pathname alone — on any other dependency it would throw somebody back to the top of a list they had scrolled',

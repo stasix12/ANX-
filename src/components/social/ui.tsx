@@ -208,6 +208,43 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
 
 /* --------------------------------------------------------------- buttons */
 
+/*
+ * ─── 12.12.2026 · גלילה לראש העמוד, בלי להפיל את המסך ─────────
+ *
+ *   "התוכנה תקועה הוא לא טוען דפים."
+ *
+ * `behavior: 'instant'` IS AN ENUM VALUE, AND AN ENGINE THAT DOES NOT KNOW IT
+ * THROWS. Per WebIDL an unrecognised member of a `ScrollBehavior` enum is a
+ * TypeError, not an ignored hint — and this call sits in an effect in
+ * SocialShell, which every screen in the product renders through. On a
+ * browser without it, every screen would throw during commit and the app
+ * would stop loading pages, which is exactly the report.
+ *
+ * So the call is wrapped and falls back to the two-argument form. That form
+ * animates under `scroll-behavior: smooth` (measured: still at 1998 one frame
+ * after a scroll from 2000, which is the bug this whole helper exists for) —
+ * but /social sets `scroll-behavior: auto` on itself in globals.css, so the
+ * fallback lands instantly there too. A slow scroll is a nuisance; a screen
+ * that does not load is not.
+ *
+ * ONE PLACE, because there are two callers — the shell on every change of
+ * screen and the post editor on the commit that makes its page tall — and a
+ * crash guard that only half the callers have is not a crash guard.
+ */
+export function scrollToTop(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  } catch {
+    try {
+      window.scrollTo(0, 0);
+    } catch {
+      /* A browser that refuses both is a browser that will not scroll. It is
+         not a reason to take the screen down with it. */
+    }
+  }
+}
+
 type ButtonVariant = 'primary' | 'publish' | 'secondary' | 'danger' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
@@ -253,8 +290,13 @@ const buttonClass: Record<ButtonVariant, string> = {
    * product: dark on the bright green, white on the deep one. Measured
    * 8.92 / 6.50 in the dark mode and 5.69 / 5.48 in the light.
    */
+  /* וקצה לבן זוהר — "תדגיש אותו קצת מקצוות אם לבן זוהר". A
+     ring rather than a border: it is drawn INSIDE the button, so the
+     green keeps its exact size and nothing on the grid beside it moves.
+     35% and inset, which on the bright green reads as a lit edge rather
+     than as a white outline round a button. */
   publish:
-    'grad-publish bg-success-400 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none',
+    'grad-publish bg-success-400 text-on-state ring-1 ring-inset ring-white/35 shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none disabled:ring-0',
   secondary: 'border border-ink-700 bg-ink-900 text-brand-400 hover:bg-ink-800 active:bg-ink-800',
   danger: 'bg-error-500 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-[#9a1e14] active:bg-[#851a11] disabled:shadow-none',
   ghost: 'text-brand-400 hover:bg-ink-800 active:bg-ink-800',

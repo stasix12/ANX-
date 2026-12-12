@@ -14,7 +14,7 @@ import { PostPreview } from '@/components/social/PostPreview';
 import { PreLaunchReview } from '@/components/social/PreLaunchReview';
 import { SchedulePicker, planFor, targetsLabel, type ScheduleDraft, scheduleDraftToInput } from '@/components/social/SchedulePicker';
 import { SocialShell } from '@/components/social/SocialShell';
-import { Button, Card, Field, Loading, Notice, Sheet, inputClass, useConfirm, useToast } from '@/components/social/ui';
+import { Button, Card, Field, Loading, Notice, Sheet, inputClass, useConfirm, useToast, scrollToTop } from '@/components/social/ui';
 import {
   archivePost,
   callSocialApi,
@@ -425,9 +425,8 @@ export function PostEditor({ postId }: { postId?: string }) {
      * The extra frame catches a browser that re-anchors as content grows.
      */
     if (loading) return;
-    const top = () => window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    top();
-    const again = requestAnimationFrame(top);
+    scrollToTop();
+    const again = requestAnimationFrame(scrollToTop);
     return () => cancelAnimationFrame(again);
   }, [loading]);
 

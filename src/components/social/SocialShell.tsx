@@ -28,7 +28,7 @@ import { InstallPrompt } from './InstallPrompt';
 import { NotificationBell } from './NotificationBell';
 import { BrowserStatusCard } from './BrowserStatusCard';
 import { UpdateBanner } from './UpdateBanner';
-import { TONE_TEXT, TONE_TINT, WorkingNote, useConfirm, type Tone } from './ui';
+import { TONE_TEXT, TONE_TINT, WorkingNote, scrollToTop, useConfirm, type Tone } from './ui';
 
 /*
  * The dot beside the status line, in the INDICATOR step of each tone rather
@@ -581,7 +581,7 @@ export function SocialShell({
    * cannot throw somebody back to the top of a list they had scrolled.
    */
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    scrollToTop();
   }, [pathname]);
 
   const [leaving, setLeaving] = useState(false);

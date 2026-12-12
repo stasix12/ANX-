@@ -93,12 +93,18 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
   return /relation .* does not exist|could not find the table|schema cache/i.test(error.message ?? '');
 }
 
-/** א׳ … ש׳, in the owner's own lettering — the one the day chips print. */
+/**
+ * א׳ … ש׳, in the owner's own lettering — the one the day chips print.
+ *
+ * LETTERS ONLY, and no sentence around them. A reason that builds Hebrew
+ * prose out of Hebrew fragments cannot be translated: the dictionary answers
+ * whole sentences, and a fragment glued in the middle is the shape that put
+ * "126 Группы ожидают к комментарию" on the dashboard. The letters
+ * are the same in both languages, so they travel as the one value.
+ */
 const DAY_LETTERS_HE = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'] as const;
-function dayNamesHe(days: readonly number[]): string {
-  const names = [...days].sort((a, b) => a - b).map((d) => DAY_LETTERS_HE[d] ?? String(d));
-  if (names.length === 1) return `היום שלו הוא ${names[0]}`;
-  return `הימים שלו הם ${names.join(', ')}`;
+function dayLetters(days: readonly number[]): string {
+  return [...days].sort((a, b) => a - b).map((d) => DAY_LETTERS_HE[d] ?? String(d)).join(', ');
 }
 
 /**
@@ -779,7 +785,7 @@ export async function evaluateQueueItem(db: SupabaseClient, ctx: RuleContext): P
           return {
             action: 'defer',
             until: startOfNextZonedDay(now),
-            reason: `היום משויך לפוסט אחר בסבב — ${dayNamesHe(mine)} של הפוסט הזה, והוא ימתין ליום שלו.`,
+            reason: `היום משויך לפוסט אחר בסבב. הימים של הפוסט הזה: ${dayLetters(mine)}.`,
           };
         }
       }

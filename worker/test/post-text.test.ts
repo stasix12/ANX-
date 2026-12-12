@@ -111,6 +111,50 @@ const fn = client.slice(client.indexOf('export async function refreshQueuedText'
   const editor = src('../../src/components/social/PostEditor.tsx');
 
   /*
+   * ─── 12.12.2026 · כל כפתור של פרסום ירוק ────────────────────
+   *
+   *   "איפה שקוביה של פוסט וכל כפתור של פרסום שיהיה בצבע ירוק."
+   *
+   * "כל כפתור של פרסום" is a list, and a list is the kind of thing that
+   * grows a fifth member six weeks from now with nobody noticing the colour.
+   * These are the four, by name. A publish button in the blue `primary` is
+   * the defect; a save or an open in green would be just as wrong, which is
+   * why this names the four files rather than banning a colour.
+   */
+  {
+    const greens: [string, string][] = [
+      ['the dashboard\'s post tile', 'src/app/social/page.tsx'],
+      ['the editor\'s launch', 'src/components/social/PostEditor.tsx'],
+      ['the pre-launch confirmation', 'src/components/social/PreLaunchReview.tsx'],
+      ['the quick sheet\'s publish', 'src/components/social/QuickPublishSheet.tsx'],
+    ];
+    for (const [what, file] of greens) {
+      /* Either spelling: a plain variant="publish", or the dashboard's
+         ternary, which keeps the paused tile grey. */
+      is(
+        /variant=(\{[^}]*)?['"]publish['"]/.test(readFileSync(file, 'utf8')),
+        `${what} must carry the publish variant — it is the one colour that means "this one publishes"`,
+      );
+    }
+    const ui = readFileSync('src/components/social/ui.tsx', 'utf8');
+    is(/publish:\s*\n?\s*'grad-publish bg-success-400 text-on-state/.test(ui), 'the publish variant is the app\'s own green with the on-state label');
+    const css = readFileSync('src/app/globals.css', 'utf8');
+    const at = css.indexOf('.social-theme .grad-publish {');
+    is(at > -1, 'and the gradient behind it exists');
+    is(
+      /var\(--color-success-500\)[^;]*var\(--color-success-400\)/.test(css.slice(at, css.indexOf('}', at))),
+      'drawn from the success tokens, so the light mode resolves its own greens without a second rule',
+    );
+    /* The harness that dashboard-size measures says it draws the dashboard's
+       own actions; if it drifts from the page it is measuring a screen that
+       does not exist. */
+    is(
+      /variant: 'publish'/.test(readFileSync('worker/test/render-dash.tsx', 'utf8')),
+      'render-dash draws the post tile as the page does',
+    );
+  }
+
+  /*
    * ─── 12.12.2026 · גלילה תחת scroll-behavior: smooth ────────────────
    *
    *   "שלא יפתח לי את העמוד מהאמצע אלה מהראש כמו בכל העמודים."

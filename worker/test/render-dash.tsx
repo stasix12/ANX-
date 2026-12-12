@@ -101,7 +101,7 @@ const actions = createElement(
   { className: 'grid grid-cols-2 gap-2.5 [&>*]:min-w-0' },
   createElement(
     ButtonLink,
-    { href: '/social/posts/new', size: 'lg', variant: 'primary', className: BTN } as never,
+    { href: '/social/posts/new', size: 'lg', variant: 'publish', className: BTN } as never,
     createElement(
       'span',
       { className: 'flex items-center gap-1.5 text-[15px] font-extrabold leading-5' },

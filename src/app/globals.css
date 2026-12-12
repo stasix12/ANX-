@@ -1952,6 +1952,25 @@ body:has(.social-theme) .site-backdrop {
 }
 
 /*
+ * AND THE ONE THE PRODUCT PUBLISHES WITH — "כל כפתור של פרסום שיהיה
+ * בצבע ירוק שמתאים לצבעים של האפליקציה שלנו". The same two steps
+ * the live pill and the progress bar are drawn from, so the colour that says
+ * "this is running" is the colour of the button that starts it.
+ *
+ * In TOKENS, which is why there is no light-mode twin beside it: the light
+ * palette resolves the same two names to its own deep greens and the button
+ * comes out right by itself. See .grad-hero above for what happens when a
+ * rule in here holds a literal instead.
+ */
+.social-theme .grad-publish {
+  background-image: linear-gradient(135deg, var(--color-success-500) 0%, var(--color-success-400) 100%);
+  border-color: transparent;
+}
+.social-theme :is(a, button).grad-publish:hover {
+  background-image: linear-gradient(135deg, var(--color-success-500) 0%, var(--color-success-500) 100%);
+}
+
+/*
  * The deeper one, for a full-width feature area.
  *
  * ─── 12.12.2026 · במשפחת הרקע, לא בכחול הכפתורים ──────────────

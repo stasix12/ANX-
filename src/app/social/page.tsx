@@ -1991,7 +1991,10 @@ export default function SocialDashboard() {
             way two independent polls would.
           */}
           <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
-            <ButtonLink href="/social/posts/new" size="lg" variant={data.control.paused ? 'secondary' : 'primary'} className="flex-col !items-start gap-0 !py-2">
+            {/* הקובייה של פוסט — ירוק, כמו כל כפתור שמוביל לפרסום. כשהמערכת
+                מושהית הוא מאבד את המילוי בדיוק כמו קודם: אין להבטיח פרסום
+                בצבע כשהתוכנה לא תפרסם. */}
+            <ButtonLink href="/social/posts/new" size="lg" variant={data.control.paused ? 'secondary' : 'publish'} className="flex-col !items-start gap-0 !py-2">
               <span className="flex items-center gap-1.5 text-[15px] font-extrabold leading-5">
                 <PlusIcon aria-hidden className="h-4 w-4" />
                 פוסט חדש

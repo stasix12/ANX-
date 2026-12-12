@@ -355,7 +355,7 @@ export function QuickPublishSheet({
             סגור
           </Button>
         ) : (
-          <Button size="lg" className="w-full" busy={busy} disabled={!ctx} onClick={onConfirm}>
+          <Button size="lg" variant="publish" className="w-full" busy={busy} disabled={!ctx} onClick={onConfirm}>
             תזמן פרסום
           </Button>
         )

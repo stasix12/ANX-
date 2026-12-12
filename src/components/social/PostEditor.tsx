@@ -1020,7 +1020,7 @@ export function PostEditor({ postId }: { postId?: string }) {
               publishWindow={publishWindow}
             />
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button size="lg" busy={busy === 'schedule'} onClick={openReview}>
+              <Button size="lg" variant="publish" busy={busy === 'schedule'} onClick={openReview}>
                 {selectedObjects.length === 0
                   ? 'בחרו יעדים כדי להתחיל'
                   : schedule.mode === 'now' || schedule.mode === 'drip'

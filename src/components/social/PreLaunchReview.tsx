@@ -55,7 +55,7 @@ export function PreLaunchReview({
       size="lg"
       footer={
         <div className="flex gap-2">
-          <Button size="lg" className="grow" busy={busy} onClick={onStart} disabled={!targets.length}>
+          <Button size="lg" variant="publish" className="grow" busy={busy} onClick={onStart} disabled={!targets.length}>
             התחל פרסום
           </Button>
           <Button size="lg" variant="secondary" onClick={onClose}>

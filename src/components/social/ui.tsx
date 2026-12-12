@@ -208,7 +208,7 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
 
 /* --------------------------------------------------------------- buttons */
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type ButtonVariant = 'primary' | 'publish' | 'secondary' | 'danger' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /*
@@ -230,6 +230,31 @@ const buttonClass: Record<ButtonVariant, string> = {
      class still resolves — and as the thing `disabled:` fades. */
   primary:
     'grad-primary bg-brand-500 text-on-brand shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-brand-600 active:bg-brand-700 disabled:shadow-none',
+  /*
+   * ─── 12.12.2026 · הפרסום ירוק ───────────────────────────────
+   *
+   *   "איפה שקוביה של פוסט וכל כפתור של פרסום שיהיה בצבע ירוק
+   *    שמתאים לצבעים של האפליקציה שלנו." · IMG_4915
+   *
+   * A VARIANT AND NOT A REPAINT OF `primary`. "כל כפתור של פרסום" is
+   * four buttons — the dashboard's post tile, the editor's launch, the
+   * pre-launch confirmation and the quick sheet's — while `primary` is on
+   * dozens of controls that save, add and open. Repainting the variant would
+   * have turned every one of those green and left the product with no colour
+   * that means "this one publishes".
+   *
+   * THE GREEN IS THE APP'S OWN, which is what he asked for: success-500 →
+   * success-400, his "ירוק פעיל" #28E98C at the light end, the same pair
+   * the live pill and the progress bar already use. Tokens rather than
+   * literals, so the light mode re-resolves them to its own deep greens with
+   * no second rule.
+   *
+   * The label is `on-state`, as it is on every other green surface in the
+   * product: dark on the bright green, white on the deep one. Measured
+   * 8.92 / 6.50 in the dark mode and 5.69 / 5.48 in the light.
+   */
+  publish:
+    'grad-publish bg-success-400 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none',
   secondary: 'border border-ink-700 bg-ink-900 text-brand-400 hover:bg-ink-800 active:bg-ink-800',
   danger: 'bg-error-500 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-[#9a1e14] active:bg-[#851a11] disabled:shadow-none',
   ghost: 'text-brand-400 hover:bg-ink-800 active:bg-ink-800',

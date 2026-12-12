@@ -1355,11 +1355,25 @@ export function SocialShell({
 
           "את הסרגל כלים לעשות אותו בהשראה כמו בתמונה הזאת וגם שיהיה קצת שקוף."
 
-        A PILL THAT FLOATS, not a strip glued to the bottom edge. It is inset
-        from both sides and lifted off the bottom, so the page runs on
-        underneath it — which is what makes "קצת שקוף" mean anything. A bar
-        flush against the edge with content stopping dead above it has nothing
-        to be translucent about.
+        … and then, an hour later, a second photograph and a second shape:
+
+          "את הסרגל כלים בסוף תעשה כמו כאן, גם הגודל של האייקונים." · IMG_4907
+
+        FULL WIDTH AND ON THE EDGE, which is Facebook's bar and not
+        Instagram's pill. The floating version is gone; the translucency he
+        asked for in the same breath is not, because content still runs under
+        a bar that is flush — it just runs under its top edge instead of all
+        around it.
+
+        AND THE PROPORTIONS ARE THAT BAR'S, MEASURED OFF THE PHOTOGRAPH rather
+        than eyeballed. At 402pt it puts its hairline 795.7pt down a 874pt
+        screen, its icons are 22pt tall starting 11.6pt under that hairline,
+        and the label's cap-height sits 9.7pt below the icon. The icons in
+        this bar were 22px too — the same number — and still read smaller,
+        because the gap under them was 2px against his 9.7 and the label was
+        11px against his ~9: an icon reads as large or small by the air around
+        it, not by its box. So the box grew to 28px AND the air with it, which
+        is the difference he was pointing at.
 
         88% AND NOT LESS, AND THAT NUMBER IS MEASURED. Whatever scrolls under
         the bar composites into the ground its labels stand on, so the floor
@@ -1370,13 +1384,11 @@ export function SocialShell({
         the bar still clears AA against the worst thing that can pass behind
         it, so that is where it sits.
 
-        THE SAFE AREA MOVED FROM THE PADDING TO THE OFFSET. The bar used to
-        absorb the home-indicator inset by growing taller; a floating bar
-        cannot — it has to sit ABOVE the indicator instead. Same token, same
-        promise ("הסרגל כלים למטה לא מקובע"), read as a distance from the
-        bottom rather than as padding inside. The page's own reserved strip
-        (4.5rem + --safe-b, further up this file) still clears it: the pill is
-        ~54px plus the 8px gap.
+        THE SAFE AREA IS PADDING AGAIN, as it was before the pill: a bar on
+        the edge absorbs the home-indicator inset by growing taller, which is
+        what Facebook's does and what "הסרגל כלים למטה לא מקובע" asked for in
+        the first place. The page's own reserved strip (4.5rem + --safe-b,
+        further up this file) still clears it: the bar is 64px.
 
         Nothing inside it changed — same four tabs, same order, same labels,
         same icons, same handlers. "אין להזיז כפתורים" is about the
@@ -1384,9 +1396,9 @@ export function SocialShell({
       */}
       <nav
         aria-label={t('ניווט ראשי')}
-        className="fixed inset-x-3 bottom-[calc(0.5rem+var(--safe-b))] z-40 mx-auto max-w-lg overflow-hidden rounded-full border border-ink-700 bg-ink-850/88 shadow-[0_10px_30px_var(--shadow-cast)] backdrop-blur-2xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-700 bg-ink-850/88 pb-[var(--safe-b)] shadow-[0_-6px_24px_var(--shadow-ambient)] backdrop-blur-2xl md:hidden"
       >
-        <ul className="flex items-stretch">
+        <ul className="mx-auto flex max-w-lg items-stretch">
           {nav
             .filter((n) => MOBILE_TABS.includes(n.href))
             .map(({ href, label, icon: Icon, exact }) => {
@@ -1396,10 +1408,13 @@ export function SocialShell({
                   <Link
                     href={href}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-300 ${active ? 'text-brand-400' : 'text-mist-500'}`}
+                    className={`flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-1.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-300 ${active ? 'text-brand-400' : 'text-mist-500'}`}
                   >
-                    <span className={`grid h-7 w-13 place-items-center rounded-full transition-[background-color,transform] duration-200 ${active ? 'scale-105 bg-brand-300/12 shadow-[0_4px_12px_var(--shadow-lift)]' : ''}`}>
-                      <Icon className="h-5.5 w-5.5" />
+                    {/* h-9 w-14 round the 28px icon: the lit pill has to hold
+                        the bigger glyph with its own slack, which is also the
+                        air the photograph has under the icon. */}
+                    <span className={`grid h-9 w-14 place-items-center rounded-full transition-[background-color,transform] duration-200 ${active ? 'scale-105 bg-brand-300/12 shadow-[0_4px_12px_var(--shadow-lift)]' : ''}`}>
+                      <Icon className="h-7 w-7" />
                     </span>
                     {t(label)}
                   </Link>

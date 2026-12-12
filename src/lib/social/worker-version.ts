@@ -2537,4 +2537,16 @@ export const WORKER_VERSION = '4.95.0';
  * עובד ישן ימשיך לכתוב rule_read_failed, והבעלים ימשיך לראות "נתון לא נקרא"
  * על תקלה שאינה קריאה שנכשלה. לכן 4.95.0.
  */
-export const WORKER_FINGERPRINT = 'f31e3324cfcb04a9';
+/*
+ * ─── 12.12.2026 (ii) · ספירת "דורשים אתכם" לאותו יום ─────────────
+ *
+ * מה שזז בתוך הטביעה: client.ts בלבד — נוספה בו
+ * countNeedsHumanSince().
+ *
+ * האם זה חייב להגיע למחשב? לא, והפעם זו תשובה נמדדת ולא
+ * הערכה: אחרי npm run build:app, גם countNeedsHumanSince וגם
+ * needsHumanToday מופיעים ב-dist/app/worker.cjs אפס פעמים. זה קוד
+ * שרץ בדפדפן על לוח הבקרה, וה-bundler מסיר אותו מהחבילה של
+ * העובד. לכן 4.95.0 נשארת ורק הטביעה מתעדכנת.
+ */
+export const WORKER_FINGERPRINT = '19e24c7060d68534';

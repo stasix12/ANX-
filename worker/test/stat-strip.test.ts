@@ -264,8 +264,24 @@ async function main(): Promise<void> {
       ] as const) {
         is(code.includes(needle), `${what} comes from the dashboard's own read (${needle})`);
       }
-      is(/action: pending/.test(code), 'and the queue keeps the reset that belongs to its number');
-      is(/discardQueue\(false\)/.test(code), 'behind the same confirmation and the same write as before');
+      /*
+       * ─── 12.12.2026 · והמספר הזה הוא של היום ───────────────────
+       *
+       *   "למה למחוק 304 שיש רק 97 בתור?"
+       *   "שאפס הכל יהיה רק ליום פרסום הנוכחי."
+       *
+       * The claim is unchanged — the reset belongs to the number beside it —
+       * and it is now met the other way round. It used to carry `pending`,
+       * every waiting row for every future day, under a tile that says היום;
+       * it carries the tile's own figure instead, and the write is bounded to
+       * match. The full clear kept its place on the panic button below.
+       */
+      is(/action: data\.waitingToday/.test(code), 'and the queue keeps the reset that belongs to its number');
+      /* אותו אישור ואותה כתיבה כמו קודם — ממש אותה פונקציה — ועימה
+         היקף. שתי דרכים לרוקן תור, כל אחת עם המימוש שלה, הן שתי דרכים
+         להיפרד בהן. */
+      is(/discardQueue\(false, true\)/.test(code), 'behind the same confirmation and the same write as before, told its scope');
+      is(/discardQueue\(true\)/.test(code), 'and the full clear is still there, on the panic button');
     }
   } finally {
     await browser.close();

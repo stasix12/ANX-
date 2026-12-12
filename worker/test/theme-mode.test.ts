@@ -155,10 +155,23 @@ ok(GROUND.light === light['--color-ink-950'], `mode.ts GROUND.light (${GROUND.li
   const manifestSrc = readFileSync('src/app/social/manifest.ts', 'utf8');
   ok(manifestSrc.includes(GROUND.dark), `the manifest's colours must be GROUND.dark (${GROUND.dark})`);
 }
+/*
+ * THE FIRST RULE WITH THIS SELECTOR IS NOT NECESSARILY THE GROUND. Since
+ * /social opted out of the stylesheet's smooth scrolling there are two
+ * `html:has(.social-theme)` rules in this file, and the scroll one comes
+ * first — which is exactly what this helper used to read, and it reported
+ * the ground missing. It scans every rule with the selector and takes the
+ * one that actually declares a background.
+ */
 const groundRule = (sel: string) => {
-  const at = css.indexOf(sel);
+  let at = css.indexOf(sel);
   assert.ok(at > -1, `ground rule not found: ${sel}`);
-  return /background-color:\s*(#[0-9a-f]{6})/i.exec(css.slice(at, css.indexOf('}', at)))?.[1];
+  while (at > -1) {
+    const hex = /background-color:\s*(#[0-9a-f]{6})/i.exec(css.slice(at, css.indexOf('}', at)))?.[1];
+    if (hex) return hex;
+    at = css.indexOf(sel, at + sel.length);
+  }
+  return undefined;
 };
 /*
  * ─── 12.12.2026 · הקרקע על <html> בלבד, וה-body שקוף ─────────────

@@ -13,7 +13,7 @@ import {
   type ScheduleFields,
   gapLabel,
 } from './campaign-schedule';
-import { startOfZonedDay } from './time';
+import { startOfZonedDay, zonedWeekday } from './time';
 import type { BrowserSettings, Campaign, LimitsSettings, PaceId, Post, QueueItem, SocialTarget, Variant } from './types';
 
 /**
@@ -75,6 +75,30 @@ function isMissingColumn(error: { code?: string; message?: string } | null): boo
   if (!error) return false;
   if (error.code === '42703' || error.code === 'PGRST204') return true;
   return /column .* does not exist|could not find the .* column/i.test(error.message ?? '');
+}
+
+/**
+ * The TABLE is absent, as opposed to the connection being down.
+ *
+ * Same judgement as isMissingColumn() above and for the same reason: a
+ * customer who has not run the update must keep publishing exactly as he did,
+ * while a dropped connection must never be read as "no rule set". PostgREST
+ * answers 42P01 for the table and PGRST205 when its schema cache has no such
+ * relation; the message forms are matched too, because the cache miss has
+ * carried more than one code.
+ */
+function isMissingTable(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === '42P01' || error.code === 'PGRST205') return true;
+  return /relation .* does not exist|could not find the table|schema cache/i.test(error.message ?? '');
+}
+
+/** א׳ … ש׳, in the owner's own lettering — the one the day chips print. */
+const DAY_LETTERS_HE = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'] as const;
+function dayNamesHe(days: readonly number[]): string {
+  const names = [...days].sort((a, b) => a - b).map((d) => DAY_LETTERS_HE[d] ?? String(d));
+  if (names.length === 1) return `היום שלו הוא ${names[0]}`;
+  return `הימים שלו הם ${names.join(', ')}`;
 }
 
 /**
@@ -676,6 +700,89 @@ export async function evaluateQueueItem(db: SupabaseClient, ctx: RuleContext): P
           ? 'הפרסום הזה נשאר משויך לסבב קודם שנעצר — הסבב שרץ עכשיו הוא אחר. השיקו את הפוסט מחדש כדי לצרף אליו את מה שממתין.'
           : 'הסבב נעצר.',
       };
+    }
+
+    /*
+     * ─── 12.12.2026 · היום של מי הוא, ברגע הפרסום עצמו ────────────
+     *
+     *   "הפרסום חייב לבחור את הפוסט המשויך להיום ולא לפרסם כלום אם אין כזה."
+     *   "הפוסט בקמפיין מתוכנן ליום ב והוא מפרסם לי אותו עכשיו במקום הפוסט של יום ש."
+     *
+     * Until now the weekday was enforced NOWHERE at publish time. Neither this
+     * function nor plan.ts has ever read social_campaign_post_days; a day was
+     * honoured only through whatever happened to be written into
+     * social_schedules.weekly at the moment one of its two writers last ran.
+     * Three separate faults in those writers each put the wrong map there, and
+     * every one of them published for days before anybody could see it. The
+     * rule the owner wrote has to be enforced where it is spent.
+     *
+     * DEFER, NEVER SKIP — and here that is not a preference, it is the whole
+     * safety of the thing. `skipped` is TERMINAL, and this gate sees a round's
+     * rows one at a time: on his live data a wrong refusal would have written
+     * 47 of them off at once, destroying the publications rather than moving
+     * them. That is precisely the failure the daily-quota branch below records
+     * in its own words. A day is a RATE, exactly like a window and a quota, so
+     * it gets the same verdict they get: the row keeps its identity, its post
+     * and its group, and only its instant moves.
+     *
+     * AND IT FAILS OPEN, in both directions that matter:
+     *   · a database that has not run the update — the table is absent — is
+     *     every customer who has not updated, and an engine that stops
+     *     publishing because a table is missing is worse than one that ignores
+     *     a rule nobody has set. Same judgement as the five schedule columns
+     *     above, and the same code path tells the two apart.
+     *   · a round with NO assignments at all is every round that existed
+     *     before the day chips. Not one read of them changes behaviour.
+     * A dropped connection is the one case that does NOT fall through: it
+     * waits a minute, because publishing by a rule we could not read is how
+     * the wrong post reaches two hundred groups.
+     *
+     * WHAT IT DOES NOT TOUCH: the gaps, the three daily ceilings, the pauses,
+     * the retries and the dedupe window are all below this point and are
+     * reached exactly as before. The only rows this can move are rows of a
+     * round whose owner assigned its days himself.
+     */
+    const assigned = await db
+      .from('social_campaign_post_days')
+      .select('weekday, post_id')
+      .eq('campaign_id', campaignId);
+    if (assigned.error) {
+      if (!isMissingTable(assigned.error)) {
+        return {
+          action: 'wait',
+          until: new Date(now.getTime() + WAIT_MINUTES * 60_000).toISOString(),
+          reason: 'לא הצלחנו לקרוא לאיזה פוסט משויך היום — ננסה שוב בעוד רגע.',
+          attention: true,
+        };
+      }
+    } else {
+      const days = (assigned.data ?? []) as { weekday: number; post_id: string }[];
+      if (days.length) {
+        const todayWeekday = zonedWeekday(now);
+        const mine = days.filter((d) => d.post_id === post.id).map((d) => d.weekday);
+        if (!mine.includes(todayWeekday)) {
+          /*
+           * A POST THAT OWNS NO DAY AT ALL cannot be moved to one, so moving
+           * it would be a freeze with nothing on any screen saying so. It
+           * waits and ASKS instead: `attention` is what puts a row in
+           * "דורשים אתכם", where the owner can release the whole set at
+           * once — and the row is not destroyed while he decides.
+           */
+          if (!mine.length) {
+            return {
+              action: 'wait',
+              until: new Date(now.getTime() + WAIT_MINUTES * 60_000).toISOString(),
+              reason: 'לפוסט הזה לא משויך אף יום בסבב, ולכן אין יום שבו הוא אמור לצאת. שייכו לו יום בגיליון הפוסטים של הסבב.',
+              attention: true,
+            };
+          }
+          return {
+            action: 'defer',
+            until: startOfNextZonedDay(now),
+            reason: `היום משויך לפוסט אחר בסבב — ${dayNamesHe(mine)} של הפוסט הזה, והוא ימתין ליום שלו.`,
+          };
+        }
+      }
     }
 
     /*

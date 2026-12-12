@@ -1422,7 +1422,7 @@
  * והיא נקראה 17,280 פעמים ביום — 2.3 ג׳יגה ביום מחשבון שכבר מעל המכסה —
  * גם כשהמתג כבוי, כי הקריאה קדמה לבדיקת המתג.
  */
-export const WORKER_VERSION = '4.93.0';
+export const WORKER_VERSION = '4.94.0';
 
 /**
  * A FINGERPRINT OF EVERYTHING THE INSTALLER CARRIES.
@@ -2510,4 +2510,4 @@ export const WORKER_VERSION = '4.93.0';
  * מנגנון הפרסום עצמו לא נגעתי בו: אין שינוי ב-rules.ts, במרווחים, בתקרות,
  * בהשהיות או בניסיונות החוזרים. 4.93.0 עדיין לא שוחררה.
  */
-export const WORKER_FINGERPRINT = 'ed48845939055b2f';
+export const WORKER_FINGERPRINT = '39b2a851da16f189';

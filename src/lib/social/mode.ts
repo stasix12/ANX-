@@ -53,7 +53,15 @@ export const MODE_KEY = 'anx.social.mode';
  * worker/test/theme-mode.test.ts reads both files and fails if they drift.
  */
 export const GROUND: Record<Mode, string> = {
-  dark: '#102d40',
+  /*
+   * NOT --color-ink-950 any more, and the distinction is the point. Since the
+   * page became the reference's two ramps (globals.css), ink-950 is the
+   * darkest ground a CARD or a control sits on, while the colour the DOCUMENT
+   * shows — the overscroll gap, the strip behind the browser's own chrome,
+   * the band under an installed app's status bar — is the midpoint of those
+   * two ramps. That is this value, and it is the one <html> carries.
+   */
+  dark: '#1b3e52',
   light: '#eaf1fd',
 };
 

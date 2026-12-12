@@ -177,11 +177,16 @@ export function IdentityBar({
        * white belongs to the card inside it. The blur stays: it is what keeps
        * content legible as it scrolls under the gutters.
        */
-      /* 55% and not 90%: the gutters beside the card are the one place the
-         page's gradient reaches the top of the screen, and at 90% they were
-         a flat strip across it. The blur is what keeps content legible as it
-         scrolls under them — the alpha was never doing that job. */
-      className={`sticky top-0 z-40 bg-ink-950/55 px-3 pb-1.5 pt-[max(env(safe-area-inset-top),4px)] ${
+      /*
+       * NO TINT AT ALL, ONLY THE BLUR. This was bg-ink-950/90, then /55, and
+       * both were a flat strip laid across the top of the page's gradient:
+       * measured against the reference at y=0.06 the app read #29363F where
+       * the photograph reads #46423E, which is the whole top band of the
+       * screen wrong. The reference's own top row sits directly on its
+       * background too. The blur is what keeps content legible as it scrolls
+       * under the gutters; the alpha was never doing that job.
+       */
+      className={`sticky top-0 z-40 px-3 pb-1.5 pt-[max(env(safe-area-inset-top),4px)] ${
         whoOpen ? '' : 'backdrop-blur-lg'
       }`}
     >

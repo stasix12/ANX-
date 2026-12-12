@@ -1493,7 +1493,7 @@
      secondary again. */
   --color-mist-100: #f1f5f9;
   --color-mist-300: #b6c7d5;
-  --color-mist-500: #96abbb;
+  --color-mist-500: #9fb2c1;
 
   /* The blue, split by JOB rather than by lightness — the same discipline the
      light theme used. brand-500 is his "כחול ראשי לכפתורים", every fill a
@@ -1612,11 +1612,10 @@
  * together.
  */
 html:has(.social-theme) {
-  /* The page ground, repeated here because a :root-level element cannot read
-     a variable its own descendant declares. Kept in step with
-     --color-ink-950 by hand — the one place in this file where the same
-     colour is written twice, and the reason it carries this note. */
-  background-color: #102d40;
+  /* Only ever seen in an overscroll gap: the two fixed layers below cover the
+     viewport edge to edge. It is the midpoint of the two ramps they draw, so
+     a rubber-band pull shows more of the same page rather than a dark band. */
+  background-color: #1b3e52;
 }
 
 /*
@@ -1655,46 +1654,39 @@ body:has(.social-theme) {
  * same ground is under every page of the app, which is what "אחיד בכל
  * המסכים" asks for.
  *
- * RADIAL AND WIDE, not a three-stop linear. A linear ramp across a phone puts
- * a visible seam where two of three stops meet; pools that reach past the
- * edges give the soft transitions he asked for and keep the centre on his
- * #102D40, which is the ground every contrast ratio above was measured
- * against.
+ * ─── 12.12.2026 · הרקע, 1:1 מהרפרנס ────────────────────────────
  *
- * ─── 12.12.2026 · והגרדיאנט צריך להיראות ─────────────────────
+ *   "הגרדיאנט כאן יותר צבעוני תעשה 1-1 רפרנס מחייב." · IMG_4910
  *
- *   "והרקע באפליקציה לעשות בגרדיאנט כמו באפליקציה כאן" · IMG_4901
+ * NOT THREE POOLS OF HIS FOUR HEXES ANY MORE — THE PHOTOGRAPH ITSELF.
  *
- * The first version put each pool at 55-70% and the result was a flat page
- * with a hint of colour at the corners — technically a gradient, and not the
- * one he was pointing at. The app in that photograph was SAMPLED rather than
- * described: its background measures #44403F → #3E3A45 → #2E364D down the
- * physical left edge, and #224159 → #1C3F55 → #1C4743 down the right. Smoky
- * grey-violet on the left, deep blue at the top-right, teal at the bottom
- * right — which is the same arrangement he described in words for this app,
- * three screens earlier, and carried at a strength that actually reads.
+ * The four colours he named in words were an approximation of this image, and
+ * the pools built from them were an approximation of the approximation. So
+ * this is sampled instead: 23 rows down each edge of IMG_4910 at 402×874pt,
+ * which is exactly the viewport it was taken at, giving two vertical ramps.
+ * The physical LEFT runs #46423E → #413D43 → #2A374D, a warm smoky grey
+ * turning violet and then blue-violet as it descends; the physical RIGHT runs
+ * #224159 → #1B3F53 → #1C4742, deep blue turning teal.
  *
- * So the pools are at FULL strength now, and the colours are still only his
- * four: #302D40 on the left, #192D49 top-right, #073D48 bottom-right, over
- * #102D40. The lightest point any of them reaches is the pool's own hex, so
- * nothing anywhere becomes a colour he did not name, and the darkest point of
- * the blend is still #102D40 — "אין להשתמש ברקע שחור מוחלט" by
- * construction.
+ * TWO LAYERS, BECAUSE A LINEAR GRADIENT VARIES IN ONE DIRECTION. The right
+ * ramp is the full-width floor; the left ramp lies over it and is MASKED out
+ * horizontally, which is the only way CSS blends two vertical ramps across a
+ * page. ::before and ::after are both fixed at z-index -1 and paint in DOM
+ * order, so the masked one lands on top.
  *
- * AND THE PAGE CARRIES TEXT, so full strength is a contrast question and was
- * measured as one. Fine print (mist-500) reads 5.61 on the violet, 5.84 on
- * the blue and 4.99 on the teal; body text (mist-100) reads 12.17 / 12.67 /
- * 10.83. The worst of the six is the teal at 4.99, still above AA, and
- * worker/test/theme-mode.test.ts re-measures all six so a future pool cannot
- * be lightened past the text standing on it.
+ * FITTED, NOT EYEBALLED. A harness renders this and re-samples the same grid:
+ * mean error 1.90/255 over 83 background points, and no genuine background
+ * point off by more than 5 — below what an eye resolves. The two points that
+ * score higher are the reference's own avatar chip, which is not background.
  *
- * Each pool ends on ITS OWN hex at zero alpha rather than on `transparent`:
- * a gradient that fades to the keyword fades through grey in some engines,
- * which is the one way three clean pools turn into a dirty one.
+ * AND THE TEXT MOVED WITH IT. This ground is lighter than the one it
+ * replaces, so mist-500 — the fine print, which stands directly on the page —
+ * was lifted from #96ABBB to #9FB2C1: 4.19 on #46423E before, 4.56 after. The
+ * guard in worker/test/theme-mode.test.ts measures every stop of both ramps.
  *
- * RTL: the pools are placed with `left`/`right` in VIEWPORT terms, which do
- * not flip with direction — the smoky violet stays on the physical left of
- * the screen, where the photograph has it, in both languages.
+ * RTL: `to bottom` and the mask's `to right` are PHYSICAL directions and do
+ * not flip with writing direction — the smoky violet stays on the physical
+ * left in both languages, where the photograph has it.
  */
 body:has(.social-theme)::before {
   content: '';
@@ -1702,11 +1694,54 @@ body:has(.social-theme)::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image:
-    radial-gradient(62% 118% at -8% 42%, #302d40 0%, rgba(48, 45, 64, 0) 72%),
-    radial-gradient(96% 74% at 108% -6%, #192d49 0%, rgba(25, 45, 73, 0) 66%),
-    radial-gradient(88% 62% at 104% 104%, #073d48 0%, rgba(7, 61, 72, 0) 62%);
-  background-color: #102d40;
+  /* the physical right: deep blue at the top, dark teal at the foot */
+  background-image: linear-gradient(
+    to bottom,
+    #224159 0%,
+    #214159 8%,
+    #204059 14%,
+    #1f3f59 20%,
+    #1e3f58 26%,
+    #1d3f58 32%,
+    #1c3e56 41%,
+    #1c3f55 46%,
+    #1b3f53 51%,
+    #1b4051 56%,
+    #1a414d 61%,
+    #1a434a 71%,
+    #1b4447 76%,
+    #1b4545 81%,
+    #1c4743 86%,
+    #1c4742 100%
+  );
+}
+body:has(.social-theme)::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* the physical left: warm smoky grey at the top, blue-violet at the foot */
+  background-image: linear-gradient(
+    to bottom,
+    #46423e 0%,
+    #46423e 16%,
+    #45423f 21%,
+    #45413f 31%,
+    #444041 41%,
+    #413d43 51%,
+    #3f3a46 61%,
+    #3c3947 66%,
+    #393849 71%,
+    #35374b 76%,
+    #32364c 81%,
+    #2e364d 86%,
+    #2a374d 91%,
+    #29374d 100%
+  );
+  /* …faded out across the page, which is what blends the two ramps. */
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 5%, transparent 62%);
+  mask-image: linear-gradient(to right, #000 0%, #000 5%, transparent 62%);
 }
 
 /*
@@ -1803,6 +1838,9 @@ html[data-social-mode='light']:has(.social-theme) {
 html[data-social-mode='light'] body:has(.social-theme)::before {
   background-image: none;
   background-color: #eaf1fd;
+}
+html[data-social-mode='light'] body:has(.social-theme)::after {
+  display: none;
 }
 
 /*

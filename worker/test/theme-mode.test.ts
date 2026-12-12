@@ -138,8 +138,23 @@ for (const step of STEPS) {
  * for the browser-chrome meta, and the theme blocks carry it as a token. Four
  * copies of two colours; this is what keeps them one colour each.
  */
-ok(GROUND.dark === dark['--color-ink-950'], `mode.ts GROUND.dark (${GROUND.dark}) !== dark --color-ink-950 (${dark['--color-ink-950']})`);
+/*
+ * GROUND is what the DOCUMENT shows — <html>, the overscroll gap, the strip
+ * behind the browser's chrome — and since the dark page became two sampled
+ * ramps that is no longer --color-ink-950, which is the darkest ground a CARD
+ * sits on. The light mode never grew a gradient, so there the two are still
+ * the same colour and that is still asserted.
+ */
 ok(GROUND.light === light['--color-ink-950'], `mode.ts GROUND.light (${GROUND.light}) !== light --color-ink-950 (${light['--color-ink-950']})`);
+{
+  const layoutSrc = readFileSync('src/app/social/layout.tsx', 'utf8');
+  ok(
+    layoutSrc.includes(`themeColor: '${GROUND.dark}'`),
+    `the layout's static themeColor must be GROUND.dark (${GROUND.dark}) — it is what an installed app shows before the boot script runs`,
+  );
+  const manifestSrc = readFileSync('src/app/social/manifest.ts', 'utf8');
+  ok(manifestSrc.includes(GROUND.dark), `the manifest's colours must be GROUND.dark (${GROUND.dark})`);
+}
 const groundRule = (sel: string) => {
   const at = css.indexOf(sel);
   assert.ok(at > -1, `ground rule not found: ${sel}`);
@@ -171,25 +186,19 @@ ok(
   'the light mode must switch the gradient pools off — the theme it restores had none',
 );
 
-/* ── 4b. the gradient pools are grounds, and text stands on them ──────────
+/* ── 4b. the page's own ramps are grounds, and text stands on them ──────
  *
- *   "והרקע באפליקציה לעשות בגרדיאנט כמו באפליקציה כאן"
+ *   "הגרדיאנט כאן יותר צבעוני תעשה 1-1 רפרנס מחייב."
  *
- * The pools run at FULL strength so the gradient reads the way the app he
- * pointed at reads, which means the lightest point of each one is its own
- * hex and the page's text stands on THAT, not on --color-ink-950. The
- * contrast guard measures declared pairs and cannot see a gradient stop, so
- * the six pairs are measured here: three pools × fine print and body text.
+ * The page is two vertical ramps sampled off his reference, so the fine print
+ * standing on it does not stand on --color-ink-950 — it stands on whichever
+ * stop it happens to be over. The contrast guard measures DECLARED pairs and
+ * cannot see a gradient stop, so every stop of both ramps is measured here.
  *
- * This is the assertion that stops a pool being lightened for looks. The
- * tightest of the six is the teal at 4.99 — a tenth above AA.
+ * The tightest is the warm grey at the top of the left ramp, which is why
+ * mist-500 is #9FB2C1 rather than the #96ABBB the darker ground allowed.
  */
 {
-  const before = css.indexOf('body:has(.social-theme)::before');
-  ok(before > -1, 'the dark page still paints its pools');
-  const rule = css.slice(before, css.indexOf('}', before));
-  const pools = [...rule.matchAll(/radial-gradient\([^#]*(#[0-9a-f]{6})\s*0%/g)].map((m) => m[1]);
-  ok(pools.length === 3, `three pools, one per colour he named — found ${pools.length}`);
   const lin = (v: number) => {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -202,19 +211,38 @@ ok(
     const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
   };
-  /* Every pool his brief names, plus the base the blend bottoms out on. */
-  for (const ground of [...pools, dark['--color-ink-950']]) {
+  const stopsOf = (selector: string) => {
+    const at = css.indexOf(selector);
+    ok(at > -1, `the dark page is missing ${selector}`);
+    const rule = css.slice(at, css.indexOf('\n}', at));
+    return [...rule.matchAll(/#([0-9a-f]{6})\s+\d+%/g)].map((m) => `#${m[1]}`);
+  };
+  const right = stopsOf('body:has(.social-theme)::before {');
+  const left = stopsOf('body:has(.social-theme)::after {');
+  ok(right.length >= 8, `the right-hand ramp has ${right.length} stops — the reference was sampled at 16`);
+  ok(left.length >= 8, `the left-hand ramp has ${left.length} stops — the reference was sampled at 14`);
+  ok(
+    /mask-image:\s*linear-gradient\(to right/.test(css.slice(css.indexOf('body:has(.social-theme)::after {'))),
+    'the left ramp must be masked out across the page, or it covers the right one whole',
+  );
+  for (const ground of [...right, ...left, dark['--color-ink-950']]) {
     for (const fg of ['--color-mist-500', '--color-mist-100'] as const) {
       const got = cr(dark[fg], ground);
       ok(got >= 4.5, `${fg.slice(8)} on the page's ${ground} measures ${got.toFixed(2)}:1 — under the 4.5:1 body text needs`);
     }
   }
-  /* And the light mode has no pools at all, which is what it shipped with. */
+  /* And the light mode has no ramps at all, which is what it shipped with. */
   const lightBefore = css.indexOf("html[data-social-mode='light'] body:has(.social-theme)::before");
-  ok(lightBefore > -1, 'the light mode still switches the pools off');
+  ok(lightBefore > -1, 'the light mode still flattens the page');
   ok(
     /background-image:\s*none/.test(css.slice(lightBefore, css.indexOf('}', lightBefore))),
-    'and switches them off rather than recolouring them — the theme it restores had a flat page',
+    'and flattens it rather than recolouring it — the theme it restores had a flat page',
+  );
+  const lightAfter = css.indexOf("html[data-social-mode='light'] body:has(.social-theme)::after");
+  ok(lightAfter > -1, 'the light mode must switch the second layer off too');
+  ok(
+    /display:\s*none/.test(css.slice(lightAfter, css.indexOf('}', lightAfter))),
+    'the left ramp has no background-color to clear, so it has to be removed outright',
   );
 }
 

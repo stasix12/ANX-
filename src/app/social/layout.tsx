@@ -77,7 +77,7 @@ export const viewport: Viewport = {
      paint when the stored mode is the light one, and src/lib/social/mode.ts
      rewrites it again on every switch. The value here is what an installed
      app shows while that script has not run yet, which is the default. */
-  themeColor: '#102d40',
+  themeColor: '#1b3e52',
   /*
    * 'dark', and it is not cosmetic: colorScheme tells the browser which way
    * to paint the things the page does NOT style — scrollbars, the spinner in

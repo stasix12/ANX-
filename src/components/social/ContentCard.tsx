@@ -137,7 +137,7 @@ export function ContentCard({
                   className="h-full w-full object-cover"
                 />
                 <span aria-hidden className="absolute inset-0 grid place-items-center">
-                  <span className="grid h-11 w-11 place-items-center rounded-full bg-ink-950/45 text-mist-100 shadow-[0_4px_14px_rgba(46,16,101,0.25)] backdrop-blur-sm">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-ink-950/45 text-mist-100 shadow-[0_4px_14px_var(--shadow-lift)] backdrop-blur-sm">
                     <PlayIcon className="h-5 w-5" />
                   </span>
                 </span>

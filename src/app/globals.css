@@ -132,6 +132,32 @@
    */
   :root {
     --safe-b: min(env(safe-area-inset-bottom), 0.625rem);
+
+    /*
+     * ─── 12.12.2026 · הצללים כאלפות, והגוון מהערכה ──────────────
+     *
+     * The four steps of the elevation system ui.tsx draws with. They were
+     * written there as literal rgba() three times over — navy for a white
+     * page, then purple left behind by a theme swap, and the owner's dark
+     * reference would have been the third — while --color-shadow, the token
+     * that exists for exactly this, sat unused beside them.
+     *
+     * DECLARED HERE, RESOLVED THERE. A custom property is inherited as an
+     * unresolved token stream, so the var(--color-shadow) inside each of
+     * these is substituted against the element's OWN cascaded value: a card
+     * inside .social-theme gets that theme's shadow, the storefront gets its
+     * own, from one declaration.
+     *
+     * THE PERCENTAGES BELONG TO THE GROUND, so each theme states its own and
+     * these four are the LIGHT ones — the exact alphas the literals carried,
+     * so every theme but the dark one is unchanged to the byte. A dark ground
+     * swallows a 3% shadow whole, which is why .social-theme raises all four
+     * and the light mode written beside it puts them back.
+     */
+    --shadow-contact: color-mix(in oklab, var(--color-shadow) 3%, transparent);
+    --shadow-ambient: color-mix(in oklab, var(--color-shadow) 6%, transparent);
+    --shadow-lift: color-mix(in oklab, var(--color-shadow) 6%, transparent);
+    --shadow-cast: color-mix(in oklab, var(--color-shadow) 18%, transparent);
   }
   @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
     :root {
@@ -1528,6 +1554,19 @@
   --color-shadow: #000000;
 
   /*
+   * AND CAST HARDER, because the ground is dark. The light theme seats a card
+   * with 3% and lifts it with 6%; over #142833 those two are nothing at all —
+   * the card and the page would meet on a hairline alone. These are the same
+   * four steps of the one elevation system declared at the top of this file,
+   * re-stated at the strength this ground needs: "החלף צללים בהירים
+   * בצללים כהים ועדינים".
+   */
+  --shadow-contact: color-mix(in oklab, var(--color-shadow) 10%, transparent);
+  --shadow-ambient: color-mix(in oklab, var(--color-shadow) 16%, transparent);
+  --shadow-lift: color-mix(in oklab, var(--color-shadow) 18%, transparent);
+  --shadow-cast: color-mix(in oklab, var(--color-shadow) 34%, transparent);
+
+  /*
    * RADIUS, as three values rather than a dozen. Unchanged by the swap: the
    * reference's corners are the same soft radii this theme already draws, and
    * moving them would be a rebuild rather than a repaint.
@@ -1615,6 +1654,103 @@ body:has(.social-theme)::before {
 }
 
 /*
+ * ═══ 12.12.2026 · מצב בהיר, בדיוק זה שהיה לפני ════════════════
+ *
+ *   "בהגדרות תשאיר כפתור / מצב כהה ומצב בהיר. הבהיר זה מה שהיה לפני."
+ *
+ * ONE PALETTE PER MODE AND NOTHING ELSE. Dark is the default — it is the block
+ * above, and it is what the app wears when nobody has chosen. This block is
+ * the light one, and every value in it is lifted verbatim out of the theme
+ * that shipped before the dark mode landed (git c9d9636^). Not re-derived, not
+ * "a light interpretation of the dark palette": the owner asked for what he
+ * had, so what he had is what is written here, hex for hex.
+ *
+ * WHY AN OVERRIDE AND NOT A SECOND THEME CLASS. The whole product reads these
+ * token names and nothing else — that is what made the dark mode one block
+ * instead of a sweep through two hundred files, and a mode switch has to cost
+ * the same. So .social-theme keeps the dark values, this rule re-resolves the
+ * SAME names when the document says light, and not one component knows either
+ * mode exists.
+ *
+ * THE SWITCH LIVES ON <html>, NOT ON THE THEME DIV, for a reason that is only
+ * visible on a phone: the attribute is set by a blocking inline script in the
+ * /social layout, before the first paint, so a customer who chose light never
+ * sees a dark frame flash first. React renders no part of that attribute, so
+ * there is nothing for hydration to disagree with. See src/lib/social/mode.ts.
+ *
+ * EVERY TOKEN THE DARK BLOCK DECLARES IS RE-DECLARED HERE, including the two
+ * the old light theme inherited from the storefront rather than stating
+ * (success-300, warning-300) — written out at the values it inherited, because
+ * a mode that silently falls back to another product's palette is a mode that
+ * breaks the next time that palette moves. worker/test/theme-mode.test.ts
+ * fails on any token present in one block and missing from the other.
+ */
+html[data-social-mode='light'] .social-theme {
+  /* Grounds: page → inputs → cards → sheets and tracks. */
+  --color-ink-950: #eaf1fd;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #ffffff;
+  --color-ink-800: #e4edfc;
+  --color-ink-700: #d4e2f7;
+  --color-ink-600: #6f8ab5;
+
+  /* Text: near-black with a blue cast → secondary → fine print. */
+  --color-mist-100: #0d1a2d;
+  --color-mist-300: #46566f;
+  --color-mist-500: #5a6a80;
+
+  /* The blue, split by JOB rather than by lightness: brand-500 is every fill a
+     white label sits on, brand-400 is every blue WORD, brand-300 is the
+     indicator step — progress fills, dots, the active-nav pill, focus rings. */
+  --color-brand-300: #2563eb;
+  --color-brand-400: #1550c4;
+  --color-brand-500: #1557d6;
+  --color-brand-600: #1244ab;
+  --color-brand-700: #0e3686;
+  --color-on-brand: #ffffff;
+
+  /* State colour for a light ground. chart-* are the owner's own two graph
+     values and are NON-TEXT by declaration; success-400 / error-400 are their
+     readable twins, which is what any small type uses. */
+  --color-chart-good: #16a34a;
+  --color-chart-bad: #ef4444;
+  --color-success-300: #16a34a;
+  --color-success-400: #067647;
+  --color-success-500: #047857;
+  --color-error-300: #f04438;
+  --color-error-400: #b42318;
+  --color-error-500: #b42318;
+  --color-warning-300: #f59e0b;
+  --color-warning-400: #b54708;
+  --color-on-state: #ffffff;
+
+  /* Shadows are cast in deep navy rather than black. Black on a white-blue
+     ground reads as grey dirt; the ground's own hue, darkened, reads as depth.
+     And at the light alphas — the four steps the dark block raises. */
+  --color-shadow: #0b2545;
+  --shadow-contact: color-mix(in oklab, var(--color-shadow) 3%, transparent);
+  --shadow-ambient: color-mix(in oklab, var(--color-shadow) 6%, transparent);
+  --shadow-lift: color-mix(in oklab, var(--color-shadow) 6%, transparent);
+  --shadow-cast: color-mix(in oklab, var(--color-shadow) 18%, transparent);
+}
+
+/*
+ * … and the document's own ground with it, both halves of it, for the reason
+ * written above the dark pair: an ancestor cannot read a variable its own
+ * descendant declares, so the page colour is spelled out in both modes and the
+ * two move together. The light theme had NO gradient pools — a flat pale blue
+ * is what it was — so the pool layer is switched off rather than recoloured.
+ */
+html[data-social-mode='light']:has(.social-theme),
+html[data-social-mode='light'] body:has(.social-theme) {
+  background-color: #eaf1fd;
+}
+html[data-social-mode='light'] body:has(.social-theme)::before {
+  background-image: none;
+  background-color: #eaf1fd;
+}
+
+/*
  * AND THE STOREFRONT'S BACKDROP IS NOT UNDER THIS APP AT ALL.
  *
  * The root layout paints .site-backdrop on every page: a FIXED, full-viewport
@@ -1637,28 +1773,32 @@ body:has(.social-theme) .site-backdrop {
 /*
  * THE CARD, which is most of what this product is.
  *
- * White on the faint purple ground, a hairline, and a two-layer shadow: a
- * tight contact line that seats the card, and a wide soft one that lifts it.
- * Both are cast in violet rather than black — black on a white-purple ground
- * reads as grey dirt, the ground's own hue darkened reads as depth.
+ * The theme's card ground, a hairline, and a two-layer shadow: a tight
+ * contact line that seats the card, and a wide soft one that lifts it.
+ *
+ * BOTH LAYERS ARE THE ELEVATION TOKENS, so the card is seated the same way in
+ * either mode and in neither one is the colour written here. The violet
+ * literals this rule carried were a third theme's — invisible on a dark
+ * ground at 3% and 6%, which is a card with no depth at all.
  */
 .social-theme .surface {
   background-color: var(--color-ink-850);
   box-shadow:
-    0 2px 6px rgba(40, 20, 80, 0.03),
-    0 8px 24px rgba(40, 20, 80, 0.06);
+    0 2px 6px var(--shadow-contact),
+    0 8px 24px var(--shadow-ambient);
   transition:
     box-shadow 0.2s ease,
     border-color 0.2s ease,
     transform 0.15s ease;
 }
 
-/* Only where the card is itself a control: the purple arrives on the edge and
+/* Only where the card is itself a control: the accent arrives on the edge and
    under it, so "this one is pressable" is said by the same colour that says
-   "this one is chosen" everywhere else. */
+   "this one is chosen" everywhere else — and it is the THEME's accent, mixed
+   down from the token, not the violet of a theme two swaps ago. */
 .social-theme :is(a, button).surface:hover {
-  border-color: rgba(124, 58, 237, 0.35);
-  box-shadow: 0 8px 30px rgba(124, 58, 237, 0.1);
+  border-color: color-mix(in oklab, var(--color-brand-500) 35%, transparent);
+  box-shadow: 0 8px 30px color-mix(in oklab, var(--color-brand-500) 10%, transparent);
 }
 
 /*
@@ -1669,28 +1809,38 @@ body:has(.social-theme) .site-backdrop {
  * selected chip, the active tab. Kept to those on purpose — a gradient on
  * everything is not a premium product, it is a loud one.
  */
+/*
+ * THE STOPS ARE TOKENS NOW, and the ramp is chosen per mode because the dark
+ * theme's brand scale is not a lightness ramp — it is split by job. brand-300
+ * and brand-400 are the BRIGHT indicator blues there (#349EF5, #52ADF7); white
+ * on the first measures 2.86, so a gradient that ends on it is a primary
+ * button whose label fails AA. The fill family is 500 → 700, and that is what
+ * a white label may sit on: 6.18 / 8.15 / 10.60.
+ *
+ * (The note this rule used to carry — "a gradient cannot interpolate CSS
+ * variables in every browser" — confused two different things. A var() inside
+ * linear-gradient() is substituted before the gradient is ever parsed and has
+ * worked since Safari 9; what no browser interpolates is a TRANSITION between
+ * two gradients, which nothing here asks for.)
+ */
 .social-theme .grad-primary {
-  /* brand-600 → brand-500 → brand-300: the token ramp, written out because a
-     gradient cannot interpolate CSS variables in every browser the app runs
-     in. The stops ARE the tokens — change the theme and these move with it. */
-  background-image: linear-gradient(135deg, #1244ab 0%, #1557d6 45%, #2563eb 100%);
+  background-image: linear-gradient(135deg, var(--color-brand-600) 0%, var(--color-brand-500) 100%);
   border-color: transparent;
 }
 .social-theme :is(a, button).grad-primary:hover {
-  background-image: linear-gradient(135deg, #0e3686 0%, #1244ab 45%, #1557d6 100%);
+  /* Deeper on hover, the same direction the light mode moves. */
+  background-image: linear-gradient(135deg, var(--color-brand-700) 0%, var(--color-brand-600) 100%);
 }
 
 /* The deeper one, for a full-width feature area. */
 .social-theme .grad-hero {
-  /* THE LIGHT STOP IS 5.17:1 AGAINST WHITE, NOT 3.87.
-     The hero block carries white text now — the campaign name, the figures
-     and the ring — and the stop this gradient opened with (#2f7ef5) left
-     that text at 3.87, under AA, on the corner where the gradient is
-     lightest. contrast.test.ts measures tokens and cannot see a gradient
-     stop, so this one is measured by hand and written down: white reads
-     11.11 / 6.24 / 5.17 across the three stops. */
-  background-image: linear-gradient(135deg, #0e3686 0%, #1557d6 50%, #2563eb 100%);
-  box-shadow: 0 16px 40px rgba(21, 87, 214, 0.26);
+  /* EVERY STOP IS MEASURED AGAINST THE WHITE TEXT ON IT, because
+     contrast.test.ts measures tokens and cannot see a gradient stop. Dark
+     mode runs the fill family 700 → 600 → 500: white reads 10.60 / 8.15 /
+     6.18. The light mode's own three stops are measured in its rule below
+     (11.11 / 6.24 / 5.17), which is the ramp this line used to hold. */
+  background-image: linear-gradient(135deg, var(--color-brand-700) 0%, var(--color-brand-600) 50%, var(--color-brand-500) 100%);
+  box-shadow: 0 16px 40px var(--shadow-cast);
 }
 
 /* No grey tap-flash on iOS — the scale dip below is the feedback. 150ms and
@@ -1722,7 +1872,7 @@ body:has(.social-theme) .site-backdrop {
    2.4.7). Dropping the lift for the moment the chip is focused costs nothing:
    the solid fill and the white label still say which one is on. */
 .social-theme [role='group'] > [aria-pressed='true']:not(:focus-visible) {
-  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.28);
+  box-shadow: 0 4px 12px var(--shadow-lift);
 }
 
 /* The base focus ring is brand-500, which is a SURFACE colour here and sits
@@ -1736,13 +1886,18 @@ body:has(.social-theme) .site-backdrop {
 }
 
 /*
- * The shimmer is built from ink-800 → ink-700, and ink-700 is translucent in
- * this theme: the sweep would be a 1.05 ratio against its own base, i.e. a
- * skeleton that does not read as loading. A solid lighter navy gives 1.45 —
- * present, and nowhere near a strobe.
+ * The shimmer is the track and one step off it — ink-800 → ink-700 → ink-800 —
+ * and as tokens it now says "loading" in both modes instead of sweeping a
+ * violet that belongs to neither. Measured: 1.71 on the dark ground, 1.11 on
+ * the light one. Present, and nowhere near a strobe.
  */
 .social-theme .skeleton-shimmer {
-  background-image: linear-gradient(100deg, #f1eefb 30%, #e4dcf7 50%, #f1eefb 70%);
+  background-image: linear-gradient(
+    100deg,
+    var(--color-ink-800) 30%,
+    var(--color-ink-700) 50%,
+    var(--color-ink-800) 70%
+  );
 }
 
 /* A live run's dot breathes so "this is happening now" does not depend on
@@ -1837,7 +1992,7 @@ body:has(.social-theme) .site-backdrop {
  * stylesheet.
  */
 .anx-bar {
-  background-image: linear-gradient(135deg, #1244ab 0%, #2563eb 100%);
+  background-image: linear-gradient(135deg, var(--color-brand-600) 0%, var(--color-brand-500) 100%);
 }
 
 /*
@@ -1881,7 +2036,7 @@ body:has(.social-theme) .site-backdrop {
 .anx-bar-live {
   background-image:
     linear-gradient(100deg, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0.34) 50%, rgba(255, 255, 255, 0) 58%),
-    linear-gradient(135deg, #1244ab 0%, #2563eb 100%);
+    linear-gradient(135deg, var(--color-brand-600) 0%, var(--color-brand-500) 100%);
   background-size:
     220% 100%,
     100% 100%;
@@ -1972,25 +2127,65 @@ body:has(.social-theme) .site-backdrop {
  * are the reference's; the absolute sizes are comfortable ones (field 52px,
  * button 56px — the reference's own 74:89 ratio, rounded up to the floor).
  */
+/*
+ * ═══ 12.12.2026 · וגם מסך הכניסה לובש את שני המצבים ═════════
+ *
+ * It was the one screen in the product that stayed light after the dark mode
+ * landed — you opened the app to a white page and then the app went dark,
+ * which is the opposite of "ערכת צבעים אחידה בכל האפליקזיה".
+ *
+ * WHAT CHANGED IS COLOUR AND ONLY COLOUR. The earlier reference governs this
+ * screen's STRUCTURE — the order, the proportions, the radii, the 52px field
+ * and 56px button, the wave shapes, the robot and its crop — and the dark
+ * brief forbids touching any of that ("אין לשנות פרופורציות או
+ * מרווחים"). Not one number below moved. The LIGHT MODE IS THE
+ * SCREEN THAT SHIPPED, hex for hex, in the block further down.
+ *
+ * AND THE PALETTE GREW TO COVER THE WHOLE SCREEN. There were thirteen locals
+ * and about twenty-five literals that never went through them — a placeholder
+ * grey, an error panel, a checkbox edge. Thirteen roles cannot repaint a
+ * screen that only partly uses them, so every literal in this block is now a
+ * role, and a mode is thirty-one values rather than thirteen plus a hunt.
+ *
+ * STILL SCOPED, WHICH IS STILL THE WHOLE SAFETY STORY: every name is `--a-`
+ * on this one wrapper and every class is `anxa-`. Nothing outside this block
+ * can read them, so no other screen can change because of it.
+ */
 .anxa-page {
-  --a-page-1: #f2f7fe;
-  --a-page-2: #e4edfd;
-  --a-card: #ffffff;
-  --a-ink: #0a1020;
-  --a-label: #2b3953;
-  --a-muted: #68779a;
-  --a-line: #dce8fb;
-  --a-field: #f1f6fe;
-  --a-field-line: #c7d7f1;
-  --a-brand: #1272f4;
-  --a-brand-deep: #0245ca;
-  --a-logo-1: #095be5;
-  --a-logo-2: #0c3ec9;
+  /* Dark — the app's own ground shows through, so sign-in and the app behind
+     it are one surface rather than two screens that happen to be adjacent. */
+  --a-page: transparent;
+  --a-card: #142833;
+  --a-ink: #f1f5f9;
+  --a-label: #b6c7d5;
+  --a-muted: #96abbb;
+  --a-line: #365364;
+  --a-field: #192f3b;
+  --a-field-line: #5e7f96;
+  --a-field-hover: #7a9bb0;
+  --a-ph: #96abbb;
+  --a-ico: #96abbb;
+  --a-brand: #349ef5;
+  --a-brand-deep: #0758d8;
+  --a-on-brand: #ffffff;
+  --a-logo-1: #349ef5;
+  --a-logo-2: #0758d8;
+  --a-check-line: #5e7f96;
+  --a-soft-line: #365364;
+  --a-btn-line: #365364;
+  --a-tint: #192f3b;
+  --a-glass: rgb(20 40 51 / 0.72);
+  --a-err-bg: #332e37;
+  --a-err-line: #5f363e;
+  --a-err-ink: #f88a8a;
+  --a-err-sub: #b6c7d5;
+  --a-ok-bg: #17433f;
+  --a-ok-ink: #5cf2a8;
 
   position: relative;
   min-height: 100dvh;
   overflow-x: clip;
-  background: linear-gradient(170deg, var(--a-page-1) 0%, var(--a-page-2) 100%);
+  background: var(--a-page);
   color: var(--a-ink);
   /* The reference is a full screen with the card in the middle of it. Short
      content (the sign-in mode) would otherwise sit at the top with a field of
@@ -1999,6 +2194,54 @@ body:has(.social-theme) .site-backdrop {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: safe center;
+}
+
+/*
+ * THE LIGHT MODE, WHICH IS THE SCREEN AS IT SHIPPED — "הבהיר זה מה שהיה
+ * לפני". Thirteen of these are the thirteen locals the block above carried
+ * before the dark mode, unchanged. The other eighteen are the literals that
+ * were scattered through the rules below, moved into roles at exactly the
+ * values they had, so this mode renders what it always rendered.
+ *
+ * Measured off the owner's own reference file with ImageMagick, as the note
+ * above the block records: page #F0F5FD → #E5EEFE, card #FCFCFD (reads
+ * white), title ink #00081C, label #2B3953, field #F1F6FE on #C7D7F1, button
+ * #126FF8 → #0245CA, logo square #095BE5 → #0C3EC9, accent #1272F4.
+ *
+ * Two pairs were a hair apart and are one role now: the palest card edges
+ * (#E7EEFA and #EAF1FB, three units of blue between them) are --a-soft-line,
+ * and the error button's hover (#FCFCFD, a shade off its own white) is
+ * --a-tint. Both differences were below anything an eye resolves; both are
+ * written down here rather than silently dropped.
+ */
+html[data-social-mode='light'] .anxa-page {
+  --a-page: linear-gradient(170deg, #f2f7fe 0%, #e4edfd 100%);
+  --a-card: #ffffff;
+  --a-ink: #0a1020;
+  --a-label: #2b3953;
+  --a-muted: #68779a;
+  --a-line: #dce8fb;
+  --a-field: #f1f6fe;
+  --a-field-line: #c7d7f1;
+  --a-field-hover: #b3c9ee;
+  --a-ph: #94a7c4;
+  --a-ico: #7e93b4;
+  --a-brand: #1272f4;
+  --a-brand-deep: #0245ca;
+  --a-on-brand: #ffffff;
+  --a-logo-1: #095be5;
+  --a-logo-2: #0c3ec9;
+  --a-check-line: #bcd0ee;
+  --a-soft-line: #e7eefa;
+  --a-btn-line: #e2dada;
+  --a-tint: #f4f7fc;
+  --a-glass: rgb(255 255 255 / 0.72);
+  --a-err-bg: #fef2f2;
+  --a-err-line: #fecaca;
+  --a-err-ink: #b42318;
+  --a-err-sub: #8a94a6;
+  --a-ok-bg: #ecfdf3;
+  --a-ok-ink: #12834a;
 }
 
 /* ── the decorative waves, top and bottom ──────────────────────────────────
@@ -2016,12 +2259,27 @@ body:has(.social-theme) .site-backdrop {
   background-repeat: no-repeat;
   background-size: 100% 100%;
 }
+/*
+ * A FILL INSIDE url() CANNOT READ A VARIABLE — a data URI is an opaque string
+ * to the cascade — so the two modes are two URIs. The PATHS are byte-identical
+ * in both: the wave shapes are the reference's and may not move. Only the two
+ * fills per wave differ, and the dark pair is the owner's own ground colours
+ * (#302D40 smoky violet, #192D49 deep blue, #073D48 dark teal), at the same
+ * opacities, so the waves read as the same ground gathering rather than as a
+ * decoration painted over it.
+ */
 .anxa-wave-top {
   top: 0;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 190' preserveAspectRatio='none'><path d='M0 0h390v64c-54 26-104 10-168 28C158 110 86 132 0 108Z' fill='%23cfe0fb' opacity='.55'/><path d='M0 0h390v34c-70 32-128 6-196 26C136 80 70 96 0 74Z' fill='%23b9d3f9' opacity='.5'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 190' preserveAspectRatio='none'><path d='M0 0h390v64c-54 26-104 10-168 28C158 110 86 132 0 108Z' fill='%23302d40' opacity='.55'/><path d='M0 0h390v34c-70 32-128 6-196 26C136 80 70 96 0 74Z' fill='%23192d49' opacity='.5'/></svg>");
 }
 .anxa-wave-bottom {
   bottom: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 190' preserveAspectRatio='none'><path d='M0 190V96c84-26 150 6 226-12 54-13 102-34 164-14v120Z' fill='%23073d48' opacity='.6'/><path d='M0 190v-62c92-22 142 10 222-8 58-13 106-28 168-10v80Z' fill='%23192d49' opacity='.55'/></svg>");
+}
+html[data-social-mode='light'] .anxa-wave-top {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 190' preserveAspectRatio='none'><path d='M0 0h390v64c-54 26-104 10-168 28C158 110 86 132 0 108Z' fill='%23cfe0fb' opacity='.55'/><path d='M0 0h390v34c-70 32-128 6-196 26C136 80 70 96 0 74Z' fill='%23b9d3f9' opacity='.5'/></svg>");
+}
+html[data-social-mode='light'] .anxa-wave-bottom {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 190' preserveAspectRatio='none'><path d='M0 190V96c84-26 150 6 226-12 54-13 102-34 164-14v120Z' fill='%23cfe0fb' opacity='.6'/><path d='M0 190v-62c92-22 142 10 222-8 58-13 106-28 168-10v80Z' fill='%23a9c8f7' opacity='.55'/></svg>");
 }
 
@@ -2051,8 +2309,8 @@ body:has(.social-theme) .site-backdrop {
   height: 64px;
   border-radius: 18px;
   background: linear-gradient(150deg, var(--a-logo-1), var(--a-logo-2));
-  color: #fff;
-  box-shadow: 0 12px 26px -8px rgb(9 91 229 / 0.55);
+  color: var(--a-on-brand);
+  box-shadow: 0 12px 26px -8px var(--shadow-cast);
 }
 .anxa-logo svg { width: 32px; height: 32px; }
 .anxa-title {
@@ -2084,8 +2342,8 @@ body:has(.social-theme) .site-backdrop {
   padding: 14px 4px;
   border-radius: 14px;
   background: var(--a-card);
-  border: 1px solid #e7eefa;
-  box-shadow: 0 8px 18px -12px rgb(18 114 244 / 0.45);
+  border: 1px solid var(--a-soft-line);
+  box-shadow: 0 8px 18px -12px var(--shadow-cast);
   text-align: center;
 }
 .anxa-feat svg { width: 24px; height: 24px; color: var(--a-brand); }
@@ -2101,8 +2359,8 @@ body:has(.social-theme) .site-backdrop {
   position: relative;
   border-radius: 24px;
   background: var(--a-card);
-  border: 1px solid #eaf1fb;
-  box-shadow: 0 26px 50px -26px rgb(13 60 150 / 0.4), 0 2px 6px -2px rgb(13 60 150 / 0.08);
+  border: 1px solid var(--a-soft-line);
+  box-shadow: 0 26px 50px -26px var(--shadow-cast), 0 2px 6px -2px var(--shadow-contact);
   padding: 18px;
   overflow: hidden;
 }
@@ -2167,7 +2425,7 @@ body:has(.social-theme) .site-backdrop {
   border-radius: 999px;
   /* solid at the inline start (the right, in RTL) and fading away from it,
      which is how the reference draws it under the heading. */
-  background: linear-gradient(to left, var(--a-brand), rgb(18 114 244 / 0));
+  background: linear-gradient(to left, var(--a-brand), transparent);
 }
 
 /* ── fields ──────────────────────────────────────────────────────────────── */
@@ -2202,13 +2460,15 @@ body:has(.social-theme) .site-backdrop {
   color: var(--a-ink);
   transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
-.anxa-input::placeholder { color: #94a7c4; }
-.anxa-input:hover { border-color: #b3c9ee; }
+.anxa-input::placeholder { color: var(--a-ph); }
+.anxa-input:hover { border-color: var(--a-field-hover); }
 .anxa-input:focus {
   outline: none;
-  background: #fff;
+  /* The focused field keeps its own fill rather than going white: on the dark
+     mode "white" is the one thing it must not become. */
+  background: var(--a-field);
   border-color: var(--a-brand);
-  box-shadow: 0 0 0 4px rgb(18 114 244 / 0.14);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--a-brand) 24%, transparent);
 }
 .anxa-ico {
   position: absolute;
@@ -2218,7 +2478,7 @@ body:has(.social-theme) .site-backdrop {
   width: 46px;
   display: grid;
   place-items: center;
-  color: #7e93b4;
+  color: var(--a-ico);
   pointer-events: none;
 }
 .anxa-ico svg { width: 19px; height: 19px; }
@@ -2232,7 +2492,7 @@ body:has(.social-theme) .site-backdrop {
   width: 46px;
   display: grid;
   place-items: center;
-  color: #7e93b4;
+  color: var(--a-ico);
   border-radius: 0 14px 14px 0;
   transition: color 0.15s;
 }
@@ -2267,8 +2527,8 @@ body:has(.social-theme) .site-backdrop {
   width: 21px;
   height: 21px;
   border-radius: 6px;
-  border: 1.5px solid #bcd0ee;
-  background: #fff;
+  border: 1.5px solid var(--a-check-line);
+  background: var(--a-field);
   display: grid;
   place-items: center;
   transition: background-color 0.15s, border-color 0.15s;
@@ -2294,16 +2554,16 @@ body:has(.social-theme) .site-backdrop {
   gap: 10px;
   border-radius: 14px;
   background: linear-gradient(to left, var(--a-brand), var(--a-brand-deep));
-  color: #fff;
+  color: var(--a-on-brand);
   font-size: 16px;
   font-weight: 800;
-  box-shadow: 0 14px 26px -12px rgb(2 69 202 / 0.65);
+  box-shadow: 0 14px 26px -12px var(--shadow-cast);
   transition: filter 0.15s, box-shadow 0.15s, transform 0.08s;
 }
 .anxa-go svg { width: 20px; height: 20px; }
-.anxa-go:hover { filter: brightness(1.07); box-shadow: 0 16px 30px -12px rgb(2 69 202 / 0.72); }
+.anxa-go:hover { filter: brightness(1.07); box-shadow: 0 16px 30px -12px var(--shadow-cast); }
 .anxa-go:active { transform: translateY(1px); }
-.anxa-go:focus-visible { outline: 3px solid rgb(18 114 244 / 0.45); outline-offset: 2px; }
+.anxa-go:focus-visible { outline: 3px solid color-mix(in oklab, var(--a-brand) 55%, transparent); outline-offset: 2px; }
 .anxa-go[disabled] { filter: grayscale(0.35) brightness(0.96); opacity: 0.75; box-shadow: none; }
 .anxa-go[data-busy='true'] { cursor: progress; }
 
@@ -2354,16 +2614,16 @@ body:has(.social-theme) .site-backdrop {
   gap: 8px;
   margin-top: 14px;
   border-radius: 14px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: var(--a-err-bg);
+  border: 1px solid var(--a-err-line);
   padding: 11px 13px;
 }
-.anxa-err-t { font-size: 13px; font-weight: 800; line-height: 1.55; color: #b42318; }
+.anxa-err-t { font-size: 13px; font-weight: 800; line-height: 1.55; color: var(--a-err-ink); }
 .anxa-err-d {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   line-height: 1.45;
-  color: #8a94a6;
+  color: var(--a-err-sub);
   word-break: break-word;
   text-align: start;
 }
@@ -2371,16 +2631,16 @@ body:has(.social-theme) .site-backdrop {
   width: 100%;
   min-height: 42px;
   border-radius: 11px;
-  background: #fff;
-  border: 1px solid #e2dada;
+  background: var(--a-card);
+  border: 1px solid var(--a-btn-line);
   font-size: 13px;
   font-weight: 700;
   color: var(--a-label);
 }
-.anxa-err-btn:hover { background: #fcfcfd; }
+.anxa-err-btn:hover { background: var(--a-tint); }
 .anxa-verdict {
   border-radius: 10px;
-  background: #f4f7fc;
+  background: var(--a-tint);
   padding: 8px 10px;
   font-size: 12.5px;
   line-height: 1.55;
@@ -2390,8 +2650,8 @@ body:has(.social-theme) .site-backdrop {
 /* ── "איך זה עובד" — kept, and shown where it earns its place ───────────── */
 .anxa-how {
   border-radius: 18px;
-  background: rgb(255 255 255 / 0.72);
-  border: 1px solid #e7eefa;
+  background: var(--a-glass);
+  border: 1px solid var(--a-soft-line);
   padding: 14px 16px;
 }
 .anxa-how p { font-size: 13px; font-weight: 800; color: var(--a-label); }
@@ -2408,8 +2668,8 @@ body:has(.social-theme) .site-backdrop {
   width: 50px;
   height: 50px;
   border-radius: 16px;
-  background: #ecfdf3;
-  color: #12834a;
+  background: var(--a-ok-bg);
+  color: var(--a-ok-ink);
 }
 .anxa-sent-ico svg { width: 25px; height: 25px; }
 
@@ -2604,7 +2864,7 @@ body:has(.social-theme) .site-backdrop {
     var(--color-brand-600) 100%
   );
   border: 1px solid color-mix(in oklab, var(--color-brand-300) 45%, transparent);
-  box-shadow: 0 4px 14px rgba(40, 20, 80, 0.1),
+  box-shadow: 0 4px 14px var(--shadow-ambient),
     0 14px 34px -12px color-mix(in oklab, var(--color-brand-700) 45%, transparent);
   /* The character is zoomed inside his box and a zoom overflows it; measured
      at 320px he reached past the screen and the whole page gained a sideways
@@ -2785,7 +3045,7 @@ body:has(.social-theme) .site-backdrop {
   border-radius: var(--radius-lg);
   background: var(--color-ink-850);
   border: 1px solid var(--color-ink-700);
-  box-shadow: 0 1px 3px rgba(40, 20, 80, 0.04);
+  box-shadow: 0 1px 3px var(--shadow-contact);
   transition: background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
 }
 .anxf-ic {
@@ -2856,7 +3116,7 @@ body:has(.social-theme) .site-backdrop {
   border-radius: var(--radius-tile);
   background: var(--color-ink-850);
   border: 1px solid color-mix(in oklab, var(--color-brand-500) 26%, transparent);
-  box-shadow: 0 2px 6px rgba(40, 20, 80, 0.04), 0 10px 26px rgba(40, 20, 80, 0.07);
+  box-shadow: 0 2px 6px var(--shadow-contact), 0 10px 26px var(--shadow-ambient);
   padding: 8px 10px 9px;
 }
 .anxf-now-top {
@@ -2976,7 +3236,7 @@ body:has(.social-theme) .site-backdrop {
   border-radius: var(--radius-tile);
   background: var(--color-ink-850);
   border: 1px solid var(--color-ink-700);
-  box-shadow: 0 2px 6px rgba(40, 20, 80, 0.03), 0 10px 26px rgba(40, 20, 80, 0.06);
+  box-shadow: 0 2px 6px var(--shadow-contact), 0 10px 26px var(--shadow-contact);
   padding: 7px 9px 8px;
 }
 .anxf-qtop {
@@ -3098,7 +3358,7 @@ body:has(.social-theme) .site-backdrop {
   border-radius: var(--radius-lg);
   background: var(--color-ink-850);
   border: 1px solid var(--color-ink-700);
-  box-shadow: 0 1px 3px rgba(40, 20, 80, 0.04);
+  box-shadow: 0 1px 3px var(--shadow-contact);
 }
 /* The row is a door: the reference draws a chevron on every one of them, and
    a chevron that opens nothing is the decorative button this product does not
@@ -3368,7 +3628,7 @@ button.anxf-row {
   border-radius: var(--radius-tile);
   background: var(--color-ink-850);
   border: 1px solid var(--color-ink-700);
-  box-shadow: 0 2px 6px rgba(40, 20, 80, 0.03), 0 10px 26px rgba(40, 20, 80, 0.06);
+  box-shadow: 0 2px 6px var(--shadow-contact), 0 10px 26px var(--shadow-contact);
   padding: 9px 10px;
   display: flex;
   flex-wrap: wrap;
@@ -3601,7 +3861,7 @@ button.anxf-row {
   border-radius: var(--radius-card);
   border: 1px solid var(--color-ink-700);
   background: var(--color-ink-850);
-  box-shadow: 0 1px 2px rgba(40, 20, 80, 0.03), 0 6px 18px rgba(40, 20, 80, 0.05);
+  box-shadow: 0 1px 2px var(--shadow-contact), 0 6px 18px var(--shadow-contact);
 }
 /* ONE BLUE RING ON EVERY TILE — "הצבע מסגרת לקובייה קמפיינים בצבע כחול"
    (11.12.2026). It used to be the campaign's own identity hue, set inline

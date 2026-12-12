@@ -377,7 +377,7 @@ export function ActivityFeed({
            * RIGHT edge, and `start` is the only spelling that stays correct if
            * a screen in this product is ever mirrored.
            */
-          <li key={e.id} className={`log-in relative overflow-hidden rounded-[16px] border border-ink-700 py-2 pe-2.5 ps-3.5 shadow-[0_2px_6px_-3px_rgba(13,38,76,0.18)] ${TONE_SURFACE[mark.tone]}`}>
+          <li key={e.id} className={`log-in relative overflow-hidden rounded-[16px] border border-ink-700 py-2 pe-2.5 ps-3.5 shadow-[0_2px_6px_-3px_var(--shadow-lift)] ${TONE_SURFACE[mark.tone]}`}>
             {/*
               THE BAR IS CLIPPED BY THE CARD, NOT ROUNDED BY ITSELF.
               In the reference it is the card's own leading edge: it follows
@@ -399,7 +399,7 @@ export function ActivityFeed({
               */}
               <span
                 aria-hidden
-                className="grid h-10 w-10 shrink-0 self-center place-items-center rounded-[12px] bg-ink-850 shadow-[0_1px_4px_-2px_rgba(13,38,76,0.35)]"
+                className="grid h-10 w-10 shrink-0 self-center place-items-center rounded-[12px] bg-ink-850 shadow-[0_1px_4px_-2px_var(--shadow-cast)]"
               >
                 {mark.tone === 'good' ? (
                   <span className={`grid h-[26px] w-[26px] place-items-center rounded-[40%] ${TONE_FILL.good}`}>

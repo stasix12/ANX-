@@ -1072,7 +1072,7 @@ export default function DiscoverPage() {
             the thing this strip exists not to do.
           */}
           {joinRun && (
-            <div className="mx-auto mb-1.5 max-w-3xl rounded-card border border-brand-400/25 bg-ink-900/95 px-3 py-2 shadow-[0_8px_28px_-10px_rgba(46,16,101,0.5)] backdrop-blur">
+            <div className="mx-auto mb-1.5 max-w-3xl rounded-card border border-brand-400/25 bg-ink-900/95 px-3 py-2 shadow-[0_8px_28px_-10px_var(--shadow-cast)] backdrop-blur">
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-[12.5px] font-extrabold text-mist-100">
                   הצטרפות לקבוצות — {joinRunLine(Object.keys(joinRun.byUrl).length, joinRun.total)}
@@ -1104,7 +1104,7 @@ export default function DiscoverPage() {
               otherwise sit under the progress saying "נבחרו 0" with a button
               offering to join nothing. */}
           {picked.size > 0 && (
-          <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-sheet bg-gradient-to-l from-brand-600 to-brand-500 px-2.5 py-2.5 shadow-[0_8px_28px_-6px_rgba(46,16,101,0.45)]">
+          <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 rounded-sheet bg-gradient-to-l from-brand-600 to-brand-500 px-2.5 py-2.5 shadow-[0_8px_28px_-6px_var(--shadow-cast)]">
             <div className="flex min-w-0 items-center gap-1.5">
               <button
                 type="button"

@@ -35,6 +35,32 @@ const eq = (a: unknown, b: unknown, what: string) => {
 };
 const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
+/*
+ * The sign-in screen's own roles, read out of its own block.
+ *
+ * `.anxa-page` declares the dark mode's thirty-one locals and
+ * `html[data-social-mode='light'] .anxa-page` declares the light mode's. The
+ * light values are asserted against the reference's sampled hexes further
+ * down, typed; these two helpers exist for the dark side, which has no
+ * photograph to be measured against and is therefore pinned to the roles the
+ * screen is built from rather than to a hex this file would have to be
+ * rewritten for on every repaint.
+ */
+const role = (name: string, selector = '.anxa-page {') => {
+  const css = src('src/app/globals.css');
+  const start = css.indexOf(selector);
+  assert.ok(start > -1, `block not found: ${selector}`);
+  const open = css.indexOf('{', start);
+  const block = css.slice(open, css.indexOf('\n}', open));
+  const m = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block);
+  assert.ok(m, `${name} is not declared as a hex in ${selector}`);
+  return m![1];
+};
+const rgbOf = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+};
+
 /* ══════════════ 1. WHAT THE SCREEN MAY NOT PRETEND TO DO ═══════════════ */
 
 /*
@@ -423,6 +449,51 @@ async function main(): Promise<void> {
       await page.goto(base);
       await page.waitForSelector('.anxa-card');
 
+      /*
+       * THE SAME PAGE, PUT INTO THE LIGHT MODE. The attribute is the whole
+       * mechanism (src/lib/social/mode.ts), so setting it here is exactly
+       * what the switch in Settings does — no second render, no second
+       * fixture, and nothing that could pass while the real switch is broken.
+       */
+      async function paletteIn(mode: 'dark' | 'light') {
+        await page.evaluate((m) => {
+          document.documentElement.setAttribute('data-social-mode', m);
+        }, mode);
+        /*
+         * AND READ IT SETTLED. The field, the card and the button all carry a
+         * 150ms background transition, so a computed value read in the same
+         * tick as the attribute change is the value the mode is LEAVING, not
+         * the one it is arriving at — which is how this block first "proved"
+         * that the light mode was dark. The same trap the selected-chip note
+         * in globals.css records.
+         */
+        await page.waitForTimeout(260);
+        /* NOT ONE NAMED ARROW IN HERE, for the reason the big evaluate below
+           spells out: tsx bundles this file with keepNames on and rewrites a
+           named arrow into a call to a __name helper the browser does not
+           have. It threw on the first run of this block too. */
+        return page.evaluate(() => {
+          const q = document.querySelector.bind(document);
+          const input = q('.anxa-input');
+          const go = q('.anxa-go');
+          const pg = q('.anxa-page');
+          const ttl = q('.anxa-title');
+          const lbl = q('.anxa-label');
+          const card = q('.anxa-card');
+          return {
+            inputBg: input ? getComputedStyle(input).getPropertyValue('background-color') : '',
+            inputBorder: input ? getComputedStyle(input).getPropertyValue('border-top-color') : '',
+            goBg: go ? getComputedStyle(go).getPropertyValue('background-image') : '',
+            pageBg: pg ? getComputedStyle(pg).getPropertyValue('background-image') : '',
+            titleColor: ttl ? getComputedStyle(ttl).getPropertyValue('color') : '',
+            labelColor: lbl ? getComputedStyle(lbl).getPropertyValue('color') : '',
+            cardBg: card ? getComputedStyle(card).getPropertyValue('background-color') : '',
+          };
+        });
+      }
+      const lit = await paletteIn('light');
+      await paletteIn('dark');
+
       const seen = await page.evaluate(() => {
         /*
          * NOT ONE NAMED ARROW IN HERE, and that is not a style choice: tsx
@@ -500,15 +571,50 @@ async function main(): Promise<void> {
       is(!seen.robotOverLabel, `${at}: the robot sits above the first label, never over it`);
       eq(seen.eyeType, 'password', `${at}: the password starts hidden`);
 
-      /* ── the reference's palette, computed rather than typed ── */
-      is(/rgb\(241, 246, 254\)/.test(seen.inputBg), `${at}: the field fill is the reference's #F1F6FE — got ${seen.inputBg}`);
-      is(/rgb\(199, 215, 241\)/.test(seen.inputBorder), `${at}: and its border #C7D7F1 — got ${seen.inputBorder}`);
-      is(/linear-gradient/.test(seen.goBg) && /18, 114, 244/.test(seen.goBg), `${at}: the button is the reference's blue gradient`);
-      is(/linear-gradient/.test(seen.pageBg), `${at}: the page keeps its light blue wash`);
-      is(/rgb\(10, 16, 32\)/.test(seen.titleColor), `${at}: the title ink`);
-      is(/rgb\(43, 57, 83\)/.test(seen.labelColor), `${at}: and the label ink`);
+      /*
+       * ─── 12.12.2026 · והפלטה נמדדת בשני המצבים ─────────────────────
+       *
+       *   "בהגדרות תשאיר כפתור / מצב כהה ומצב בהיר. הבהיר זה מה שהיה לפני."
+       *
+       * Two claims, so two measurements of the same rendered page.
+       *
+       * THE LIGHT MODE IS STILL THE REFERENCE, and it is still asserted
+       * against the hexes sampled off the owner's file with ImageMagick —
+       * typed on purpose, because a test that reads the stylesheet for its
+       * expectation proves only that somebody typed the same thing twice.
+       * Those are the six assertions this block always carried; what moved is
+       * that the page has to be put into the light mode first.
+       *
+       * THE DARK MODE IS THE SCREEN'S OWN ROLES, and those ARE read from the
+       * stylesheet, because there is no reference photograph of them — the
+       * owner's dark brief gives a palette, not a sign-in mock-up. Reading
+       * them keeps this file from having to be rewritten on every repaint
+       * while still failing the moment the screen stops using its own roles,
+       * which is the defect that mattered: a literal left behind in a rule.
+       */
+      is(/rgb\(241, 246, 254\)/.test(lit.inputBg), `${at}: light mode — the field fill is the reference's #F1F6FE — got ${lit.inputBg}`);
+      is(/rgb\(199, 215, 241\)/.test(lit.inputBorder), `${at}: light mode — and its border #C7D7F1 — got ${lit.inputBorder}`);
+      is(/linear-gradient/.test(lit.goBg) && /18, 114, 244/.test(lit.goBg), `${at}: light mode — the button is the reference's blue gradient`);
+      is(/linear-gradient/.test(lit.pageBg), `${at}: light mode — the page keeps its light blue wash`);
+      is(/rgb\(10, 16, 32\)/.test(lit.titleColor), `${at}: light mode — the title ink`);
+      is(/rgb\(43, 57, 83\)/.test(lit.labelColor), `${at}: light mode — and the label ink`);
+      is(/rgb\(255, 255, 255\)/.test(lit.cardBg), `${at}: light mode — the card is white, as it shipped — got ${lit.cardBg}`);
+
+      eq(seen.inputBg, rgbOf(role('--a-field')), `${at}: dark mode — the field carries its own role`);
+      eq(seen.inputBorder, rgbOf(role('--a-field-line')), `${at}: dark mode — and so does its border`);
+      eq(seen.titleColor, rgbOf(role('--a-ink')), `${at}: dark mode — the title ink is the role, not a literal`);
+      eq(seen.labelColor, rgbOf(role('--a-label')), `${at}: dark mode — and the label ink`);
+      eq(seen.cardBg, rgbOf(role('--a-card')), `${at}: dark mode — the card is the theme's card, never white`);
+      is(/linear-gradient/.test(seen.goBg), `${at}: dark mode — the button is still a gradient`);
+      eq(seen.pageBg, 'none', `${at}: dark mode — the page lets the app's own ground through rather than painting over it`);
+      /* The radius is the reference's and belongs to neither mode — a corner is
+         not a colour, and the dark brief forbids moving it. */
       is(parseFloat(seen.cardR) >= 20, `${at}: the card is "מעוגל במיוחד" — radius ${seen.cardR}`);
-      is(/255, 255, 255/.test(seen.cardBg), `${at}: on white, as the reference draws it`);
+      /* "on white, as the reference draws it" used to be asserted here, in
+         whatever mode the page happened to open in. It is still asserted — on
+         `lit` above, where the reference's white actually lives — and the dark
+         mode is asserted against its own card role beside it. One claim per
+         mode, rather than one claim that only held while there was one mode. */
 
       /* ── the eye really reveals, which is on the owner's checklist ── */
       await page.click('.anxa-eye');

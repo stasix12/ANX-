@@ -250,7 +250,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
           transition: g.current.active ? 'none' : 'transform 0.22s cubic-bezier(0.22,1,0.36,1), opacity 0.18s linear',
         }}
       >
-        <span className="mt-[max(env(safe-area-inset-top),2px)] flex h-9 w-9 items-center justify-center rounded-full border border-ink-700 bg-ink-850 shadow-[0_4px_16px_rgba(46,16,101,0.12)]">
+        <span className="mt-[max(env(safe-area-inset-top),2px)] flex h-9 w-9 items-center justify-center rounded-full border border-ink-700 bg-ink-850 shadow-[0_4px_16px_var(--shadow-ambient)]">
           <SpinnerIcon
             className={`h-5 w-5 text-brand-400 ${refreshing ? 'animate-spin' : ''}`}
             /* Before release the circle TURNS WITH THE FINGER, so the gesture

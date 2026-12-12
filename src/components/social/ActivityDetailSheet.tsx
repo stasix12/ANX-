@@ -233,7 +233,7 @@ export function ActivityDetailSheet({
         {row && (
           <>
             {/* ─── the card: who, when, how long, and how it ended ────────── */}
-            <div className="rounded-[18px] border border-brand-500/15 bg-ink-850 p-3 shadow-[0_2px_10px_-6px_rgba(13,38,76,0.25)]">
+            <div className="rounded-[18px] border border-brand-500/15 bg-ink-850 p-3 shadow-[0_2px_10px_-6px_var(--shadow-lift)]">
               <div className="flex min-w-0 items-start gap-3">
                 <TargetAvatar
                   name={row.target?.name ?? 'קבוצה'}

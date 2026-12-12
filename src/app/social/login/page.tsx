@@ -141,7 +141,7 @@ function LoginScreen() {
     return (
       <div className="anxa-page">
         <div className="grid min-h-dvh place-items-center">
-          <SpinnerIcon className="h-8 w-8 animate-spin" style={{ color: '#1272f4' }} />
+          <SpinnerIcon className="h-8 w-8 animate-spin" style={{ color: 'var(--a-brand)' }} />
         </div>
       </div>
     );
@@ -485,7 +485,7 @@ export default function SocialLoginPage() {
       fallback={
         <div className="anxa-page">
           <div className="grid min-h-dvh place-items-center">
-            <SpinnerIcon className="h-8 w-8 animate-spin" style={{ color: '#1272f4' }} />
+            <SpinnerIcon className="h-8 w-8 animate-spin" style={{ color: 'var(--a-brand)' }} />
           </div>
         </div>
       }

@@ -172,7 +172,7 @@ export function SmartPaceCard({
                 unavailable
                   ? 'cursor-not-allowed border-dashed border-brand-500/30 bg-ink-850 text-mist-500 opacity-70'
                   : on
-                    ? 'border-brand-700 bg-brand-500 text-on-brand shadow-[0_8px_18px_-8px_rgba(2,124,187,0.7)] motion-safe:scale-[1.02]'
+                    ? 'border-brand-700 bg-brand-500 text-on-brand shadow-[0_8px_18px_-8px_var(--shadow-cast)] motion-safe:scale-[1.02]'
                     : 'border-brand-500/35 bg-gradient-to-br from-ink-850 to-ink-800 text-mist-100 hover:border-brand-500/60'
               } disabled:cursor-not-allowed`}
             >

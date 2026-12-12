@@ -298,8 +298,8 @@ export function GroupRow({
     <div
       className={`relative rounded-card border px-2 py-1.5 transition-all ${
         picked
-          ? 'border-brand-400 bg-brand-400/[0.06] shadow-[0_2px_10px_-2px_rgba(46,16,101,0.14)]'
-          : 'border-ink-700 bg-ink-850 shadow-[0_1px_2px_rgba(46,16,101,0.04),0_8px_20px_-14px_rgba(46,16,101,0.18)]'
+          ? 'border-brand-400 bg-brand-400/[0.06] shadow-[0_2px_10px_-2px_var(--shadow-ambient)]'
+          : 'border-ink-700 bg-ink-850 shadow-[0_1px_2px_var(--shadow-contact),0_8px_20px_-14px_var(--shadow-lift)]'
       }`}
     >
       <div className="flex items-stretch gap-2">
@@ -505,7 +505,7 @@ export function GroupRow({
           >
             <span
               className={`grid h-[22px] w-[22px] place-items-center rounded-md border-2 transition-colors ${
-                picked ? 'border-brand-500 bg-brand-500 text-on-brand shadow-[0_2px_6px_-1px_rgba(124,58,237,0.5)]' : 'border-ink-600 bg-ink-900'
+                picked ? 'border-brand-500 bg-brand-500 text-on-brand shadow-[0_2px_6px_-1px_var(--shadow-cast)]' : 'border-ink-600 bg-ink-900'
               }`}
             >
               {picked && <CheckIcon aria-hidden className="h-3 w-3" />}
@@ -772,7 +772,7 @@ export function SearchCard({
           /* 48×63 → 44×56, which is the 10-15% the brief asks for, and every
              pixel of it goes to the field beside it. Still over the 44px
              floor; worker/test/discovery-row.test.ts measures that. */
-          className="h-11 shrink-0 whitespace-nowrap rounded-tile !min-h-11 !px-3 shadow-[0_4px_14px_-3px_rgba(124,58,237,0.5)]"
+          className="h-11 shrink-0 whitespace-nowrap rounded-tile !min-h-11 !px-3 shadow-[0_4px_14px_-3px_var(--shadow-cast)]"
         >
           {searching ? 'מחפש…' : 'חפש'}
         </Button>
@@ -811,7 +811,7 @@ export function SearchCard({
                   }}
                   className={`inline-flex min-h-10 items-center whitespace-nowrap rounded-full border px-3 text-[11px] font-bold transition-colors ${
                     on
-                      ? 'border-brand-400 bg-brand-400/10 text-brand-400 shadow-[0_1px_4px_-1px_rgba(109,40,217,0.3)]'
+                      ? 'border-brand-400 bg-brand-400/10 text-brand-400 shadow-[0_1px_4px_-1px_var(--shadow-cast)]'
                       : 'border-ink-700 bg-ink-900 text-mist-300 hover:border-ink-600 hover:bg-ink-800'
                   }`}
                 >
@@ -874,7 +874,7 @@ export function FilterRow<F extends string, S extends string>({
                      step, "using the bright accent as text is exactly the
                      mistake the split exists to prevent". Both ends here are
                      fills a white label sits on. */
-                  ? 'border-transparent bg-gradient-to-l from-brand-600 to-brand-500 text-on-brand shadow-[0_2px_8px_-2px_rgba(124,58,237,0.45)]'
+                  ? 'border-transparent bg-gradient-to-l from-brand-600 to-brand-500 text-on-brand shadow-[0_2px_8px_-2px_var(--shadow-cast)]'
                   : 'border-ink-700 bg-ink-900 text-mist-300 hover:border-ink-600'
               }`}
             >
@@ -1084,7 +1084,7 @@ export function MyGroupsCard({
               text it always was. */}
           <span
             aria-hidden
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-tile bg-gradient-to-br from-brand-500 to-brand-300 text-on-brand shadow-[0_3px_10px_-3px_rgba(124,58,237,0.5)]"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-tile bg-gradient-to-br from-brand-500 to-brand-300 text-on-brand shadow-[0_3px_10px_-3px_var(--shadow-cast)]"
           >
             <TargetIcon className="h-4 w-4" />
           </span>
@@ -1140,7 +1140,7 @@ export function MyGroupsCard({
             <Button
               busy={busy}
               onClick={onAdopt}
-              className="mt-2 h-11 w-full rounded-tile shadow-[0_4px_14px_-3px_rgba(124,58,237,0.5)]"
+              className="mt-2 h-11 w-full rounded-tile shadow-[0_4px_14px_-3px_var(--shadow-cast)]"
             >
               הוסף את {missing.length} הקבוצות לרשימת הפרסום
             </Button>

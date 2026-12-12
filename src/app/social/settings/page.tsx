@@ -6,6 +6,7 @@ import { Stamp } from '@/components/social/DateTime';
 import { ScreenProbe } from '@/components/social/ScreenProbe';
 import { SocialShell } from '@/components/social/SocialShell';
 import { LangSwitch } from '@/components/social/LangSwitch';
+import { ModeSwitch } from '@/components/social/ModeSwitch';
 import { Button, Card, Field, Loading, Notice, SegmentedControl, SkeletonList, Toggle, inputClass, useToast } from '@/components/social/ui';
 import { CATALOG_LANGUAGE_LABEL } from '@/lib/social/language';
 import { COVERAGE_PER_DAY_MAX, COVERAGE_PER_DAY_MIN, coverageGapLabel, coverageProgress } from '@/lib/social/coverage';
@@ -498,6 +499,19 @@ export default function SettingsPage() {
           */}
           <Card title={t('שפה')} subtitle={t('בוחרים פעם אחת, והבחירה נשמרת במכשיר הזה')}>
             <LangSwitch />
+          </Card>
+
+          {/*
+            ─── מצב תצוגה ───
+            "בהגדרות תשאיר כפתור / מצב כהה ומצב בהיר. הבהיר זה מה שהיה לפני."
+
+            Beside the language card and built from the same control, because
+            it is the same kind of choice: made once, kept on this device, and
+            reachable whichever tab is open. The app is dark out of the box;
+            this is where somebody puts it back the way it was.
+          */}
+          <Card title={t('מצב תצוגה')} subtitle={t('כהה או בהיר — הבחירה נשמרת במכשיר הזה')}>
+            <ModeSwitch />
           </Card>
 
           {tab === 'limits' && (

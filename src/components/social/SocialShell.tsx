@@ -192,7 +192,7 @@ export function IdentityBar({
         * the 4px of padding round them is the white the reference leaves.
         * 44 would have made this bar taller than the one it replaces.
       */}
-      <div className="mx-auto flex max-w-6xl items-center gap-1 rounded-[20px] border border-ink-700 bg-ink-850 py-1 pe-1.5 ps-3 shadow-[0_4px_14px_-6px_rgba(46,16,101,0.18)]">
+      <div className="mx-auto flex max-w-6xl items-center gap-1 rounded-[20px] border border-ink-700 bg-ink-850 py-1 pe-1.5 ps-3 shadow-[0_4px_14px_-6px_var(--shadow-lift)]">
         {/* me-2.5 on the face, and only on the face. Measured off the
             reference: its avatar stands 16px clear of the hairline beside it
             while every other group in the row is 4px from its neighbour — the
@@ -242,7 +242,7 @@ export function IdentityBar({
                    before the first connection. */
                 <span
                   aria-hidden
-                  className="grad-primary grid h-10 w-10 place-items-center rounded-full bg-brand-500 text-on-brand shadow-[0_4px_12px_rgba(124,58,237,0.25)]"
+                  className="grad-primary grid h-10 w-10 place-items-center rounded-full bg-brand-500 text-on-brand shadow-[0_4px_12px_var(--shadow-lift)]"
                 >
                   <SparklesIcon className="h-5 w-5" />
                 </span>
@@ -1356,7 +1356,7 @@ export function SocialShell({
         // The bar lifts off the content in the ground's own hue, darkened —
         // a violet shade rather than black, which on a white-purple page
         // reads as grey dirt rather than as depth.
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-700 bg-ink-850/96 pb-[var(--safe-b)] shadow-[0_-6px_24px_rgba(46,16,101,0.08)] backdrop-blur-xl md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-700 bg-ink-850/96 pb-[var(--safe-b)] shadow-[0_-6px_24px_var(--shadow-ambient)] backdrop-blur-xl md:hidden"
       >
         <ul className="mx-auto flex max-w-lg items-stretch">
           {nav
@@ -1370,7 +1370,7 @@ export function SocialShell({
                     aria-current={active ? 'page' : undefined}
                     className={`flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-300 ${active ? 'text-brand-400' : 'text-mist-500'}`}
                   >
-                    <span className={`grid h-7 w-13 place-items-center rounded-full transition-[background-color,transform] duration-200 ${active ? 'scale-105 bg-brand-300/12 shadow-[0_4px_12px_rgba(124,58,237,0.18)]' : ''}`}>
+                    <span className={`grid h-7 w-13 place-items-center rounded-full transition-[background-color,transform] duration-200 ${active ? 'scale-105 bg-brand-300/12 shadow-[0_4px_12px_var(--shadow-lift)]' : ''}`}>
                       <Icon className="h-5.5 w-5.5" />
                     </span>
                     {t(label)}
@@ -1401,7 +1401,7 @@ export function SocialShell({
         >
           <WorkingNote
             label={typeof working === 'string' ? working : 'רגע, שומר…'}
-            className="border border-ink-700 bg-ink-850 px-3 py-1.5 text-[12px] shadow-[0_4px_14px_rgba(40,20,80,0.06),0_18px_44px_-12px_rgba(46,16,101,0.18)]"
+            className="border border-ink-700 bg-ink-850 px-3 py-1.5 text-[12px] shadow-[0_4px_14px_var(--shadow-contact),0_18px_44px_-12px_var(--shadow-lift)]"
           />
         </div>
       )}

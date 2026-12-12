@@ -55,6 +55,17 @@ const THEMES: [string, string][] = [
   ['crm-theme — /crm and the sofa-cleaning landing page', blockOf('.crm-theme {')],
   ['platform-theme — /clean, /pro, /hq', blockOf('.platform-theme {')],
   ['social-theme — the theme /social runs in', blockOf('.social-theme {')],
+  /*
+   * ─── 12.12.2026 · והמצב הבהיר נמדד בדיוק אותו דבר ──────────────
+   *
+   * /social carries two palettes now and a customer runs one of them, so
+   * measuring one of them is measuring half the product. The name opens with
+   * `social-theme` on purpose: the `only` filter below is a startsWith, and
+   * every pairing it narrows to social-theme — the sheet steps, the solid
+   * status pills, the switch's off half — is just as real in the light mode,
+   * because it is the same components wearing the other set of values.
+   */
+  ['social-theme (light mode) — the palette the switch in Settings restores', blockOf("html[data-social-mode='light'] .social-theme {")],
 ];
 
 /**
@@ -137,10 +148,10 @@ for (const [themeName, block] of THEMES) {
 assert.deepEqual(failures, [], `palette pairs below WCAG AA:\n  ${failures.join('\n  ')}`);
 
 // A typo in a token name would silently skip its pair rather than fail, so the
-// count is asserted too: 11 universal pairs across 4 themes, plus 7 that only
-// social-theme declares an elevated surface for, the 2 status-pill fills the
-// campaign card draws solid, and the campaign switch's off half — all of
-// which are social-theme's alone as well.
-assert.equal(checked, 11 * 4 + 10, `expected 54 measured pairs, got ${checked}`);
+// count is asserted too: 11 universal pairs across 5 themes, plus the 10 that
+// only /social draws — 7 steps on an elevated surface, the 2 status-pill fills
+// the campaign card draws solid, and the campaign switch's off half — counted
+// once for each of /social's two modes.
+assert.equal(checked, 11 * 5 + 10 * 2, `expected 75 measured pairs, got ${checked}`);
 
 console.log(`contrast guard OK — ${THEMES.length} themes, ${checked} pairs, 0 below AA`);

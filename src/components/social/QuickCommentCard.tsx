@@ -209,7 +209,7 @@ export function QuickCommentCard({
        * ink-900 is the page, which is why the shell is the first and not the
        * second.
        */
-      className={`rounded-3xl border border-brand-500/25 bg-ink-850 p-3 shadow-[0_4px_16px_-10px_rgba(2,124,187,0.45)] ${className}`}
+      className={`rounded-3xl border border-brand-500/25 bg-ink-850 p-3 shadow-[0_4px_16px_-10px_var(--shadow-cast)] ${className}`}
     >
       {/* ─── 1. the heading row: round blue glyph at the start, switch at the end ── */}
       <div className="flex items-center gap-2.5">

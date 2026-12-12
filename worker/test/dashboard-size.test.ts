@@ -217,7 +217,7 @@ async function main(): Promise<void> {
       const m = /--color-ink-850:\s*(#[0-9a-f]{6})/i.exec(block.slice(0, block.indexOf('\n}')));
       return m ? m[1].toLowerCase() : null;
     })();
-    const asRgb = (h) => {
+    const asRgb = (h: string) => {
       const n = parseInt(h.slice(1), 16);
       return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
     };

@@ -229,9 +229,9 @@ const buttonClass: Record<ButtonVariant, string> = {
      bg-brand-500, which stays as the fallback colour any theme without the
      class still resolves — and as the thing `disabled:` fades. */
   primary:
-    'grad-primary bg-brand-500 text-on-brand shadow-[0_7px_18px_rgba(124,58,237,0.25)] hover:bg-brand-600 active:bg-brand-700 disabled:shadow-none',
+    'grad-primary bg-brand-500 text-on-brand shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-brand-600 active:bg-brand-700 disabled:shadow-none',
   secondary: 'border border-ink-700 bg-ink-900 text-brand-400 hover:bg-ink-800 active:bg-ink-800',
-  danger: 'bg-error-500 text-on-state shadow-[0_7px_18px_rgba(180,35,24,0.25)] hover:bg-[#9a1e14] active:bg-[#851a11] disabled:shadow-none',
+  danger: 'bg-error-500 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-[#9a1e14] active:bg-[#851a11] disabled:shadow-none',
   ghost: 'text-brand-400 hover:bg-ink-800 active:bg-ink-800',
 };
 
@@ -674,7 +674,7 @@ export function SegmentedControl<T extends string>({
                */
               className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 text-xs transition-[background-color,border-color,box-shadow] ${
                 active
-                  ? 'grad-primary border-transparent bg-brand-500 font-extrabold text-on-brand shadow-[0_5px_14px_rgba(124,58,237,0.2)]'
+                  ? 'grad-primary border-transparent bg-brand-500 font-extrabold text-on-brand shadow-[0_5px_14px_var(--shadow-lift)]'
                   : 'border-ink-700 bg-ink-900 font-bold text-mist-300 hover:border-brand-300/40 hover:text-mist-100'
               } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950`}
             >
@@ -1218,7 +1218,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
              * are the surface steps of their families and carry on-state at
              * 5.35 and 6.28. The info skin stays a raised panel.
              */
-            className={`toast-in pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-card px-4 py-3 text-sm font-bold shadow-[0_4px_14px_rgba(40,20,80,0.06),0_18px_44px_-12px_rgba(46,16,101,0.18)] ${
+            className={`toast-in pointer-events-auto flex max-w-sm items-center gap-2.5 rounded-card px-4 py-3 text-sm font-bold shadow-[0_4px_14px_var(--shadow-contact),0_18px_44px_-12px_var(--shadow-lift)] ${
               t.tone === 'error'
                 ? 'bg-error-500 text-on-state'
                 : t.tone === 'info'
@@ -1512,8 +1512,8 @@ export function Sheet({
                * get one would re-introduce the iOS containing-block trap that
                * note describes.
                */
-              'sheet-center-in fixed left-1/2 top-1/2 z-[71] flex w-[90%] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] border border-brand-500/10 bg-ink-850 shadow-[0_8px_24px_-8px_rgba(13,38,76,0.14),0_24px_60px_-20px_rgba(13,38,76,0.28)] max-h-[75dvh]'
-            : `sheet-in fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[85svh] flex-col rounded-t-sheet border border-ink-700 bg-ink-800 shadow-[0_4px_14px_rgba(40,20,80,0.06),0_18px_44px_-12px_rgba(46,16,101,0.18)] md:bottom-[8vh] md:max-h-[80svh] md:rounded-card ${
+              'sheet-center-in fixed left-1/2 top-1/2 z-[71] flex w-[90%] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] border border-brand-500/10 bg-ink-850 shadow-[0_8px_24px_-8px_var(--shadow-ambient),0_24px_60px_-20px_var(--shadow-cast)] max-h-[75dvh]'
+            : `sheet-in fixed inset-x-0 bottom-0 z-[71] mx-auto flex max-h-[85svh] flex-col rounded-t-sheet border border-ink-700 bg-ink-800 shadow-[0_4px_14px_var(--shadow-contact),0_18px_44px_-12px_var(--shadow-lift)] md:bottom-[8vh] md:max-h-[80svh] md:rounded-card ${
                 size === 'lg' ? 'md:max-w-2xl' : 'md:max-w-lg'
               }`
         }
@@ -1763,20 +1763,34 @@ export function InfoDot({
  * Three levels of elevation and no more. L0 is the page (ink-950, flat), L1
  * is a card (ink-850 + hairline + a tight contact shadow and a wide ambient
  * one), L2 is anything that floats over a card — sheet, toast, selection bar,
- * overflow panel (ink-800, deeper shadow). The old shadows here were cast in
- * rgba(13,38,76,…): a navy shadow designed for a white page, invisible on
- * #071426.
+ * overflow panel (ink-800, deeper shadow).
+ *
+ * ─── 12.12.2026 · והצל עובר דרך הטוקן, כמו כל השאר ────────────
+ *
+ * This line has now been wrong three times, each time for the same reason:
+ * the shadow was written as a literal and the ground moved underneath it.
+ * First rgba(13,38,76,…), a navy shadow drawn for a white page and invisible
+ * on #071426. Then rgba(40,20,80,…) — purple, left behind when the purple
+ * theme was replaced by the blue one, and at 3% and 6% alpha invisible on
+ * ANY ground that is not nearly white. The owner's dark reference would have
+ * made it invisible a third time, and these three constants carry 97 of the
+ * app's surfaces between them.
+ *
+ * `--color-shadow` is the token that exists for exactly this. It is the deep
+ * navy of the light theme and black on the dark one, and the opacities stay
+ * where they were: an elevation system is a set of ALPHAS, and only the hue
+ * underneath them belongs to a theme.
  */
 export const CARD =
-  'rounded-card border border-ink-700 bg-ink-850 shadow-[0_2px_6px_rgba(40,20,80,0.03),0_8px_24px_rgba(40,20,80,0.06)]';
+  'rounded-card border border-ink-700 bg-ink-850 shadow-[0_2px_6px_var(--shadow-contact),0_8px_24px_var(--shadow-ambient)]';
 
 /** L2 — sheets, toasts, the floating selection bars, the notification panel. */
 export const CARD_ELEVATED =
-  'rounded-card border border-ink-700 bg-ink-800 shadow-[0_4px_14px_rgba(40,20,80,0.06),0_18px_44px_-12px_rgba(46,16,101,0.18)]';
+  'rounded-card border border-ink-700 bg-ink-800 shadow-[0_4px_14px_var(--shadow-lift),0_18px_44px_-12px_var(--shadow-cast)]';
 
 /** A stat tile or a media tile: the same skin as a card, one radius tighter. */
 export const TILE =
-  'rounded-tile border border-ink-700 bg-ink-850 shadow-[0_2px_6px_rgba(40,20,80,0.03),0_8px_24px_rgba(40,20,80,0.06)]';
+  'rounded-tile border border-ink-700 bg-ink-850 shadow-[0_2px_6px_var(--shadow-contact),0_8px_24px_var(--shadow-ambient)]';
 
 /** Icon chip colours. The chip is tinted; the card never is. */
 const CHIP: Record<Tone, string> = {
@@ -2060,7 +2074,7 @@ export type StatStripItem = {
 
 export function StatStrip({ items }: { items: StatStripItem[] }) {
   return (
-    <div className="overflow-hidden rounded-card border border-ink-700 bg-ink-850 shadow-[0_1px_2px_rgba(40,20,80,0.03),0_6px_18px_rgba(40,20,80,0.05)]">
+    <div className="overflow-hidden rounded-card border border-ink-700 bg-ink-850 shadow-[0_1px_2px_var(--shadow-contact),0_6px_18px_var(--shadow-contact)]">
       <ul className="grid grid-cols-4 [&>*]:min-w-0">
         {items.map((it, i) => (
           <li

@@ -57,7 +57,7 @@ export function CampaignTabs({
   return (
     <nav
       aria-label={label}
-      className="flex items-stretch rounded-2xl border border-ink-700 bg-ink-900 px-1 shadow-[0_1px_2px_rgba(40,20,80,0.03),0_6px_18px_rgba(40,20,80,0.05)]"
+      className="flex items-stretch rounded-2xl border border-ink-700 bg-ink-900 px-1 shadow-[0_1px_2px_var(--shadow-contact),0_6px_18px_var(--shadow-contact)]"
     >
       {items.map((item, i) => {
         const active = item.key === activeKey;

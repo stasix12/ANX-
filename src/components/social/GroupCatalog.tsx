@@ -655,7 +655,7 @@ export function GroupCatalog({
 
       {/* ─── 7. and what to do with the chosen ───────────────────────────── */}
       {(onAdd || onJoin) && chosenList.length > 0 && (
-        <div className="sticky bottom-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-500/30 bg-ink-850 p-2 shadow-[0_8px_20px_-12px_rgba(2,124,187,0.6)]">
+        <div className="sticky bottom-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-500/30 bg-ink-850 p-2 shadow-[0_8px_20px_-12px_var(--shadow-cast)]">
           {/* While a run is going the count is the wrong thing to show: the
               selection is frozen and what he wants to know is how far it has
               got. The sentence comes from joinRunLine, the same one the

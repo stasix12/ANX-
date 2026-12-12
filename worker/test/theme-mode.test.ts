@@ -1,0 +1,204 @@
+/*
+ * ─── 12.12.2026 · מצב כהה / מצב בהיר — שומר ההגדרה ──────────────────────
+ *
+ *   "בהגדרות תשאיר כפתור / מצב כהה ומצב בהיר. הבהיר זה מה שהיה לפני."
+ *
+ * The two halves of that sentence are two different claims, and this file
+ * exists because only one of them is visible on a screenshot.
+ *
+ *   1. THERE IS A SWITCH, it is in Settings, and it is wired to a store that
+ *      writes the one attribute the palette is selected by.
+ *   2. THE LIGHT MODE IS WHAT WAS THERE BEFORE — not a light interpretation
+ *      of the dark palette, not a re-derivation. Every value is pinned here
+ *      against the theme that shipped before the dark mode landed, so a
+ *      future repaint of the dark side cannot quietly drag the light side
+ *      with it.
+ *
+ * And a third thing nobody would notice until a customer did: a token
+ * declared in one block and missing from the other. The product reads token
+ * NAMES, so a token the light block forgets does not fail to build — it falls
+ * through to whatever the storefront happens to declare, which is a different
+ * product's palette leaking into this one. The leak check below is the reason
+ * both blocks are written out in full.
+ */
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+import { DEFAULT_MODE, GROUND, MODE_BOOT_SCRIPT, MODE_KEY, MODES } from '../../src/lib/social/mode';
+
+const css = readFileSync('src/app/globals.css', 'utf8');
+
+/** The tokens one theme block declares, by name — the same slice the contrast
+ *  guard takes, for the same reason: brace-bounded, never a fixed window. */
+function tokensOf(selector: string): Record<string, string> {
+  const start = css.indexOf(selector);
+  assert.ok(start > -1, `block not found: ${selector}`);
+  const open = css.indexOf('{', start);
+  const end = css.indexOf('\n}', open);
+  assert.ok(end > -1, `block never closes: ${selector}`);
+  const out: Record<string, string> = {};
+  for (const m of css.slice(open, end).matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)) {
+    out[m[1]] = m[2].trim();
+  }
+  return out;
+}
+
+const dark = tokensOf('.social-theme {');
+const light = tokensOf("html[data-social-mode='light'] .social-theme {");
+
+let checks = 0;
+const fail: string[] = [];
+const ok = (cond: boolean, msg: string) => {
+  checks += 1;
+  if (!cond) fail.push(msg);
+};
+
+/* ── 1. no token declared in one mode and forgotten in the other ──────────
+ *
+ * The radius tokens are the documented exception: they are not colour, they
+ * do not change between modes, and the light block deliberately inherits the
+ * dark block's. Anything else missing is a leak to the storefront's palette.
+ */
+const SHARED_EXEMPT = new Set(['--radius-card', '--radius-tile', '--radius-sheet', '--radius-xl', '--radius-lg']);
+for (const name of Object.keys(dark)) {
+  if (SHARED_EXEMPT.has(name)) continue;
+  ok(name in light, `--${name.slice(2)} is declared in the dark mode and missing from the light one`);
+}
+for (const name of Object.keys(light)) {
+  ok(name in dark, `--${name.slice(2)} is declared in the light mode and missing from the dark one`);
+}
+
+/* ── 2. the light mode IS the theme that shipped before ───────────────────
+ *
+ * Lifted verbatim out of git c9d9636^:src/app/globals.css — the last commit
+ * before the dark mode. success-300 and warning-300 are the two the old block
+ * inherited from the storefront's @theme rather than stating, pinned here at
+ * the values it inherited, because the dark block states them and a mode that
+ * silently falls back to another product's palette is a bug waiting.
+ */
+const BEFORE: Record<string, string> = {
+  '--color-ink-950': '#eaf1fd',
+  '--color-ink-900': '#ffffff',
+  '--color-ink-850': '#ffffff',
+  '--color-ink-800': '#e4edfc',
+  '--color-ink-700': '#d4e2f7',
+  '--color-ink-600': '#6f8ab5',
+  '--color-mist-100': '#0d1a2d',
+  '--color-mist-300': '#46566f',
+  '--color-mist-500': '#5a6a80',
+  '--color-brand-300': '#2563eb',
+  '--color-brand-400': '#1550c4',
+  '--color-brand-500': '#1557d6',
+  '--color-brand-600': '#1244ab',
+  '--color-brand-700': '#0e3686',
+  '--color-on-brand': '#ffffff',
+  '--color-chart-good': '#16a34a',
+  '--color-chart-bad': '#ef4444',
+  '--color-success-300': '#16a34a',
+  '--color-success-400': '#067647',
+  '--color-success-500': '#047857',
+  '--color-error-300': '#f04438',
+  '--color-error-400': '#b42318',
+  '--color-error-500': '#b42318',
+  '--color-warning-300': '#f59e0b',
+  '--color-warning-400': '#b54708',
+  '--color-on-state': '#ffffff',
+  '--color-shadow': '#0b2545',
+};
+for (const [name, want] of Object.entries(BEFORE)) {
+  ok(light[name] === want, `light mode ${name} should be ${want} (what it was before), got ${light[name]}`);
+}
+
+/* ── 3. the four elevation steps are a property of the GROUND ─────────────
+ *
+ * The light theme seats a card with 3% and lifts it with 6%; over the dark
+ * card those two are nothing at all. So each mode states its own four, and
+ * they have to actually differ — collapsing them to one set is the specific
+ * regression that would make either the dark app flat or the light app dirty.
+ */
+const STEPS = ['--shadow-contact', '--shadow-ambient', '--shadow-lift', '--shadow-cast'] as const;
+const pct = (v: string | undefined) => /\s(\d+)%/.exec(v ?? '')?.[1];
+for (const step of STEPS) {
+  ok(!!pct(dark[step]), `${step} must be declared in the dark mode as a percentage of --color-shadow`);
+  ok(!!pct(light[step]), `${step} must be declared in the light mode as a percentage of --color-shadow`);
+  ok(
+    pct(dark[step]) !== pct(light[step]),
+    `${step} is ${pct(dark[step])}% in both modes — a dark ground needs a stronger shadow than a light one`,
+  );
+  ok(
+    Number(pct(dark[step])) > Number(pct(light[step])),
+    `${step} is weaker on the dark ground (${pct(dark[step])}%) than on the light one (${pct(light[step])}%)`,
+  );
+}
+/* ── 4. the page colour is written in three files and may not drift ───────
+ *
+ * An ancestor cannot read a variable its own descendant declares, so <html>
+ * and <body> carry the ground as a literal, the mode store carries it again
+ * for the browser-chrome meta, and the theme blocks carry it as a token. Four
+ * copies of two colours; this is what keeps them one colour each.
+ */
+ok(GROUND.dark === dark['--color-ink-950'], `mode.ts GROUND.dark (${GROUND.dark}) !== dark --color-ink-950 (${dark['--color-ink-950']})`);
+ok(GROUND.light === light['--color-ink-950'], `mode.ts GROUND.light (${GROUND.light}) !== light --color-ink-950 (${light['--color-ink-950']})`);
+const groundRule = (sel: string) => {
+  const at = css.indexOf(sel);
+  assert.ok(at > -1, `ground rule not found: ${sel}`);
+  return /background-color:\s*(#[0-9a-f]{6})/i.exec(css.slice(at, css.indexOf('}', at)))?.[1];
+};
+ok(groundRule('html:has(.social-theme),') === GROUND.dark, 'the html/body ground is not the dark mode page colour');
+ok(groundRule("html[data-social-mode='light']:has(.social-theme),") === GROUND.light, 'the light html/body ground is not the light mode page colour');
+ok(
+  css.includes(`html[data-social-mode='light'] body:has(.social-theme)::before`),
+  'the light mode must switch the gradient pools off — the theme it restores had none',
+);
+
+/* ── 5. the boot script and the store write the same three things ──────────
+ *
+ * The script runs before any bundle and therefore cannot import the store, so
+ * the two are the same lines written twice. These are the assertions that keep
+ * them the same lines.
+ */
+for (const needle of ['data-social-mode', 'colorScheme', 'theme-color', MODE_KEY, GROUND.light, GROUND.dark, DEFAULT_MODE]) {
+  ok(MODE_BOOT_SCRIPT.includes(needle), `the boot script must carry ${needle}`);
+}
+ok(MODE_BOOT_SCRIPT.includes('try'), 'the boot script must survive a browser that refuses storage');
+ok(!/\b(const|let|=>)\b/.test(MODE_BOOT_SCRIPT), 'the boot script runs before any transpiler — keep it ES5');
+const store = readFileSync('src/lib/social/mode.ts', 'utf8');
+for (const needle of ['data-social-mode', 'colorScheme', 'theme-color']) {
+  ok(store.includes(needle), `applyToDocument must also write ${needle}`);
+}
+
+/* ── 6. the switch exists, is in Settings, and is the default-dark kind ───── */
+ok(DEFAULT_MODE === 'dark', `the app is dark out of the box, got ${DEFAULT_MODE}`);
+ok(MODES.length === 2 && MODES[0].code === 'dark' && MODES[1].code === 'light', 'two modes, dark first');
+for (const m of MODES) {
+  ok(m.he.trim().length > 0 && m.ru.trim().length > 0, `mode ${m.code} needs a word in both languages`);
+}
+const settings = readFileSync('src/app/social/settings/page.tsx', 'utf8');
+ok(settings.includes('<ModeSwitch />'), 'Settings must render the mode switch');
+ok(settings.includes("from '@/components/social/ModeSwitch'"), 'Settings must import the mode switch');
+ok(/מצב תצוגה/.test(settings), 'the card needs its heading');
+const layout = readFileSync('src/app/social/layout.tsx', 'utf8');
+ok(layout.includes('MODE_BOOT_SCRIPT'), 'the layout must run the boot script, or the light mode flashes dark first');
+const themeDiv = layout.indexOf('<div className="social-theme">');
+ok(themeDiv > -1 && layout.indexOf('MODE_BOOT_SCRIPT', themeDiv) > -1, 'the boot script belongs inside the themed subtree, before the app');
+const switchSrc = readFileSync('src/components/social/ModeSwitch.tsx', 'utf8');
+ok(switchSrc.includes('aria-pressed'), 'the switch must say which mode is on');
+ok(switchSrc.includes('bootMode'), 'the switch must apply the stored choice on mount');
+ok(switchSrc.includes("role=\"group\""), 'the two buttons are one group');
+
+/* ── 7. nothing in the product paints a shadow by hand any more ───────────
+ *
+ * A literal rgba() inside a shadow is how the app ended up with a violet
+ * shadow from a theme two swaps ago, invisible on the dark ground and the
+ * wrong hue on the light one. Every one of them is a token now, and this is
+ * what keeps it that way.
+ */
+const offenders = execSync(
+  `grep -rnoE "shadow-\\[[^]]*rgba?\\([0-9]" src/app/social src/components/social || true`,
+  { encoding: 'utf8' },
+).trim();
+ok(offenders === '', `a shadow is still painted by hand instead of by token:\n  ${offenders.split('\n').join('\n  ')}`);
+
+assert.deepEqual(fail, [], `theme mode guard:\n  ${fail.join('\n  ')}`);
+console.log(`theme mode OK — ${checks} assertions, 2 modes, ${Object.keys(light).length} light tokens`);

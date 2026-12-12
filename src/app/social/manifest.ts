@@ -45,8 +45,8 @@ export default function manifest(): MetadataRoute.Manifest {
      * ink-950 (the page) and brand-500 (the button surface), the same two the
      * viewport export already declares.
      */
-    background_color: '#f7f5ff',
-    theme_color: '#7c3aed',
+    background_color: '#102d40',
+    theme_color: '#102d40',
     /*
      * The app's own mark at last: a megaphone on the brand gradient. It was
      * the CRM's sky-blue sofa until now — the code said so and called it a

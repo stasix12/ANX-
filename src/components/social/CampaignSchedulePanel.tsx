@@ -506,7 +506,7 @@ export function CampaignSchedulePanel({
                      * and FilterRow in Discovery.tsx already carries the same note for the
                      * same reason.
                      */
-                    ? 'border-transparent bg-gradient-to-l from-brand-600 to-brand-500 text-on-brand shadow-[0_2px_8px_-2px_rgba(124,58,237,0.45)]'
+                    ? 'border-transparent bg-gradient-to-l from-brand-600 to-brand-500 text-on-brand shadow-[0_2px_8px_-2px_var(--shadow-cast)]'
                     /* ink-600 rather than the decorative hairline: an
                        unselected chip is white on a lavender tint, which is
                        1.13:1 — no measurable edge at all. The control-edge

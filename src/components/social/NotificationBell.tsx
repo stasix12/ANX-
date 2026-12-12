@@ -167,7 +167,7 @@ export function NotificationBell() {
             הגרדיאנט הכחול — נבנות ב-color-mix מעל טוקן קיים, ולא כשכבה
             שקופה: החלונית צפה מעל המסך, ושקיפות הייתה מראה דרכה את מה שמאחור.
           */}
-          <div className="absolute end-0 z-50 mt-2 w-[82vw] max-w-sm overflow-hidden rounded-sheet border-2 border-ink-850 bg-[color-mix(in_srgb,var(--color-brand-500)_7%,var(--color-ink-850))] shadow-[0_4px_14px_rgba(40,20,80,0.06),0_18px_44px_-12px_rgba(46,16,101,0.18)]">
+          <div className="absolute end-0 z-50 mt-2 w-[82vw] max-w-sm overflow-hidden rounded-sheet border-2 border-ink-850 bg-[color-mix(in_srgb,var(--color-brand-500)_7%,var(--color-ink-850))] shadow-[0_4px_14px_var(--shadow-contact),0_18px_44px_-12px_var(--shadow-lift)]">
             {/* הכותרת: גרדיאנט כחול, פעמון בעיגול שקוף-למחצה עם נקודה אדומה,
                 והגלולה הכתומה בקצה. הגרדיאנט נוסע ימין→שמאל, ולכן הפעמון
                 שיושב בימין יושב על brand-600 — וזה הצבע שטבעת הנקודה מקבלת. */}
@@ -213,7 +213,7 @@ export function NotificationBell() {
                     <Link
                       href="/social/activity"
                       onClick={() => setOpen(false)}
-                      className="flex items-start gap-2.5 rounded-tile bg-ink-850 p-2.5 shadow-[0_1px_3px_rgba(40,20,80,0.05)] transition-colors hover:bg-ink-900"
+                      className="flex items-start gap-2.5 rounded-tile bg-ink-850 p-2.5 shadow-[0_1px_3px_var(--shadow-contact)] transition-colors hover:bg-ink-900"
                     >
                       <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${tone.box}`}>
                         <tone.Icon aria-hidden className="h-4 w-4" />

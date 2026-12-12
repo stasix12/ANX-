@@ -5453,20 +5453,100 @@ export async function runCovers(campaignIds: string[]): Promise<Record<string, M
    * nothing is waiting, so there is no "next" to show, and the post last
    * worked on is the best picture available.
    */
+  const out: Record<string, MediaItem[]> = {};
+
+  /*
+   * ─── 12.12.2026 · התמונה היא של השבב של היום ──────────────────
+   *
+   *   "בקמפיין יש 3 פוסטים, כל פוסט מתוזמן ליום אחר כמו שתכננתי, אני
+   *    רוצה שכל פוסט שמתוזמן לאותו היום יראה לי את התמונה שלו בעמוד הראשי."
+   *
+   * THE CHIPS DECIDE, AND THEY DECIDE FIRST. Two earlier passes at this put
+   * the queue ahead of the assignment and reasoned that a picture must match
+   * what the worker will actually claim. The owner's answer is that the
+   * picture is a label for the DAY, not a receipt for the queue: he assigned
+   * ש׳ to a post, so on ש׳ the card wears that post's picture. A queue that
+   * holds another post's rows is a fault to fix in the queue — and it is
+   * fixed, in setCampaignPostLive and weeklyPlanFor — not a reason for the
+   * card to report the fault back to him as a changed picture.
+   *
+   * FROM TODAY, for the same reason. The earlier pass started at tomorrow
+   * because today's occasion had already gone out; that mattered when the
+   * picture answered "what will the worker claim next". It answers "whose day
+   * is it" now, and today is today until midnight in Asia/Jerusalem.
+   *
+   * Only a round that uses the chips is touched. With no assignment the two
+   * layers below answer exactly as they always have.
+   */
+  let assignedFor: { days: CampaignPostDay[]; installed: boolean };
+  try {
+    assignedFor = await listCampaignPostDays(campaignIds);
+  } catch {
+    /* A READ THAT FAILS MUST NOT TAKE THE PICTURES THAT WOULD HAVE SUCCEEDED.
+       The sole caller catches and drops the whole map, so a throw here would
+       blank every tile on the strip. Same resolution as campaignWindows():
+       no assignments, which is what a database without the chips has. */
+    assignedFor = { days: [], installed: false };
+  }
+  if (assignedFor.installed && assignedFor.days.length) {
+    const withDays = campaignIds.filter((id) => assignedFor.days.some((d) => d.campaign_id === id));
+    const schedules = await campaignWindows(withDays);
+    const owner = new Map<string, string>();
+    for (const a of assignedFor.days) owner.set(`${a.campaign_id}:${a.weekday}`, a.post_id);
+
+    const today = zonedDateISO(new Date());
+    const wanted = new Map<string, string>();
+    for (const campaignId of withDays) {
+      const schedule = schedules[campaignId];
+      if (!schedule) continue;
+      /* THE DAYS THE SCREEN SHOWS, through the same function the screen uses:
+         a round that publishes every day stores the flag down and leaves its
+         day list inert, and shownSchedule() is the one place that knows it. */
+      const open = new Set(shownSchedule(schedule).days);
+      if (!open.size) continue;
+      for (let ahead = 0; ahead <= 7; ahead += 1) {
+        const day = new Date(`${addDaysISO(today, ahead)}T12:00:00Z`).getUTCDay();
+        if (!open.has(day)) continue;
+        const postId = owner.get(`${campaignId}:${day}`);
+        if (postId) wanted.set(campaignId, postId);
+        /* STOP AT THE FIRST OPEN DAY EITHER WAY. A day the round runs on with
+           no post assigned publishes nothing, so scanning past it would wear
+           the picture of a post that is not that day's. Such a round falls
+           through to the layers below and keeps the picture it had before the
+           chips existed. */
+        break;
+      }
+    }
+
+    if (wanted.size) {
+      const mediaRes = await db().from('social_posts').select('id, media').in('id', [...new Set(wanted.values())]).neq('status', 'archived');
+      /* Degrades like every other read here rather than throwing — see the
+         catch above for why a throw out of this function is not an option. */
+      const media = (mediaRes.error ? [] : (mediaRes.data ?? [])) as { id: string; media?: MediaItem[] }[];
+      const byPost = new Map(media.map((m) => [m.id, m.media]));
+      for (const [campaignId, postId] of wanted) {
+        const m = byPost.get(postId);
+        if (m?.length) out[campaignId] = m;
+      }
+    }
+  }
+
+  /* ומה שהשבבים לא ענו עליו — מהתור. */
+  const unassigned = campaignIds.filter((id) => !out[id]);
+  if (!unassigned.length) return out;
+
   const next = await db()
     .from('social_queue')
     .select('campaign_id, scheduled_at, post:social_posts(media)')
-    .in('campaign_id', campaignIds)
+    .in('campaign_id', unassigned)
     .in('status', OPEN_STATUSES)
     .order('scheduled_at', { ascending: true })
     .limit(CAMPAIGN_ROLLUP_LIMIT);
 
-  const out: Record<string, MediaItem[]> = {};
-  /* THE QUEUE ANSWERED, EVEN WHEN IT HAD NO PICTURE TO GIVE. A round whose
-     next publication is a post with no media is a round whose next
-     publication is KNOWN — the day scan below must not answer over it and
-     name a different post. `out` cannot carry that, because an empty picture
-     is indistinguishable from no answer, so it is remembered here. */
+  /* ONE ANSWER PER ROUND, the earliest row's. Ordered by scheduled_at, so the
+     first row seen for a round is its next publication and a later one must
+     not overwrite it — which `out` alone cannot express, because a post with
+     no media leaves no mark there. */
   const answered = new Set<string>();
   if (!next.error) {
     for (const row of (next.data ?? []) as { campaign_id: string | null; post?: { media?: MediaItem[] } | null }[]) {
@@ -5476,116 +5556,6 @@ export async function runCovers(campaignIds: string[]): Promise<Record<string, M
       if (!id || answered.has(id)) continue;
       answered.add(id);
       if (row.post?.media?.length) out[id] = row.post.media;
-    }
-  }
-
-  const missing = campaignIds.filter((id) => !answered.has(id));
-  if (!missing.length) return out;
-
-  /*
-   * ─── 11.12.2026 (ii) · הסבב שבין סבביו, ובו יום לכל פוסט ─────────────
-   *
-   *   "התמונה בעמוד הראשי לא מסונכרנת את התמונה של הפוסט הקרוב שאמור
-   *    לצאת."
-   *
-   * The queue read above is right whenever there IS a queue, and on his screen
-   * there was not: the round had finished for the day, and the card beside the
-   * picture already said the next one opens tomorrow. plan.ts plans no further
-   * than `endOfPlanningDay`, one millisecond before midnight in
-   * Asia/Jerusalem, so tomorrow is NEVER in the queue — and the live-post
-   * fallback below, which knows nothing of weekdays, showed the post assigned
-   * to א׳ on the eve of a ש׳.
-   *
-   * Between the two there is now the one thing that answers "what goes out
-   * next" on a round with a different post on each weekday: the assignment
-   * table, scanned forward from TOMORROW.
-   *
-   * FROM TOMORROW, AND NOT FROM TODAY. A first pass over this guessed at
-   * today as well, when a start hour of today was still in the future, for
-   * the case of a PC that was off all day. That guess is gone, and deliberately:
-   *
-   *   · it has to be read off the schedule, and for a round that publishes
-   *     every day the stored hour is INERT — shownSchedule() resolves such a
-   *     row to midnight and the engine never looks at the column
-   *     (isAllowedAt, roundAnchor). Comparing the stored hour against the
-   *     clock asked a question about a number nothing else in the product
-   *     reads, and answered "today" on the evening of a round that had
-   *     already finished — the very bug this layer exists to fix.
-   *   · the honest version of that question is "when does the next round
-   *     open", and this product already has one answer to it:
-   *     scheduleReadout(), which the banner and every card go through
-   *     precisely so a second derivation cannot disagree with it. It needs
-   *     the round's run state, which this function does not have and should
-   *     not assemble a second copy of.
-   *   · and a round that is working cannot reach the guess anyway: the
-   *     planner writes today's rows, so an occasion still ahead today is an
-   *     OPEN queue row that the read above already found.
-   *
-   * What is left unanswered is a PC that was off all day, and there the tile
-   * falls through to the switched-on post exactly as it did before this
-   * commit — no worse, and not a picture promising a publication that will
-   * not happen.
-   */
-  let assignedFor: { days: CampaignPostDay[]; installed: boolean };
-  try {
-    assignedFor = await listCampaignPostDays(missing);
-  } catch {
-    /* A READ THAT FAILS MUST NOT TAKE THE PICTURES THAT SUCCEEDED. Layer 1
-       guards with `if (!next.error)` and the fallback below ignores its own
-       error, so before this layer existed runCovers could not throw; the
-       sole caller catches and drops the whole map, so one transient failure
-       here would have blanked every tile on the strip — including the rounds
-       the queue had already answered. Same resolution as campaignWindows():
-       a failed read means "no assignments", which is what a database without
-       the day chips has anyway. */
-    assignedFor = { days: [], installed: false };
-  }
-  if (assignedFor.installed && assignedFor.days.length) {
-    const schedules = await campaignWindows(missing);
-    const owner = new Map<string, string>();
-    for (const a of assignedFor.days) owner.set(`${a.campaign_id}:${a.weekday}`, a.post_id);
-
-    const today = zonedDateISO(new Date());
-    const wanted = new Map<string, string>();
-    for (const campaignId of missing) {
-      const schedule = schedules[campaignId];
-      if (!schedule) continue;
-      /* THE DAYS THE SCREEN SHOWS, through the same function the screen uses:
-         a round that publishes every day stores the flag down and leaves its
-         day list inert, and shownSchedule() is the one place that knows it. */
-      const open = new Set(shownSchedule(schedule).days);
-      if (!open.size) continue;
-      for (let ahead = 1; ahead <= 7; ahead += 1) {
-        const day = new Date(`${addDaysISO(today, ahead)}T12:00:00Z`).getUTCDay();
-        if (!open.has(day)) continue;
-        const postId = owner.get(`${campaignId}:${day}`);
-        if (postId) wanted.set(campaignId, postId);
-        /* STOP AT THE FIRST OPEN DAY EITHER WAY. A day the round runs on with
-           no post assigned publishes nothing, so scanning past it would name
-           a post that is not next. Such a round keeps the picture it had
-           before the day chips existed — the fallback below answers it. */
-        break;
-      }
-    }
-
-    if (wanted.size) {
-      /* AND ONLY A POST THAT CAN ACTUALLY PUBLISH. An assignment outlives the
-         switch: retirePost() writes the status and deactivates the schedules
-         and never clears the day, and v52's cascade fires on DELETE alone. So
-         a post that owns Monday and was then archived, or switched off to
-         'draft', still owns Monday — and plan.ts, which walks only active
-         schedules, will publish nothing for it. 'ready' is the status the
-         switch writes when a post is on; anything else falls through to the
-         fallback below, which is where such a round was before this commit. */
-      const mediaRes = await db().from('social_posts').select('id, media').in('id', [...new Set(wanted.values())]).eq('status', 'ready');
-      /* Degrades like every other read here rather than throwing — see the
-         catch above for why a throw out of this function is not an option. */
-      const media = (mediaRes.error ? [] : (mediaRes.data ?? [])) as { id: string; media?: MediaItem[] }[];
-      const byPost = new Map(media.map((m) => [m.id, m.media]));
-      for (const [campaignId, postId] of wanted) {
-        const m = byPost.get(postId);
-        if (m?.length) out[campaignId] = m;
-      }
     }
   }
 

@@ -1609,7 +1609,7 @@
    * page would be nothing at all. So the light mode glows in the button's
    * OWN green instead — the same colour, seen against the page it has.
    */
-  --glow-publish: color-mix(in oklab, #ffffff 48%, transparent);
+  --glow-publish: color-mix(in oklab, #ffffff 60%, transparent);
 
   /*
    * RADIUS, as three values rather than a dozen. Unchanged by the swap: the

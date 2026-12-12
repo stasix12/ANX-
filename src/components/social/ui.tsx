@@ -291,19 +291,23 @@ const buttonClass: Record<ButtonVariant, string> = {
    * 8.92 / 6.50 in the dark mode and 5.69 / 5.48 in the light.
    */
   /*
-   * וקצה לבן זוהר עם הילה — "תעשה אותו חזק יותר עם הילה החוצה".
+   * הילה במקום מסגרת — "את המסגרת הלבנה במקומם לעשות צללים של
+   * לבן זוהר מסביב".
    *
-   * TWO THINGS, AND THEY DO DIFFERENT JOBS. The ring is INSET — drawn inside
-   * the button — so the green keeps its exact size and nothing on the grid
-   * beside it moves; at 2px and 70% it is a lit rim rather than the hairline
-   * it started as. The halo is the second shadow layer, spread outward from
-   * the edge in --glow-publish (globals.css), which is white on the dark page
-   * and the button's own green on the light one.
+   * NO RING AT ALL NOW. It was a 2px inset rim and it read as a white outline
+   * drawn round a green button — a frame, which is the word he used. What is
+   * left is light: two glow layers spreading outward from the edge, a tight
+   * one that hugs the corners and a wide soft one that fades into the page,
+   * so the button looks lit rather than outlined.
    *
-   * Both go when the button is disabled: a paused system must not glow.
+   * --glow-publish (globals.css) is white on the dark page and the button's
+   * own green on the light one, and it went up from 48% to 60% when the rim
+   * came off — the glow is carrying the emphasis alone now.
+   *
+   * It all goes when the button is disabled: a paused system must not glow.
    */
   publish:
-    'grad-publish bg-success-400 text-on-state ring-2 ring-inset ring-white/70 shadow-[0_7px_18px_var(--shadow-lift),0_0_26px_-2px_var(--glow-publish)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none disabled:ring-0',
+    'grad-publish bg-success-400 text-on-state shadow-[0_7px_18px_var(--shadow-lift),0_0_16px_-1px_var(--glow-publish),0_0_44px_-6px_var(--glow-publish)] hover:bg-success-500 active:bg-success-500 disabled:shadow-none',
   secondary: 'border border-ink-700 bg-ink-900 text-brand-400 hover:bg-ink-800 active:bg-ink-800',
   danger: 'bg-error-500 text-on-state shadow-[0_7px_18px_var(--shadow-lift)] hover:bg-[#9a1e14] active:bg-[#851a11] disabled:shadow-none',
   ghost: 'text-brand-400 hover:bg-ink-800 active:bg-ink-800',

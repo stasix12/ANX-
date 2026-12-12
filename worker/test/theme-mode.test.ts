@@ -275,7 +275,9 @@ ok(
  */
 {
   const seen: string[] = [];
-  for (const m of css.matchAll(/\n(\.social-theme [^{\n]*)\{([^}]*)\}/g)) {
+  /* ^ under /m, not a bare \n: package.test.ts enforces that rule because a
+     \n never matches on the Windows runner that builds the installer. */
+  for (const m of css.matchAll(/^(\.social-theme [^{\r\n]*)\{([^}]*)\}/gm)) {
     const selector = m[1].trim();
     const body = m[2];
     if (!/background-image:[^;]*#[0-9a-f]{6}/i.test(body)) continue;

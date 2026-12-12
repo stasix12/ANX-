@@ -375,6 +375,29 @@ export function PostEditor({ postId }: { postId?: string }) {
     return `לפי המכסה היומית שהגדרתם (${limits.maxPerDay} ליום), וכולל מה שכבר יצא היום ומה שכבר ממתין בתור לאותם ימים, ${howMany}. פרסום שנדחה אינו אובד — הוא ממתין ליום הראשון שיש בו מקום. כדי שזה יצא מוקדם יותר: העלו את המכסה בהגדרות, פרסו את הפרסום על פני יותר ימים, או בחרו פחות יעדים.`;
   })();
 
+  /*
+   * ─── 12.12.2026 · המסך נפתח מהראש ───────────────────────────
+   *
+   *   "מתי שאני לוחץ על פוסט חדש שלא יפתח לי את העמוד מהאמצע
+   *    אלה מהראש כמו בכל העמודים."
+   *
+   * AND IT IS THIS SCREEN ALONE, which is the clue to why. Every other screen
+   * in the product renders its content on the server, so by the time the
+   * router decides where to scroll there is a page to scroll to. This one is
+   * the only route wrapped in `<Suspense fallback={null}>` (it reads the
+   * query string), so at the moment of the navigation the new page is zero
+   * pixels tall: the router sees the top of the segment already on screen,
+   * leaves the scroll where the previous screen had it, and the editor then
+   * grows underneath a window that is already half way down.
+   *
+   * One line, on mount, and it belongs here rather than in the route: the
+   * same editor opens from /social/posts/[id], and arriving at a post should
+   * put its first field on screen there too.
+   */
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   const previewVariant = variants.find((v) => v.key === previewKey) ?? null;
   const previewText = useMemo(() => renderPostText(post, previewVariant), [post, previewVariant]);
   const approvedCount = variants.filter((v) => v.approval === 'approved').length;
@@ -421,10 +444,10 @@ export function PostEditor({ postId }: { postId?: string }) {
     setPost((p) => ({ ...p, [key]: value }));
   }
 
-  function addVariant(seed?: { label: string; text: string; language: Language }) {
-    const label = seed?.label ?? String.fromCharCode(65 + variants.length);
-    setVariants((v) => [...v, { key: crypto.randomUUID(), label, text: seed?.text ?? '', language: seed?.language ?? post.language, approval: 'pending' }]);
-  }
+  /* `addVariant` lived here and is gone with the button that called it: with
+     no way into the versions list, nothing in this screen creates one. The
+     list itself still loads, renders and saves, for the posts that already
+     carry versions — see the card further down. */
 
   async function persist(status: PostInput['status'] = post.status): Promise<string> {
     const saved = await savePost({ ...post, status, id: savedId });
@@ -729,18 +752,28 @@ export function PostEditor({ postId }: { postId?: string }) {
             </div>
           </Card>
 
-          <Card
-            title={`גרסאות (${approvedCount}/${variants.length} מאושרות)`}
-            action={
-              /* "את האופציה של 4 גרסאות" — the generator that dropped
-                 four ready-made texts in at once is gone. Writing a version
-                 by hand is not: that is the button that is left, and it is
-                 the one that produces a text somebody actually approved. */
-              <Button variant="secondary" onClick={() => addVariant()}>
-                + גרסה
-              </Button>
-            }
-          >
+          {/*
+            ─── 12.12.2026 · הכרטיס הריק יורד ───────────────────────────
+
+              "למחוק את האופציה של הגרסאות 0/0 מאושרות."
+
+            NO WAY IN, AND NO WAY TO STRAND WHAT IS ALREADY THERE. A new post
+            never sees this card: there is no "+ גרסה" anywhere any more, so
+            `variants` starts empty and stays empty, and the screen opens on
+            the text and the targets with nothing between them.
+
+            It still renders for a post that ALREADY carries versions, and
+            that is deliberate rather than a leftover. The publisher reads
+            them straight from the database and an APPROVED version beats the
+            base text — so a post whose versions could no longer be reached
+            would be a post whose text could no longer be changed, with the
+            screen showing one thing and the groups getting another. While
+            there is something in it, there is a door to it. When it is
+            empty, which is every post from here on, there is nothing to show
+            and nothing is shown.
+          */}
+          {variants.length > 0 && (
+            <Card title={`גרסאות (${approvedCount}/${variants.length} מאושרות)`}>
             {variants.length === 0 ? (
               <p className="text-sm text-mist-500">
                 בלי גרסאות מתפרסם הטקסט הבסיסי. עם גרסאות, המערכת מסובבת ביניהן (A→B→C→D) כך שאותו נוסח לא חוזר ברצף — ורק גרסה שאישרתם ידנית יוצאת החוצה.
@@ -806,6 +839,7 @@ export function PostEditor({ postId }: { postId?: string }) {
               </ul>
             )}
           </Card>
+          )}
 
           <Card
             id="post-targets"

@@ -1868,7 +1868,19 @@ async function main(): Promise<void> {
      the row), the figure is not — it names itself in the queue tile's sub-line
      and still raises the banner above the row. INV-1 below is about the
      NUMBER being on screen, not about which element carries it. */
-  pin('page.tsx needs-you count survives the tile', page, '${summary.needsHuman} דורשים אתכם');
+  /*
+   * ─── 12.12.2026 · והמספר הזה צומצם ליום אחד ─────────────────────────
+   *
+   *   "שיקרה נתונים רק של מה שדורש טיפול שלי מאותו יום פרסום ולא כמו שיש
+   *    מלפני חודש חודשיים."
+   *
+   * הוא הדפיס ספירה של כל הזמנים — 396 שורות על המסד החי, הישנה מ-30.09,
+   * אחת מהן מהיום. INV-1 לא נפגע: שני החצאים שהוא מגן עליהם הם האריח
+   * (data.waitingToday) והשארית שלידו ("ועוד N אחרי חצות"), ושניהם נעוצים
+   * כאן למעלה בלי שינוי. למעשה השארית תוצג עכשיו לעתים קרובות יותר, כי
+   * ספירה בת 208 לא חוטפת לה את השורה בכל יום.
+   */
+  pin('page.tsx needs-you count survives the tile, scoped to the day', page, '${data.needsHumanToday} דורשים אתכם');
   pin('page.tsx pending figure is the cancellable count', page, 'const pending = summary.cancellable;');
   pin('page.tsx resetRun quotes what a stop can cancel', page, 'const waiting = cancellableRows(state.progress);');
   /*

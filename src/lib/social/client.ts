@@ -6134,6 +6134,34 @@ export async function countWaitingWithin(untilISO: string): Promise<number> {
 }
 
 /**
+ * ─── 12.12.2026 · כמה דורשים טיפול מאותו יום פרסום ──────────────────────
+ *
+ *   "יש 208 שדורש טיפול .. שיקרה נתונים רק של מה שדורש טיפול שלי מאותו יום
+ *    פרסום ולא כמו שיש מלפני חודש חודשיים."
+ *
+ * countByStatus() לא מסנן תאריך בכלל, ולכן האריח "N דורשים אתכם" הדפיס
+ * ספירה של כל הזמנים. על המסד החי זה היה 396 שורות needs_attention, הישנה
+ * מ-30.09, מתוכן אחת בלבד מהיום — מספר שאי אפשר לעשות איתו כלום.
+ *
+ * הגבול הוא תחילת היום הקלנדרי באזור הזמן, ולא "לפני 24 שעות": זו אותה
+ * הגדרה שבה מסך ההיסטוריה פותח range=1, ולכן המספר כאן והשורות שהוא פותח
+ * הם אותה קבוצה בדיוק. בלי זה האריח היה סופר אחד והרשימה מציגה אחר —
+ * התקלה שהקובץ הזה כבר תיקן פעם עבור "נכשלו".
+ *
+ * countByStatus לא נגעה: כל שאר האריחים וחלונות האישור קוראים ממנה, והם
+ * אמורים להישאר ספירות של כל הזמנים.
+ */
+export async function countNeedsHumanSince(fromISO: string): Promise<number> {
+  const res = await db()
+    .from('social_queue')
+    .select('id', { count: 'exact', head: true })
+    .in('status', NEEDS_HUMAN_STATUSES as unknown as string[])
+    .gte('scheduled_at', fromISO);
+  if (res.error) throw friendlyError(res.error);
+  return res.count ?? 0;
+}
+
+/**
  * The same counts, rolled up through the single classification, plus the
  * invariant check on them. Every tile and every confirmation dialog on the
  * dashboard reads from this, so they cannot drift apart again.

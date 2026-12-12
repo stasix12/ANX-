@@ -69,7 +69,9 @@ is(
 );
 /* The links themselves, on the screen that owns them. */
 is(dash.includes("'/social/history?status=paused'"), 'the dashboard still links at the stuck rows');
-is(dash.includes("'/social/history?status=needs_attention'"), 'and at the ones waiting for a person');
+/* ומאז 12.12 הקישור הזה נושא גם את חלון היום (range=1), כי המספר שמעליו
+   נספר ליום אחד; הדרישה כאן היא שהוא עדיין מצביע על אותן שורות. */
+is(/'\/social\/history\?status=needs_attention(&[^']*)?'/.test(dash), 'and at the ones waiting for a person');
 
 // ──────────────── 4. A filter with no visible cause is worse than either ──
 is(

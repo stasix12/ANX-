@@ -157,4 +157,36 @@ const live = code(dash);
   pin('and counts the rows that move on their own', client, ".in('status', AUTOMATIC_WAITING_STATUSES as unknown as string[])");
 }
 
+/*
+ * ─── 12.12.2026 · "דורשים אתכם" נופל תחת אותו כלל ברזל ──────────────────
+ *
+ *   "יש 208 שדורש טיפול .. שיקרה נתונים רק של מה שדורש טיפול שלי מאותו יום
+ *    פרסום ולא כמו שיש מלפני חודש חודשיים."
+ *
+ * השורה הזאת יושבת מתחת ל"ממתינים היום" ממש, והדפיסה ספירה של כל הזמנים:
+ * על המסד החי 396 שורות needs_attention שהישנה בהן מ-30.09, מתוכן אחת
+ * מהיום. זה בדיוק הזוג שהקובץ הזה נולד בשבילו — שני מספרים נכונים, שרק
+ * אחד מהם נכון לגבי המילים שלידו.
+ *
+ * ושני צדדים נאכפים, לא אחד: גם המספר וגם הקישור. אריח שסופר יום אחד
+ * ופותח רשימה של חודשיים הוא אותה תקלה בלבוש אחר.
+ */
+{
+  pin('there is a day-scoped count for the rows a person has to move', client,
+      'export async function countNeedsHumanSince(fromISO: string): Promise<number> {');
+  pin('and it counts exactly the statuses that wait on a person', client,
+      ".in('status', NEEDS_HUMAN_STATUSES as unknown as string[])");
+  pin('bounded from the start of the day, not a rolling window', client, ".gte('scheduled_at', fromISO)");
+  pin('the dashboard asks for it from the start of the zoned day', dash,
+      'countNeedsHumanSince(startOfZonedDay(now).toISOString())');
+  pin('the sub-line prints the day figure', dash, '${data.needsHumanToday} דורשים אתכם');
+  checks += 1;
+  assert.ok(
+    !/\$\{summary\.needsHuman\} דורשים אתכם/.test(dash),
+    'and never the all-time one beside those words again',
+  );
+  pin('and the tap opens that same day, so the list matches the number', dash,
+      "'/social/history?status=needs_attention&range=1'");
+}
+
 console.log(`waiting-today OK — ${checks} assertions`);

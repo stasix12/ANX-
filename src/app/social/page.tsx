@@ -36,6 +36,7 @@ import {
   listTimelineDone,
   listQueue,
   listTargets,
+  countNeedsHumanSince,
   countWaitingWithin,
   listWorkers,
   pauseCampaign,
@@ -179,6 +180,8 @@ interface DashboardData {
   plannedToday: number;
   /** Waiting rows scheduled before the next LOCAL midnight — the tile's figure. */
   waitingToday: number;
+  /* כמה דורשים טיפול מאותו יום פרסום — לא ספירה של כל הזמנים. */
+  needsHumanToday: number;
   control: ControlSettings;
   /**
    * Enabled targets, or null when the read was skipped.
@@ -407,7 +410,7 @@ export default function SocialDashboard() {
        * IS on screen, it still reads every tick.
        */
       const needTargets = !setupDone.current;
-      const [campaigns, states, queue, today, failures, weekPublished, weekComments, limits, control, targets, manual, log, upcoming, inFlightRows, doneToday, workers, comments, commentsWaiting, totals, commentsToday, commentsDone, commentsAttention, commentsArming, commentsAutoSince, browser, lastPublished, waitingToday] = await Promise.all([
+      const [campaigns, states, queue, today, failures, weekPublished, weekComments, limits, control, targets, manual, log, upcoming, inFlightRows, doneToday, workers, comments, commentsWaiting, totals, commentsToday, commentsDone, commentsAttention, commentsArming, commentsAutoSince, browser, lastPublished, waitingToday, needsHumanToday] = await Promise.all([
         campaignsPromise,
         statesPromise,
         queueSummary(),
@@ -491,6 +494,12 @@ export default function SocialDashboard() {
          * by countPublishedSince.
          */
         countWaitingWithin(zonedToUtc(addDaysISO(zonedDateISO(now), 1), '00:00').toISOString()),
+        /*
+         * ושל מי התקלות שעוד מחכות — מאותו יום פרסום בלבד. אותה תחילת יום
+         * קלנדרי שמסך ההיסטוריה פותח ב-range=1, כדי שהמספר כאן והרשימה שהוא
+         * פותח יהיו אותה קבוצה.
+         */
+        countNeedsHumanSince(startOfZonedDay(now).toISOString()),
       ]);
       if (queue.summary.total > 0) setupDone.current = true;
             const next: DashboardData = {
@@ -530,6 +539,7 @@ export default function SocialDashboard() {
          * the owner's figure costs no extra query.
          */
         waitingToday,
+        needsHumanToday,
         control,
         activeTargets: targets ? targets.filter((t) => t.enabled).length : null,
         manual,
@@ -2104,8 +2114,8 @@ export default function SocialDashboard() {
                    * rows in a status no worker ever claims, and the bar was
                    * the only place they were ever named.
                    */
-                  sub: summary.needsHuman
-                    ? `${summary.needsHuman} דורשים אתכם`
+                  sub: data.needsHumanToday
+                    ? `${data.needsHumanToday} דורשים אתכם`
                     : data.counts.paused
                       ? `${data.counts.paused} ${agree(data.counts.paused, 'תקוע', 'תקועים')}`
                       : summary.automaticWaiting > data.waitingToday
@@ -2124,8 +2134,8 @@ export default function SocialDashboard() {
                    * about tomorrow's queue and the column opens the queue,
                    * which is what it has always done.
                    */
-                  href: summary.needsHuman
-                    ? '/social/history?status=needs_attention'
+                  href: data.needsHumanToday
+                    ? '/social/history?status=needs_attention&range=1'
                     : data.counts.paused
                       ? '/social/history?status=paused'
                       : '/social/history?status=scheduled',

@@ -213,6 +213,39 @@ async function main(): Promise<void> {
     is(/ltr:translate-x-5 rtl:-translate-x-5/.test(src), 'the knob travels 20px — the same 4px is left at both ends');
     is(!/translate-x-6/.test(src), 'and not 24px, which would put it flush against the far edge');
 
+    /*
+     * ─── 12.12.2026 · והרשימה מסביב למתג זזה איתו ────────────────────────
+     *
+     *   "שאני מפעיל או מכבה את המתג אני רוצה שזה יגיב ישר ולא יחכה ככ הרבה
+     *    זמן."
+     *
+     * ה-Toggle מעל הוכח כאן שהוא זז מיד — אבל הוא מחזיק רק את עצמו. הסבב
+     * מפרסם פוסט אחד, ולכן הדלקה מכבה את כל האחרים; הם המשיכו להיראות
+     * דלוקים עד שהכתיבה והרענון חזרו. נמדד: המסד ב-ap-northeast-1, יותר
+     * מחמש-עשרה פניות סדרתיות, כחמש שניות שבהן הסדין נעול.
+     *
+     * אז הדף כותב את התשובה הידועה מראש לרשימה המקומית לפני ההמתנה. נאכף
+     * כאן ולא רק בעין, כי זה הדבר היחיד שעומד בין הלחיצה לבין תגובה.
+     */
+    {
+      const camp = readFileSync(new URL('../../src/app/social/campaigns/page.tsx', import.meta.url), 'utf8');
+      const at = camp.indexOf('async function setPostLive(');
+      is(at > 0, 'the switch has a handler on the campaigns screen');
+      const body = camp.slice(at, camp.indexOf('\n  }', at));
+      const guess = body.indexOf('setPosts((all) =>');
+      const write = body.indexOf('await act(');
+      is(guess > 0, 'it answers the tap by moving the round in local state');
+      is(write > 0 && guess < write, 'and it does that BEFORE the write it then waits on, not after');
+      is(
+        /p\.id === postId\s*\?\s*\{ \.\.\.p, status: live \? 'ready' : 'draft' \}/.test(body),
+        'the tapped post takes the value the tap asked for',
+      );
+      is(
+        /live\s*\?\s*\{ \.\.\.p, status: 'draft' \}/.test(body),
+        'and switching one on shows the others off, which is what the round means',
+      );
+    }
+
     eq(crashes, [], 'and the page raised nothing');
     console.log(`toggle interaction OK — ${checks} assertions, clicked with a real mouse`);
   } finally {

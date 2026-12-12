@@ -7,7 +7,7 @@ import { OverflowMenu, type MenuAction } from '@/components/social/ui';
 import { paceProfile } from '@/lib/social/rules';
 import type { PaceId } from '@/lib/social/types';
 import { readRepeat, type CampaignSchedule } from '@/lib/social/campaign-schedule';
-import { campaignFinished, type CampaignState } from '@/lib/social/campaign';
+import { groupProgress, campaignFinished, type CampaignState } from '@/lib/social/campaign';
 import type { Campaign } from '@/lib/social/types';
 
 /**
@@ -332,15 +332,49 @@ export function CampaignTile({
         <path d="m6 16 3.5-4 3 3L16 11l2 2.5" />
       </svg>
     );
+  /*
+   * ─── 12.12.2026 · המונה סופר קבוצות, לא שורות תור ──────────────
+   *
+   *   "למה רשום כאן 0/160 והקמפיין למטה 68/114 — בקמפיין הראשון
+   *    יש 40 קבוצות סה״כ ובשני 57."
+   *
+   * 160 IS 40 GROUPS × 4 POSTS AND 114 IS 57 × 2. The pair was counted off
+   * `state.progress`, which counts QUEUE ROWS — one per publication — while
+   * the figure printed beside it two lines down is `targetCount`, the
+   * round's GROUPS. Two different things, one card, nothing saying so.
+   *
+   * THIS IS THE SAME NUMBER HE REJECTED ONCE ALREADY, and campaign.ts records
+   * it next to publishedTargetCount: "שיספור רק את הקבוצות שאליהם אמור
+   * לצאת הפרסום וכמה פורסם מתוכם, לא צריך את המספר המנופח הזה זה מבלבל
+   * לקוחות". That fix added targetCount / publishedTargetCount and put
+   * them on the campaign CARD and the dashboard hero through groupProgress().
+   * This tile is the one screen that never adopted it, so the inflated number
+   * survived here — on the screen that lists every campaign at once.
+   *
+   * It goes through the same helper now, so all three screens answer the
+   * question in the same unit, and the helper's own care comes with it: the
+   * count is clamped to the total, hedged with "לפחות" when either figure
+   * is a floor, and refused 100% while publications are still queued.
+   *
+   * THE ROW PAIR IS STILL THE FALLBACK. publishedTargetCount is absent on a
+   * database without v38's columns, and groupProgress reports usable: false
+   * there rather than calling that zero — drawing an empty bar over a round
+   * that has published two hundred times is the worse of the two wrongs.
+   */
+  const byGroup = groupProgress(state, groups);
   const { published, total, scheduled } = {
-    published: state.progress.published,
-    total: state.progress.total,
+    published: byGroup.usable ? byGroup.published : state.progress.published,
+    total: byGroup.usable ? byGroup.total : state.progress.total,
     scheduled: state.progress.scheduled,
   };
   /* CLAMPED, because a truncated read can put published above the total it
      was counted against and a bar wider than its track is the one way this
      card could look broken. The same rule the cycle card follows. */
-  const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((published / total) * 100))) : 0;
+  const pct = byGroup.usable
+    ? byGroup.percent
+    : total > 0
+      ? Math.max(0, Math.min(100, Math.round((published / total) * 100)))
+      : 0;
   /*
    * ─── 10.12.2026 · המתג מראה את מה שהמתג כותב ───────────────────────────
    *

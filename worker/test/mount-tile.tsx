@@ -24,12 +24,28 @@ const progress = (published: number, total: number, scheduled: number) => ({
   finished: published,
 });
 
-const state = (s: CampaignState['state'], published: number, total: number, scheduled: number, targets: number): CampaignState =>
+/*
+ * ─── 12.12.2026 · וכמה קבוצות קיבלו ─────────────────────────────
+ *
+ * `publishedGroups` is optional and every fixture above leaves it out, which
+ * is deliberate: that is a database without v38's columns, where the tile
+ * must fall back to the row pair rather than draw an empty bar. The one
+ * fixture that passes it is the one that proves the bar counts GROUPS.
+ */
+const state = (
+  s: CampaignState['state'],
+  published: number,
+  total: number,
+  scheduled: number,
+  targets: number,
+  publishedGroups?: number,
+): CampaignState =>
   ({
     progress: progress(published, total, scheduled),
     state: s,
     truncated: false,
     targetCount: targets,
+    ...(publishedGroups == null ? {} : { publishedTargetCount: publishedGroups, publishedTargetCountIsWhole: true }),
     upcoming: [],
   }) as unknown as CampaignState;
 
@@ -57,6 +73,14 @@ const campaign = (
 ): Campaign => ({ id, name, status, repeat_enabled: repeat }) as unknown as Campaign;
 
 const FIXTURES = [
+  /*
+   * HIS OWN TWO CAMPAIGNS, AS THE SCREENSHOT SHOWED THEM. 57 groups with two
+   * posts is 114 queue rows and 68 of them had published; the tile drew
+   * "68 / 114" beside "57 קבוצות" — "למה רשום כאן 0/160 והקמפיין
+   * למטה 68/114, בקמפיין הראשון יש 40 קבוצות סה״כ ובשני 57". Those 68
+   * rows reached 40 distinct groups, so the pair a customer reads is 40 / 57.
+   */
+  { c: campaign('g', 'פרסומת רוסים לספות'), ordinal: 36, st: state('running', 68, 114, 0, 57, 40), days: [0, 1, 2, 3, 4, 5, 6] },
   { c: campaign('a', 'ניקוי ספות - באר שבע'), ordinal: 24, st: state('running', 170, 250, 80, 12), days: [0, 1, 2, 3, 4, 5, 6] },
   { c: campaign('b', 'ניקוי מזרנים - דרום'), ordinal: 23, st: state('running', 105, 250, 145, 18), days: [0, 1, 2, 3, 4, 5, 6] },
   /* SCHEDULING NEVER TURNED ON, which is the DEFAULT a campaign is born

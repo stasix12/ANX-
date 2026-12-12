@@ -515,8 +515,10 @@ async function main(): Promise<void> {
 
       /* Six since 26.11.2026: the four the brief asked to see at once, plus
          the two endings the finished-round pill is about — a round that
-         completed having lost a little, and one that published nothing. */
-      eq(seen.count, 6, `${w}: every fixture campaign is drawn at once`);
+         completed having lost a little, and one that published nothing.
+         Seven since 12.12.2026, with the round whose queue rows and groups
+         are different numbers — see the meter assertion below. */
+      eq(seen.count, 7, `${w}: every fixture campaign is drawn at once`);
 
       /*
        * ─── "הצבע מסגרת לקובייה קמפיינים בצבע כחול" ──────────────────────
@@ -564,7 +566,7 @@ async function main(): Promise<void> {
            reads across instead of being squeezed into half a phone. */
         eq(
           seen.rows,
-          [1, 1, 1, 1, 1, 1],
+          [1, 1, 1, 1, 1, 1, 1],
           `${w}: one card to a row — got rows of ${seen.rows.join('/')}`,
         );
         /*
@@ -593,14 +595,17 @@ async function main(): Promise<void> {
 
       /* 170/250 = 68%, 105/250 = 42%, 250/250 = 100%, 65/250 = 26%, and the
          two finished rounds 248/250 = 99% and 0/60 = 0% — the bar must be
-         the number beside it in every one of them. */
+         the number beside it in every one of them.
+         The first is the one that counts GROUPS: 40 of 57 is 70%. Counted
+         off its queue rows it would read 68 of 114, which is 60% — the
+         number on his screenshot, and the reason this fixture exists. */
       for (const b of seen.bars) {
         const said = Number((b.chip || '').replace('%', ''));
         is(Number.isFinite(said) && Math.abs(b.pct - said) <= 2, `${w}: a bar is ${b.pct}% while its chip says ${b.chip}`);
       }
       eq(
         seen.bars.map((b) => b.chip),
-        ['68%', '42%', '100%', '26%', '99%', '0%'],
+        ['70%', '68%', '42%', '100%', '26%', '99%', '0%'],
         `${w}: every percentage is its fixture's own`,
       );
       /*
@@ -617,20 +622,20 @@ async function main(): Promise<void> {
        */
       eq(
         seen.pills,
-        ['פעיל', 'פעיל', 'מושהה', 'פעיל', 'הסבב הושלם', 'הסתיים בלי פרסומים'],
+        ['פעיל', 'פעיל', 'פעיל', 'מושהה', 'פעיל', 'הסבב הושלם', 'הסתיים בלי פרסומים'],
         `${w}: three publishing, one held, one finished and one that produced nothing`,
       );
 
       /*
        * ─── 04.12.2026 · THE ROW SAYS WHAT IT DOES ────────────────────────
        *
-       * Six switches, each carrying BOTH words whatever state it is in, so
+       * Seven switches, each carrying BOTH words whatever state it is in, so
        * the card says what the campaign is and what it would be. The green
        * is asserted as the SAME green as the "פעיל" pill rather than as a
        * hex: one statement about one thing, in one colour, and a theme is
        * free to change what that colour is.
        */
-      eq(seen.pow.length, 6, `${w}: every campaign carries the switch`);
+      eq(seen.pow.length, 7, `${w}: every campaign carries the switch`);
       /*
        * FIVE ON AND ONE OFF — and the two finished rounds are among the ON.
        *
@@ -659,20 +664,20 @@ async function main(): Promise<void> {
        */
       eq(
         seen.pow.map((p) => p.on),
-        ['yes', 'yes', 'no', 'yes', 'yes', 'no'],
+        ['yes', 'yes', 'yes', 'no', 'yes', 'yes', 'no'],
         `${w}: the switch stands with the campaign, not with today's round`,
       );
       eq(
         seen.pow.filter((p) => p.on === 'yes').map((p) => p.fill),
-        Array(4).fill(seen.pillLive),
+        Array(5).fill(seen.pillLive),
         `${w}: and every live switch is the same green, the finished-but-repeating round included`,
       );
       eq(
         seen.pow.map((p) => p.words.join('/')),
-        Array(6).fill('דולק/כבוי'),
+        Array(7).fill('דולק/כבוי'),
         `${w}: both states are written on it, in both positions`,
       );
-      eq(seen.pow.filter((p) => p.knobs === 1 && p.knobLive).length, 6, `${w}: exactly one disc, and on the half that is the state`);
+      eq(seen.pow.filter((p) => p.knobs === 1 && p.knobLive).length, 7, `${w}: exactly one disc, and on the half that is the state`);
       is(
         seen.pow.every((p) => p.knobEdge >= 0 && p.knobEdge <= 10),
         `${w}: the disc sits at the end the state is on — got ${seen.pow.map((p) => p.knobEdge).join('/')}`,
@@ -686,7 +691,7 @@ async function main(): Promise<void> {
        * "איפה שרשום מהיר לרשום קצב פרסום שאני ישדעו בכלל מה זה." The name
        * is on every tile, not only where the value is unusual.
        */
-      eq(seen.paceLabels, Array(6).fill('קצב פרסום'), `${w}: the pace says what it is on every card`);
+      eq(seen.paceLabels, Array(7).fill('קצב פרסום'), `${w}: the pace says what it is on every card`);
 
       /*
        * "איפה שרשום 11:00, שיהיה רשום הקמפיין יפורסם כל יום בשעה 11:00."
@@ -698,6 +703,7 @@ async function main(): Promise<void> {
       eq(
         seen.whens,
         [
+          'הקמפיין יפורסם כל יום בשעה 08:00',
           'הקמפיין יפורסם כל יום בשעה 08:00',
           'הקמפיין יפורסם כל יום בשעה 08:00',
           'הקמפיין יפורסם בכל יום ובכל שעה',

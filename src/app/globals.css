@@ -1425,78 +1425,107 @@
    * comments are from that same calculation, not from eye.
    */
 
-  /* Grounds: page → inputs → cards → sheets and tracks. The page carries the
-     reference's pale blue tint; cards and inputs are pure white, and the
-     separation between them is the border and the shadow, not a shade. */
-  --color-ink-950: #eaf1fd;
-  --color-ink-900: #ffffff;
-  --color-ink-850: #ffffff;
-  --color-ink-800: #e4edfc;
+  /*
+   * ─── 12.12.2026 · Dark Mode — רפרנס עיצובי מחייב ───────────────────
+   *
+   *   "יש להתאים את האפליקציה באופן מדויק לצבעים, לגוונים ולניגודיות
+   *    שבתמונה … יש ליישם את פלטת הצבעים באמצעות Global CSS Variables
+   *    ו-Design Tokens מרכזיים, כדי למנוע חוסר אחידות בין המסכים."
+   *
+   * This is that one place. Every value below is the owner's own hex, and the
+   * three that are NOT are the three his palette does not name — a control
+   * edge, a fine-print grey and a darker twin of his blue — each derived from
+   * his and each written here with the ratio that chose it.
+   *
+   * MEASURED, NOT EYEBALLED. Contrast was computed against all three grounds
+   * (#102D40 page, #142833 card, #192F3B inner) before a line was written,
+   * because contrast.test.ts measures these pairs and a theme that looks
+   * right and fails at 11px is a theme that ships unreadable fine print.
+   * Every ratio in the comments below is from that calculation.
+   */
 
-  /* The hairline: a soft blue line. On white it is a whisper, which is what
-     the reference's cards are — lifted by their shadow, not fenced by an edge. */
-  --color-ink-700: #d4e2f7;
+  /* Grounds: page → cards → sheets → inner cards and tracks. The owner's own
+     four darks, in the order the product stacks them. */
+  --color-ink-950: #102d40;
+  --color-ink-900: #142833;
+  --color-ink-850: #142833;
+  --color-ink-800: #192f3b;
+
+  /* The hairline, his "מסגרות עדינות": a soft steel line that separates a
+     card from the ground without fencing it. 1.87 on a card — decorative, and
+     deliberately so. */
+  --color-ink-700: #365364;
   /* A control's edge is the only thing telling a finger where an input is, so
-     it stays a MEASURED non-text boundary: 3.51:1 on a card and 3.09 on the
-     page — above the 3:1 WCAG 1.4.11 asks of a UI component. A prettier,
-     paler blue here would leave a text field with no measurable edge, which
-     is the mistake the decorative hairline above exists to absorb. */
-  --color-ink-600: #6f8ab5;
+     it stays a MEASURED non-text boundary: 3.59 on a card and 3.37 on the
+     page, above the 3:1 WCAG 1.4.11 asks of a UI component. His palette does
+     not name this one — it is his #365364 lifted until it measures. */
+  --color-ink-600: #5e7f96;
 
-  /* Text: near-black with a blue cast → secondary → fine print. The fine-print
-     step stays dark enough to survive the sheet as well as the card (4.68 on
-     ink-800): 11px is the smallest type in the product. */
-  --color-mist-100: #0d1a2d;
-  --color-mist-300: #46566f;
-  --color-mist-500: #5a6a80;
+  /* Text: his two, plus the fine-print step they do not include. 13.88 and
+     8.78 on a card; the 11px step measures 5.59 on the darkest ground, which
+     is the smallest type in the product and the reason it is not simply his
+     secondary again. */
+  --color-mist-100: #f1f5f9;
+  --color-mist-300: #b6c7d5;
+  --color-mist-500: #96abbb;
 
   /* The blue, split by JOB rather than by lightness — the same discipline the
-     purple theme used, kept because it is what stops the bright accent being
-     used as text. brand-500 is every fill a white label sits on (6.24).
-     brand-400 is every blue WORD (7.06 on a card). brand-300 is the indicator
-     step — progress fills, dots, the active-nav pill, focus rings, the lit
-     toggle — where 3:1 applies and it measures 5.17 on a card, 4.55 on the
-     page. */
-  --color-brand-300: #2563eb;
-  --color-brand-400: #1550c4;
-  --color-brand-500: #1557d6;
-  --color-brand-600: #1244ab;
-  --color-brand-700: #0e3686;
+     light theme used. brand-500 is his "כחול ראשי לכפתורים", every fill a
+     white label sits on (6.18). brand-400 and brand-300 are his "כחול בהיר
+     להדגשות ואייקונים": every blue WORD (4.87 on the darkest ground) and
+     every indicator — progress fills, dots, the active-nav pill, focus rings,
+     the lit toggle — where 3:1 applies and it measures 5.33 on a card.
+     THE TWO ARE NOT THE SAME VALUE, and the first draft of this block made
+     them so. brand-300 also TINTS: the dashboard strip is 20% of it over the
+     card, and a word painted in the same blue as a tint of itself measured
+     3.82 there. brand-400 is that blue lifted toward white until it reads on
+     its own tint (4.51) — which is the lightness difference the light theme
+     got for free by having one blue dark and one bright. mist-500 and
+     error-400 below carry the same correction, for the same ground.
+     600 and 700 are his button blue darkened, for pressed and for the deep
+     end of a gradient. */
+  --color-brand-300: #349ef5;
+  --color-brand-400: #52adf7;
+  --color-brand-500: #0758d8;
+  --color-brand-600: #0a49ae;
+  --color-brand-700: #073a8a;
   --color-on-brand: #ffffff;
 
-  /* State colour for a LIGHT ground, unchanged: these were already chosen as
-     the readable twins of the bright indicator green and amber, and they
-     measure 5.69 / 6.57 / 5.43 on a card and 4.83 / 5.58 / 4.60 on a sheet
-     against the new grounds. Changing them to match a blue theme would be a
-     colour decision with no reason behind it — success is not bluer today. */
   /*
-   * ─── 10.12.2026 · שני צבעי הגרף, מהרפרנס המחייב ──────────────────────
+   * ─── צבעי המצב, ולמה התווית עליהם כהה ─────────────────────
    *
-   *   "ירוק הצלחה: #16A34A · אדום כישלון: #EF4444"
+   * success-400 is used 29 times as TEXT and 26 times as a FILL, and `on-state`
+   * is what sits on those fills. On a dark ground those two jobs pull apart:
+   * a green dark enough to carry a white label is unreadable as text, and a
+   * green bright enough to read is unreadable under white. The owner's own
+   * "#28E98C ירוק לסטטוס פעיל" settles it in the direction his reference
+   * already shows: the state colours are BRIGHT and the label on them is the
+   * page's own dark. 8.69 as text, 8.92 under the label.
    *
-   * NON-TEXT, AND NAMED SO. These two are the fills of the performance
-   * screen's bars, its ring and its legend dots — the owner's own two
-   * values, written here as tokens so no rule anywhere types a hex. On white
-   * they measure 3.05 and 3.76, which clears the 3:1 bar for a graphic
-   * object and for large bold type (the 24px figures on the four tiles) and
-   * does NOT clear 4.5 for body text. That is why they are called chart-*
-   * and why success-400 / error-400 — 5.69 and 6.57 — stay the colours of
-   * anything small. contrast.test.ts lists the text pairs; these are the
-   * same declaration brand-300 and error-300 carry in its own note.
+   * AND HIS RED KEEPS ITS EXACT VALUE WHERE HE SEES IT. #F05252 measures 3.99
+   * against the darkest ground: above the 3:1 a graphic object needs and below
+   * the 4.5 body text needs. So it IS chart-bad — the bars, the ring, the
+   * legend dots, the large figures — and the text twin beside it is the same
+   * red lifted 12% toward white until it measures 4.57. That split is not new
+   * here; it is the one this block already carried in the light theme, for the
+   * same reason.
    */
-  --color-chart-good: #16a34a;
-  --color-chart-bad: #ef4444;
-  --color-success-400: #067647;
-  --color-success-500: #047857;
-  --color-error-300: #f04438;
-  --color-error-400: #b42318;
-  --color-error-500: #b42318;
-  --color-warning-400: #b54708;
-  --color-on-state: #ffffff;
+  --color-chart-good: #28e98c;
+  --color-chart-bad: #f05252;
+  --color-success-300: #5cf2a8;
+  --color-success-400: #28e98c;
+  --color-success-500: #12c878;
+  --color-error-300: #f88a8a;
+  --color-error-400: #f58989;
+  --color-error-500: #f26767;
+  --color-warning-300: #f6c177;
+  --color-warning-400: #f0a742;
+  --color-on-state: #102d40;
 
-  /* Shadows are cast in deep navy rather than black. Black on a white-blue
-     ground reads as grey dirt; the ground's own hue, darkened, reads as depth. */
-  --color-shadow: #0b2545;
+  /* Shadows on a dark ground are cast in black, not in the ground's own hue:
+     a navy shadow on a navy page is invisible, and depth here comes from the
+     ground going darker rather than bluer. */
+  --color-shadow: #000000;
 
   /*
    * RADIUS, as three values rather than a dozen. Unchanged by the swap: the
@@ -1542,7 +1571,47 @@ body:has(.social-theme) {
      a variable its own descendant declares. Kept in step with
      --color-ink-950 by hand — the one place in this file where the same
      colour is written twice, and the reason it carries this note. */
-  background-color: #eaf1fd;
+  background-color: #102d40;
+}
+
+/*
+ * ─── 12.12.2026 · הרקע המדורג, מהרפרנס המחייב ───────────────────
+ *
+ *   "צד שמאל בגוון סגול־אפור כהה ומעושן · צד ימין בגוון כחול עמוק ·
+   *    החלק התחתון בגוון טורקיז כהה · מעברים חלקים ועדינים."
+ *
+ * Three of his colours, each where he put it. FIXED and on <body> rather than
+ * on the shell, so it does not scroll away and does not repeat per screen: the
+ * same ground is under every page of the app, which is what "אחיד בכל
+ * המסכים" asks for.
+ *
+ * RADIAL AND WIDE, not a three-stop linear. A linear ramp across a phone puts
+ * a visible seam where two of three stops meet; pools that reach past the
+ * edges give the soft transitions he asked for and keep the centre on his
+ * #102D40, which is the ground every contrast ratio above was measured
+ * against. Each pool is his own hex at 55-70% strength over that ground, so
+ * nothing anywhere becomes a colour he did not name.
+ *
+ * The darkest point of the blend is #102D40 itself and the lightest is barely
+ * off it — "אין להשתמש ברקע שחור מוחלט" and "אין להשתמש בסגול
+ * בולט או באפקטים מוגזמים", both of which this stays inside by
+ * construction rather than by taste.
+ *
+ * RTL: the pools are placed with `left`/`right` in VIEWPORT terms, which do
+ * not flip with direction — the smoky violet stays on the physical left of
+ * the screen, where the reference photograph has it, in both languages.
+ */
+body:has(.social-theme)::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(120% 95% at 0% 18%, rgba(48, 45, 64, 0.7) 0%, rgba(48, 45, 64, 0) 62%),
+    radial-gradient(115% 90% at 100% 8%, rgba(25, 45, 73, 0.75) 0%, rgba(25, 45, 73, 0) 60%),
+    radial-gradient(130% 70% at 50% 100%, rgba(7, 61, 72, 0.65) 0%, rgba(7, 61, 72, 0) 58%);
+  background-color: #102d40;
 }
 
 /*

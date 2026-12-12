@@ -43,10 +43,28 @@ const is = (c: unknown, msg: string) => {
 };
 
 /** The app's own tokens, as a browser prints them. */
-const GREEN = 'rgb(6, 118, 71)'; // --color-success-400
-const BRAND = 'rgb(21, 80, 196)'; // --color-brand-400
-const RED = 'rgb(180, 35, 24)'; // --color-error-400
-const INK = 'rgb(13, 26, 45)'; // --color-mist-100
+/*
+ * ─── 12.12.2026 · הצבעים נקראים מהטוקנים, לא מועתקים לכאן ──────
+ *
+ * These were four rgb() literals with the token name in a comment beside
+ * them — a copy that is correct until the day the theme is repainted, and
+ * then silently describes a colour the product no longer uses. The owner's
+ * dark reference was that day. The claim the file makes is about WHICH TOKEN
+ * each figure wears, never about a particular hex, so it reads the tokens.
+ */
+function socialToken(name: string): string {
+  const css = readFileSync('src/app/globals.css', 'utf8');
+  const open = css.indexOf('.social-theme {');
+  const block = css.slice(open, open + css.slice(open).indexOf('\n}'));
+  const m = new RegExp(`--color-${name}:\\s*#([0-9a-f]{6})`, 'i').exec(block);
+  if (!m) throw new Error(`token --color-${name} not found in .social-theme`);
+  const n = parseInt(m[1], 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+const GREEN = socialToken('success-400');
+const BRAND = socialToken('brand-400');
+const RED = socialToken('error-400');
+const INK = socialToken('mist-100');
 
 function builtCss(): string | null {
   try {
@@ -156,7 +174,27 @@ async function main(): Promise<void> {
         const at = `${width}px/${id}`;
         /* ── 1. ONE PANEL ─────────────────────────────────────────────── */
         is(parseFloat(c.border) > 0 && parseFloat(c.border) <= 1.5, `${at}: the panel carries one thin border (${c.border})`);
-        eq(c.background, 'rgb(255, 255, 255)', `${at}: on the app's own white`);
+        /*
+         * ─── 12.12.2026 · Dark Mode — הכרטיס הוא הטוקן, לא לבן ───────────
+         *
+         * The claim is unchanged — a card is ONE ground, the theme's own, and not
+         * whatever a component felt like painting. It used to be spelled
+         * "white" because the theme's card WAS white; the owner's dark
+         * reference makes it #142833, and a test that names a hex rather than
+         * the token is a test that has to be rewritten on every repaint.
+         * It reads the token now, so the next one costs nothing.
+         */
+        const cardToken = (() => {
+          const css = readFileSync('src/app/globals.css', 'utf8');
+          const block = css.slice(css.indexOf('.social-theme {'));
+          const m = /--color-ink-850:\s*(#[0-9a-f]{6})/i.exec(block.slice(0, block.indexOf('\n}')));
+          return m ? m[1].toLowerCase() : null;
+        })();
+        const asRgb = (h) => {
+          const n = parseInt(h.slice(1), 16);
+          return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+        };
+        eq(c.background, asRgb(cardToken ?? '#000000'), `${at}: on the app's own card ground (${cardToken})`);
         is(parseFloat(c.radius) >= 12, `${at}: with the product's card radius (${c.radius})`);
         for (const col of c.cols) {
           eq(col.border, '0px 0px', `${at}: a column has NO border of its own — that is what "not four cards" means`);

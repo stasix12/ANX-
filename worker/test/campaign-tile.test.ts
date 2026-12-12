@@ -18,6 +18,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+
+/** --color-brand-300 of .social-theme, as the browser reports it. */
+function socialRing(): string {
+  const css = readFileSync('src/app/globals.css', 'utf8');
+  const open = css.indexOf('.social-theme {');
+  const block = css.slice(open, open + css.slice(open).indexOf('\n}'));
+  const m = /--color-brand-300:\s*#([0-9a-f]{6})/i.exec(block);
+  if (!m) throw new Error('--color-brand-300 not found in .social-theme');
+  const n = parseInt(m[1], 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
 let checks = 0;
 const is = (cond: unknown, what: string) => {
   checks += 1;
@@ -516,9 +528,13 @@ async function main(): Promise<void> {
        * theme is #2563eb; it is asserted as the rendered rgb so a rule that
        * types a blue of its own fails too.
        */
+      /* ── 12.12.2026 · המסגרת היא הטוקן ── the claim is "one blue, the
+         theme's own, on every tile", and it was written as the hex that token
+         happened to hold. The owner's dark reference moved it; the claim did
+         not. Reading the token keeps the test about the rule. */
       eq(
         Array.from(new Set(seen.rings)),
-        ['rgb(37, 99, 235)'],
+        [socialRing()],
         `${w}: every tile carries the same blue frame — got ${Array.from(new Set(seen.rings)).join(' | ')}`,
       );
       /* One fixture carries a real mp4 and one a real image — see coverFor()

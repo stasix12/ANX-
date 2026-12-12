@@ -201,7 +201,28 @@ async function main(): Promise<void> {
     eq(read.title, 'לוח בקרה', `${at}: the bar prints the screen's name where the greeting was`);
     eq(read.pill, 'המערכת פעילה', `${at}: and the system state under it, as the reference draws it`);
     is(read.rules === 3, `${at}: three hairlines separate the four groups — found ${read.rules}`);
-    is(read.cardBg === 'rgb(255, 255, 255)' || read.cardBg.startsWith('rgb(255, 255, 255'), `${at}: the card is white — got ${read.cardBg}`);
+    /*
+     * ─── 12.12.2026 · Dark Mode — הכרטיס הוא הטוקן, לא לבן ───────────
+     *
+     * The claim is unchanged — a card is ONE ground, the theme's own, and not
+     * whatever a component felt like painting. It used to be spelled
+     * "white" because the theme's card WAS white; the owner's dark
+     * reference makes it #142833, and a test that names a hex rather than
+     * the token is a test that has to be rewritten on every repaint.
+     * It reads the token now, so the next one costs nothing.
+     */
+    const cardToken = (() => {
+      const css = readFileSync('src/app/globals.css', 'utf8');
+      const block = css.slice(css.indexOf('.social-theme {'));
+      const m = /--color-ink-850:\s*(#[0-9a-f]{6})/i.exec(block.slice(0, block.indexOf('\n}')));
+      return m ? m[1].toLowerCase() : null;
+    })();
+    const asRgb = (h) => {
+      const n = parseInt(h.slice(1), 16);
+      return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+    };
+    is(cardToken !== null, 'the card ground is read from the theme');
+    is(read.cardBg === asRgb(cardToken ?? '#000000'), `${at}: the card carries the theme's card ground (${cardToken}) — got ${read.cardBg}`);
     is(read.headerBg !== read.cardBg, `${at}: and the strip behind it is the page, not a second white bar`);
     is(parseFloat(read.cardRadius) >= 14, `${at}: the card is a rounded card, not a square bar — radius ${read.cardRadius}`);
 

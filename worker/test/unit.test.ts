@@ -3114,12 +3114,22 @@ const scenario: { step: string; line: string }[] = [];
    */
   pin('dashboard names the rows after midnight', dash, 'summary.automaticWaiting - data.waitingToday} אחרי חצות');
   /*
-   * AND THE RESET CHIP DOES NOT BORROW THE TILE'S WORD FOR TODAY.
-   * cancelAllScheduled() matches on status with no date bound, so beside a
-   * "להיום" tile a chip reading "אפס" promises to clear today and in fact
-   * cancels every planned publication in every campaign, for every future day.
+   * ─── 12.12.2026 · ועכשיו השבב אכן של היום ──────────────────
+   *
+   *   "למה למחוק 304 שיש רק 97 בתור?"
+   *   "שאפס הכל יהיה רק ליום פרסום הנוכחי."
+   *
+   * The rule here has not changed, it has been met the other way round: the
+   * chip must not promise a scope it does not have. It used to say "הכל"
+   * because it cleared everything; now it is bounded to today and says so, and
+   * the number it carries is the one the tile beside it shows. The full clear
+   * lives on the panic button at the foot of the screen, whose own dialog
+   * states that it reaches the days ahead.
    */
-  pin('the reset chip says it is not today-scoped', dash, "label: 'אפס הכל'");
+  pin('the reset chip is today-scoped and says so', dash, "label: 'אפס את היום'");
+  pin('and carries the tile\u2019s own number', dash, 'action: data.waitingToday');
+  pin('and the write is told the scope', dash, 'discardQueue(false, true)');
+  pin('while the panic button still clears everything', dash, 'discardQueue(true)');
   /*
    * ─── 12.12.2026 · והאיפוס שוכח גם את התוכנית ───────────────
    *

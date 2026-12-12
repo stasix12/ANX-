@@ -5873,7 +5873,24 @@ export async function markManualPublished(id: string, permalink: string): Promis
   await cycleTick(db(), true);
 }
 
-export async function cancelAllScheduled(): Promise<number> {
+export async function cancelAllScheduled(opts: { onlyToday?: boolean } = {}): Promise<number> {
+  /*
+   * ─── 12.12.2026 · "שאפס הכל יהיה רק ליום פרסום הנוכחי" ──────
+   *
+   * The chip sits beside a tile that says היום and used to cancel every
+   * waiting row in every campaign for every future day — 304 against a tile
+   * reading 97, which is the question the owner asked. Now the chip passes
+   * `onlyToday` and the panic button at the foot of the screen does not, so
+   * clearing the future is still possible and is no longer something that can
+   * happen by pressing the wrong word.
+   *
+   * UP TO THE END OF TODAY, not "between midnight and midnight". A row whose
+   * hour has passed and which has not gone out is the queue of right now, not
+   * a future plan, and a person emptying "today" means it. So the bound is one
+   * end only: everything before tomorrow begins, in Asia/Jerusalem.
+   */
+  const until = opts.onlyToday ? zonedToUtc(addDaysISO(zonedDateISO(new Date()), 1), '00:00').toISOString() : null;
+  const inDay = <T extends { lt: (col: string, v: string) => T }>(q: T): T => (until ? q.lt('scheduled_at', until) : q);
   /*
    * ─── 12.12.2026 · והאיפוס חייב לשכוח גם את התוכנית ──────────
    *
@@ -5916,11 +5933,13 @@ export async function cancelAllScheduled(): Promise<number> {
    * the round again; it does not re-publish what already went out.
    */
   const waiting = unwrap<{ schedule_id: string | null }[]>(
-    await db()
-      .from('social_queue')
-      .select('schedule_id')
-      .neq('step', MAYBE_LIVE_STEP)
-      .in('status', CANCELLABLE),
+    await inDay(
+      db()
+        .from('social_queue')
+        .select('schedule_id')
+        .neq('step', MAYBE_LIVE_STEP)
+        .in('status', CANCELLABLE),
+    ),
   );
   const schedules = [...new Set(waiting.map((r) => r.schedule_id).filter((id): id is string => Boolean(id)))];
   if (schedules.length) {
@@ -5928,12 +5947,13 @@ export async function cancelAllScheduled(): Promise<number> {
   }
 
   const rows = unwrap<{ id: string }[]>(
-    await db()
-      .from('social_queue')
-      .update({ status: 'skipped', step: '', skip_reason: 'בוטל — עצירת כל התורים' })
-      .neq('step', MAYBE_LIVE_STEP)
-      .in('status', CANCELLABLE)
-      .select('id'),
+    await inDay(
+      db()
+        .from('social_queue')
+        .update({ status: 'skipped', step: '', skip_reason: 'בוטל — עצירת כל התורים' })
+        .neq('step', MAYBE_LIVE_STEP)
+        .in('status', CANCELLABLE),
+    ).select('id'),
   );
   return rows.length;
 }

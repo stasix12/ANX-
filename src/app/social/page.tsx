@@ -734,9 +734,11 @@ export default function SocialDashboard() {
    * The count in the question is the real one, because "delete everything
    * waiting" means nothing without knowing how much that is.
    */
-  async function discardQueue(alsoPause: boolean) {
+  async function discardQueue(alsoPause: boolean, onlyToday = false) {
+    /* המספר בשאלה הוא המספר שהכתיבה תספק — גם כשההיקף השתנה. */
+    const count = onlyToday ? (data?.waitingToday ?? 0) : pending;
     const ok = await confirm.ask({
-      title: pending ? `למחוק ${counted(pending, 'פרסום אחד', 'פרסומים')} מהתור?` : 'למחוק את התור?',
+      title: count ? `למחוק ${counted(count, 'פרסום אחד', 'פרסומים')} מהתור?` : 'למחוק את התור?',
       /*
        * ─── 12.12.2026 · מה שהחלון לא אמר, ועלה לבעלים ביום עבודה ───
        *
@@ -761,7 +763,9 @@ export default function SocialDashboard() {
          concatenation that opens with an interpolation reads to the Russian
          scanner as a single §-sentence the length of the whole dialog. */
       body: [
-        'הפרסומים שממתינים — בכל סבבי הפרסום, וגם לימים הבאים — יבוטלו ולא יצאו.',
+        onlyToday
+          ? 'הפרסומים שממתינים להיום — בכל סבבי הפרסום — יבוטלו ולא יצאו. מה שמתוזמן לימים הבאים לא ייגע.'
+          : 'הפרסומים שממתינים — בכל סבבי הפרסום, וגם לימים הבאים — יבוטלו ולא יצאו.',
         /*
          * ─── 12.12.2026 · שני מספרים על אותו מסך ──────────────────
          *
@@ -778,7 +782,7 @@ export default function SocialDashboard() {
          * third derived figure in a dialog is one more thing to disagree with
          * them later.
          */
-        'המספר כולל גם פרסומים שמתוזמנים לימים הבאים, ולכן הוא גדול ממספר הממתינים להיום.',
+        ...(onlyToday ? [] : ['המספר כולל גם פרסומים שמתוזמנים לימים הבאים, ולכן הוא גדול ממספר הממתינים להיום.']),
         ...(alsoPause ? ['המערכת גם תושהה.'] : []),
         'זה ביטול ולא השהיה: סבב שהתור שלו בוטל יירשם "הסבב הושלם", והקבוצות שבוטלו לא ימשיכו מאיפה שעצרו — הן יקבלו פרסום רק כשייפתח הסבב הבא.',
         'לעצירה זמנית בלי לאבד את התור יש "השהה פרסום" — הכל ממשיך מאותו מקום כשמפעילים אותה מחדש.',
@@ -793,7 +797,7 @@ export default function SocialDashboard() {
     setBusy(alsoPause ? 'stop' : 'discard');
     try {
       if (alsoPause) await setPaused(true);
-      const n = await cancelAllScheduled();
+      const n = await cancelAllScheduled({ onlyToday });
       toast(n ? counted(n, 'פרסום אחד בוטל.', 'פרסומים בוטלו.') : 'לא היו פרסומים בתור.', 'info');
       await load();
     } catch (err) {
@@ -2125,19 +2129,26 @@ export default function SocialDashboard() {
                     : data.counts.paused
                       ? '/social/history?status=paused'
                       : '/social/history?status=scheduled',
-                  /* THE RESET LIVES ON THE NUMBER IT RESETS. "אפס הכל", not
-                     "אפס": cancelAllScheduled() matches on status with no date
-                     bound at all, so beside a column that says "להיום" a chip
-                     reading "אפס" would promise to clear today and in fact
-                     cancel every planned publication in every campaign. Same
-                     confirmation and same write as the one at the foot of the
-                     screen — one implementation. */
-                  action: pending
+                  /*
+                   * ─── 12.12.2026 · השבב הוא של היום, כמו המספר שלידו ──
+                   *
+                   *   "למה למחוק 304 שיש רק 97 בתור?"
+                   *   "שאפס הכל יהיה רק ליום פרסום הנוכחי."
+                   *
+                   * It used to be the whole queue, for every future day, under
+                   * a chip that sits on a tile saying היום — and the only place
+                   * that said so was a `title` attribute, which a phone never
+                   * shows. The scope now matches the number beside it, and the
+                   * full clear stayed on the panic button at the foot of the
+                   * screen, where its own dialog spells out that it reaches
+                   * the days ahead.
+                   */
+                  action: data.waitingToday
                     ? {
-                        label: 'אפס הכל',
-                        title: `אפס את כל התור, לא רק היום (${pending})`,
+                        label: 'אפס את היום',
+                        title: `אפס את הפרסומים שממתינים להיום (${data.waitingToday})`,
                         busy: busy === 'discard',
-                        onClick: () => void discardQueue(false),
+                        onClick: () => void discardQueue(false, true),
                       }
                     : undefined,
                 },

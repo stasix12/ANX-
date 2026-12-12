@@ -1502,16 +1502,23 @@
      every indicator — progress fills, dots, the active-nav pill, focus rings,
      the lit toggle — where 3:1 applies and it measures 5.33 on a card.
      THE TWO ARE NOT THE SAME VALUE, and the first draft of this block made
-     them so. brand-300 also TINTS: the dashboard strip is 20% of it over the
-     card, and a word painted in the same blue as a tint of itself measured
-     3.82 there. brand-400 is that blue lifted toward white until it reads on
-     its own tint (4.51) — which is the lightness difference the light theme
-     got for free by having one blue dark and one bright. mist-500 and
-     error-400 below carry the same correction, for the same ground.
+     them so. brand-300 also TINTS, in TWO depths: the dashboard strip is 20%
+     of it over the card, and the schedule panel is 10% of it over the card
+     with its summary strip another 20% over THAT — #1A405A and #1D4969. A
+     word painted in the same blue as a tint of itself measured 3.82 on the
+     first. brand-400 is that blue lifted toward white until it reads on the
+     LIGHTER of the two grounds, which is the panel's strip: 4.55 there, 5.22
+     on the dashboard's, 7.27 on a card, 6.65 on a sheet. The first lift
+     stopped at #52ADF7, which cleared the dashboard at 4.51 and left the
+     schedule panel at 3.93 — caught by campaign-schedule.test.ts, which
+     composites both grounds rather than measuring declared pairs. That is
+     the lightness difference the light theme got for free by having one blue
+     dark and one bright. mist-500 and error-400 below carry the same
+     correction, for the same ground.
      600 and 700 are his button blue darkened, for pressed and for the deep
      end of a gradient. */
   --color-brand-300: #349ef5;
-  --color-brand-400: #52adf7;
+  --color-brand-400: #6ebaf8;
   --color-brand-500: #0758d8;
   --color-brand-600: #0a49ae;
   --color-brand-700: #073a8a;

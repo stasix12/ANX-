@@ -705,9 +705,24 @@ const ref: CampaignSchedule = { enabled: true, days: [0, 1, 2, 3, 4], start: '08
   const over = (fg: [number, number, number], alpha: number, bg: [number, number, number]) =>
     fg.map((v, i) => Math.round(v * alpha + bg[i] * (1 - alpha))) as [number, number, number];
 
-  const white: [number, number, number] = [255, 255, 255];
+  /*
+   * ─── 12.12.2026 · הקרקע היא הכרטיס של הערכה, לא "לבן" ────────
+   *
+   * These were composited over a literal [255, 255, 255]. That was true while
+   * the app had one palette and its card WAS white; it made this whole block
+   * measure the light mode about a product rendering the dark one, and the
+   * numbers it printed were about a screen nobody was looking at.
+   *
+   * The card is ink-850 and the boxes inside the panel are ink-900, in both
+   * modes, so those are what the composites stand on now. The ratios move
+   * with the theme, which is the point of reading tokens at all — and the
+   * first run after this change found a real one: "סיכום תזמון" at 3.93
+   * on the dark panel's summary strip, which is why brand-400 is #6EBAF8.
+   */
+  const card = token('ink-850');
+  const box = token('ink-900');
   /* The two grounds the panel paints, exactly as the classes composite them. */
-  const panel = over(token('brand-300'), 0.1, white);
+  const panel = over(token('brand-300'), 0.1, card);
   const strip = over(token('brand-300'), 0.2, panel);
 
   const AA = 4.5;   // body text
@@ -716,12 +731,12 @@ const ref: CampaignSchedule = { enabled: true, days: [0, 1, 2, 3, 4], start: '08
   const pairs: [string, number, number][] = [
     ['"תזמון פרסום" on the panel', ratio(token('mist-100'), panel), AA],
     ['the header subtitle and the field labels on the panel', ratio(token('mist-300'), panel), AA],
-    ['an unchosen day\u2019s letter on its white chip', ratio(token('mist-300'), white), AA],
+    ['an unchosen day\u2019s letter on its chip', ratio(token('mist-300'), box), AA],
     ['a chosen day\u2019s letter at the LIGHT end of its gradient', ratio(token('on-brand'), token('brand-500')), AA],
     ['a chosen day\u2019s letter at the dark end', ratio(token('on-brand'), token('brand-600')), AA],
     ['"סיכום תזמון" on its strip', ratio(token('brand-400'), strip), AA],
-    ['"לא נבחר אף יום" on its white strip', ratio(token('warning-400'), white), AA],
-    ['the value inside a time field', ratio(token('mist-100'), white), AA],
+    ['"לא נבחר אף יום" on its strip', ratio(token('warning-400'), box), AA],
+    ['the value inside a time field', ratio(token('mist-100'), box), AA],
     ['an unchosen chip\u2019s own edge against the panel', ratio(token('ink-600'), panel), UI],
     ['a time field\u2019s edge against the panel', ratio(token('ink-600'), panel), UI],
   ];

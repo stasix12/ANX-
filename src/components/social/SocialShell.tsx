@@ -561,6 +561,29 @@ export function SocialShell({
   const { session, loading } = useAdminSession();
   const router = useRouter();
   const pathname = usePathname();
+  /*
+   * ─── 12.12.2026 · כל מסך נפתח מלמעלה ────────────────────────
+   *
+   *   "תסדר ככה שגם המסכים האלה יפתח למעלה."
+   *
+   * The stylesheet now lets the router's own scroll be instant, which is the
+   * cause removed. This is the guarantee on top of it: whatever the router
+   * decides, a change of screen starts at the top.
+   *
+   * It is needed because the router does NOT always decide to scroll. A route
+   * whose content arrives after the navigation — anything behind a Suspense
+   * boundary, which is how the post editor reads its query string — is zero
+   * pixels tall at the moment the decision is made, so the router sees the
+   * top of the new segment already on screen and leaves the scroll alone.
+   *
+   * KEYED ON THE PATHNAME AND NOTHING ELSE. It fires once per screen change
+   * and never on a re-render, so opening a sheet, loading more rows or typing
+   * cannot throw somebody back to the top of a list they had scrolled.
+   */
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname]);
+
   const [leaving, setLeaving] = useState(false);
   const confirm = useConfirm();
 

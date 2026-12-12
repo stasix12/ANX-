@@ -171,6 +171,32 @@
     scroll-padding-top: 5.5rem;
   }
 
+  /*
+   * ─── 12.12.2026 · והאפליקציה לא ───────────────────────────────
+   *
+   *   "עכשיו שאני עובר בין מסך קמפיינים, למסך ראשי או למסך הקבוצות
+   *    הוא גולל לי את המסך עד למטה."
+   *
+   * `smooth` above turns EVERY programmatic scroll into an animation, the
+   * router's scroll-to-top on navigation included — measured in a real
+   * browser, one frame after a scroll from y=2000 the page was still at 1998.
+   * A screen change that takes hundreds of milliseconds to reach the top is a
+   * screen change a thumb cancels half way, so the app kept opening wherever
+   * the previous screen had been left. The post editor hit this first and
+   * worked around it with behavior: 'instant'; this is the same bug, and it
+   * was never the editor's alone.
+   *
+   * SCOPED TO THE APP, which is the point. The storefront keeps its smooth
+   * anchors — "אין לשנות רכיבים משותפים שעלולים להשפיע על מסכים
+   * אחרים" — and nothing in /social loses anything, because every
+   * deliberate smooth scroll in it (the targets card, the groups results,
+   * the swiper) passes `behavior: 'smooth'` on the call, which wins over
+   * this.
+   */
+  html:has(.social-theme) {
+    scroll-behavior: auto;
+  }
+
   body {
     /* The ambient layer below paints the ground; this is the fallback under it. */
     background-color: var(--color-ink-950);

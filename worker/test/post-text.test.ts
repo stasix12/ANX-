@@ -142,6 +142,35 @@ const fn = client.slice(client.indexOf('export async function refreshQueuedText'
     is(offenders === '', `a scroll uses the legacy two-argument form, which cannot escape scroll-behavior: smooth:\n  ${offenders}`);
     is(/behavior: 'instant'/.test(editor), 'the editor scrolls to the top instantly, not on the CSS\'s smooth animation');
     is(/\}, \[loading\]\);/.test(editor), 'and it does it on the commit that makes the page tall, not on mount');
+
+    /*
+     * AND THE SAME THING ONE LEVEL UP, because it was never the editor's bug
+     * alone: "עכשיו שאני עובר בין מסך קמפיינים, למסך ראשי או למסך
+     * הקבוצות הוא גולל לי את המסך עד למטה". The router's own
+     * scroll-to-top is a programmatic scroll like any other, so under the
+     * stylesheet's `smooth` it animated and got cancelled. Two halves:
+     * /social opts out of the animation, and the shell guarantees the top on
+     * every change of screen whatever the router decides.
+     *
+     * Measured against the built stylesheet: a router-style scroll from
+     * y=2000 is still at 1998 one frame later on a storefront page, and at 0
+     * on a page inside .social-theme.
+     */
+    const css = readFileSync('src/app/globals.css', 'utf8');
+    const optOut = css.indexOf('html:has(.social-theme) {');
+    is(optOut > -1, 'the app must opt out of the stylesheet\'s smooth scrolling');
+    is(
+      /scroll-behavior:\s*auto/.test(css.slice(optOut, css.indexOf('}', optOut))),
+      'and it opts out with scroll-behavior: auto, or every navigation animates and a thumb cancels it',
+    );
+    is(/scroll-behavior:\s*smooth/.test(css), 'the storefront keeps its own smooth anchors — this is scoped, not a global removal');
+    const shell = readFileSync('src/components/social/SocialShell.tsx', 'utf8');
+    const at = shell.indexOf("window.scrollTo({ top: 0, left: 0, behavior: 'instant' });");
+    is(at > -1, 'the shell must take every screen to the top, instantly');
+    is(
+      /\}, \[pathname\]\);/.test(shell.slice(at, at + 200)),
+      'and keyed on the pathname alone — on any other dependency it would throw somebody back to the top of a list they had scrolled',
+    );
   }
   const save = code(editor.slice(editor.indexOf('async function onSave()'), editor.indexOf('async function onSchedule()')));
   is(save.length > 300, 'onSave is found');

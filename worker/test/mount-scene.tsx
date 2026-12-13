@@ -86,7 +86,26 @@ function Harness() {
   const pic = (fill: string) =>
     `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="${fill}"/></svg>`)}`;
   const queue: FlowRow[] = rows ?? [
-    { id: 'r-done', name: 'באר שבע והסביבה', state: 'done', at: '20:15', image: pic('#2f7d32') },
+    /*
+     * THE FINISHED ROW CARRIES ITS POST'S ADDRESS — 13.12.2026.
+     *
+     *   "ובתור פרסומים של הקבוצה שכבר התפרסם שאני לוחץ שיביא אותי לפוסט
+     *    שפירסם בפייסבוק"
+     *
+     * Without a `link` on at least one row the href assertion below passes
+     * under both the old behaviour and the new one, which is the fixture
+     * trap this file has been caught by before. The two rows beneath it
+     * deliberately have none: a live row and a queued row have not been
+     * posted, so they must still lead to the history.
+     */
+    {
+      id: 'r-done',
+      name: 'באר שבע והסביבה',
+      state: 'done',
+      at: '20:15',
+      image: pic('#2f7d32'),
+      link: 'https://www.facebook.com/groups/123456789/posts/987654321/',
+    },
     ...(live ? ([{ id: 'r-live', name: 'קבוצת באר שבע', state: 'live', note: 'מפרסם עכשיו', image: pic('#1557d6') }] as FlowRow[]) : []),
     { id: 'r-next', name: 'לוח באר שבע', state: 'next' },
   ];

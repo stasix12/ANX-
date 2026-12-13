@@ -3425,10 +3425,28 @@ const QUEUE_SELECT_LITE =
  * the cap looked expensive. It was expensive because of what each row
  * weighed, not because of how many there were.
  */
+/*
+ * ─── 13.12.2026 · AND THE ADDRESS OF THE POST ITSELF ──────────────────────
+ *
+ *   "ובתור פרסומים של הקבוצה שכבר התפרסם שאני לוחץ שיביא אותי לפוסט שפירסם
+ *    בפייסבוק"
+ *
+ * `permalink` is the one column that answers that, and it is a short URL —
+ * roughly 60 bytes on a row this select was deliberately keeping light. The
+ * paragraph above is about `*` dragging rendered_text, every error and the
+ * joined post's whole media array behind it; one varchar is not that, and
+ * without it the dashboard's finished rows can only ever lead back to a list
+ * of themselves.
+ *
+ * It is null on a row that failed, on one that was skipped, and on a
+ * publication old enough to predate the column — so every reader of it has to
+ * have a fallback, and LiveFlow's is the history screen these rows already
+ * opened.
+ */
 const TIMELINE_SELECT =
-  'id, status, scheduled_at, published_at, updated_at, skip_reason, target:social_targets(id,name,channel,image_url)';
+  'id, status, scheduled_at, published_at, updated_at, skip_reason, permalink, target:social_targets(id,name,channel,image_url)';
 
-export type TimelineRow = Pick<QueueRow, 'id' | 'status' | 'scheduled_at' | 'published_at' | 'updated_at' | 'skip_reason' | 'target'>;
+export type TimelineRow = Pick<QueueRow, 'id' | 'status' | 'scheduled_at' | 'published_at' | 'updated_at' | 'skip_reason' | 'permalink' | 'target'>;
 
 /**
  * Today's finished publications, for the dashboard's rail.

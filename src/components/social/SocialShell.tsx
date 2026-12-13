@@ -77,10 +77,29 @@ const nav = [
 ];
 
 /**
- * Four tabs plus "עוד". Five is where a thumb still lands accurately on a
- * phone; the rest of the product is one tap deeper rather than crammed in.
+ * ─── FIVE TABS, AND THE FIFTH IS היסטוריה ─────────────────────────────────
+ *
+ *   "את ההיסטוריה של הפרסומים ואת הפעילות האחרונה אני רוצה להעביר לסרגל
+ *    התחתון תחת השם ״היסטוריה״" — 13.12.2026.
+ *
+ * The history was reachable on a phone from two links inside the dashboard
+ * and from nowhere else, and the activity log from one card and the bell. In
+ * the same breath he asked for the card to go, so without this line the log
+ * would have been left behind the bell alone. Both now live on one screen —
+ * /social/history carries them as two views — and that screen is a tab.
+ *
+ * FIVE, NOT FOUR, AND IT IS A REAL CEILING RATHER THAN A PREFERENCE. At
+ * 390px — the narrowest phone this product is built for — five tabs are 78px
+ * each, which still holds the 56px pill and a label; six would be 65px and
+ * "גילוי קבוצות" is already wider than that. This is the last one that fits,
+ * and nav-more.test.ts pins the list so a sixth cannot arrive quietly.
+ *
+ * ORDER IS THE nav ARRAY'S, NOT THIS LIST'S — the bar filters `nav` rather
+ * than mapping this — so ראשי, קמפיינים and קבוצות keep the places a thumb
+ * has learned ("אין להזיז כפתורים") and היסטוריה lands between קבוצות and
+ * ספרייה.
  */
-const MOBILE_TABS = ['/social', '/social/campaigns', '/social/groups', '/social/library'];
+const MOBILE_TABS = ['/social', '/social/campaigns', '/social/groups', '/social/history', '/social/library'];
 
 /** The Facebook account the computer publishes as: name and picture. */
 type FbAccount = { name: string; avatar: string };

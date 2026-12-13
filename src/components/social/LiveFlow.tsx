@@ -282,6 +282,25 @@ export type FlowRow = {
   at?: string | null;
   /** For the live one: the stage, in the worker's words. */
   note?: string | null;
+  /**
+   * WHERE THE ROW LEADS — THE POST ON FACEBOOK, WHEN THERE IS ONE.
+   *
+   *   "ובתור פרסומים של הקבוצה שכבר התפרסם שאני לוחץ שיביא אותי לפוסט שפירסם
+   *    בפייסבוק" — 13.12.2026.
+   *
+   * Every row in this list opened /social/history, which for a FINISHED one
+   * is a list containing the row he just pressed: the one screen that cannot
+   * tell him anything he was not already looking at. A published row has an
+   * address — `social_queue.permalink`, written by the worker at the moment
+   * Facebook accepted the post — and that is the thing he is reaching for.
+   *
+   * Only `done` rows ever carry one, because only they have one: a queued row
+   * has not been posted, a failed one never was, a skipped one was not
+   * attempted. All of those keep the history link, which is where their
+   * reason is written. So does a published row whose permalink is null —
+   * failed capture, or a publication older than the column.
+   */
+  link?: string | null;
 };
 
 const TONE: Record<SceneMode, { line: string; tone: 'good' | 'warn' | 'bad' | 'mute' }> = {
@@ -647,7 +666,18 @@ export function LiveFlow({
               const firstNext = rows.findIndex((o) => o.state === 'next');
               return (
               <li key={r.id} data-row={r.state} ref={i === anchorAt ? anchorRef : undefined}>
-                <a className="anxf-row" href="/social/history">
+                {/* THE POST ITSELF when the row has been published and we hold
+                    its address, the history otherwise — see FlowRow.link. A
+                    facebook.com URL opens in its own tab: this screen is a
+                    live board that refreshes itself, and navigating the app
+                    away from it to read a post is a round trip back through
+                    every dashboard read. `noreferrer` with it, which is also
+                    what the screenshot action on the history screen uses. */}
+                <a
+                  className="anxf-row"
+                  href={r.link ?? '/social/history'}
+                  {...(r.link ? { target: '_blank', rel: 'noopener noreferrer', 'data-ext': 'post' } : {})}
+                >
                 {/* The group's picture where the mark was — same box, same
                     place, and the mark stays for a group with no picture. */}
                 <GroupPic src={r.image} />

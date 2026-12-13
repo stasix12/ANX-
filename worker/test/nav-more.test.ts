@@ -31,12 +31,24 @@ is(!shell.includes('<MenuIcon'), 'the hamburger icon is not rendered anywhere in
 is(!/moreOpen/.test(shell), 'and the state that opened it is gone, so no stale branch can hold a half-deleted menu');
 is(!/moreActive/.test(shell.replace(/NO moreActive ANY MORE[\s\S]*?\*\//, '')), 'as is the active-state helper that existed only for that tab');
 is(!/<Sheet /.test(shell), 'the overflow sheet itself is gone');
-/* The bar is four tabs, and it is the SAME four the list has always named —
-   a bar that quietly lost a real tab would also pass the checks above. */
+/*
+ * THE BAR IS FIVE TABS, NAMED — a bar that quietly lost a real tab, or grew
+ * a sixth, would also pass every check above.
+ *
+ * ─── 13.12.2026 · היסטוריה JOINED THEM ────────────────────────────────────
+ *
+ *   "את ההיסטוריה של הפרסומים ואת הפעילות האחרונה אני רוצה להעביר לסרגל
+ *    התחתון תחת השם ״היסטוריה״"
+ *
+ * The four that were here keep their order and their places — this is an
+ * insertion, not a rearrangement, and "אין להזיז כפתורים" is about the
+ * arrangement. The exact-string compare is what enforces that: a version
+ * that moved ספרייה to make room would fail here rather than ship.
+ */
 eq(
   (shell.match(/const MOBILE_TABS = \[[^\]]+\]/) ?? [''])[0],
-  "const MOBILE_TABS = ['/social', '/social/campaigns', '/social/groups', '/social/library']",
-  'the four tabs that remain are exactly the four that were always tabs',
+  "const MOBILE_TABS = ['/social', '/social/campaigns', '/social/groups', '/social/history', '/social/library']",
+  'the bar is those five tabs, in that order',
 );
 /* The label is translated now (`aria-label={t('ניווט ראשי')}`), so this
    locator matches the sentence itself rather than one spelling of the
@@ -118,8 +130,45 @@ for (const [route, file, what] of [
 ] as const) {
   is(read(file).includes(`href="${route}"`), `${route}: ${what}`);
 }
-is(read('src/app/social/page.tsx').includes('href="/social/activity"'), 'and the dashboard has its own activity card');
-is(read('src/components/social/LiveFlow.tsx').includes('href="/social/history"'), 'as does the live flow');
+is(read('src/components/social/LiveFlow.tsx').includes("'/social/history'"), 'and the live flow leads into the history');
+
+/*
+ * ─── 13.12.2026 · THE DASHBOARD'S ACTIVITY CARD IS GONE, AND THE LOG IS NOT ─
+ *
+ *   "פעילות אחרונה למחוק מהמסך הראשי"
+ *
+ * A pin here used to read `page.tsx includes href="/social/activity"` — "the
+ * dashboard has its own activity card" — and it was the only thing standing
+ * between that card and the log becoming unreachable from the dashboard. He
+ * asked for the card to go, so the obligation it carried has to land
+ * somewhere real rather than simply be deleted with it.
+ *
+ * IT LANDS IN TWO PLACES, AND BOTH ARE PINNED. The log is a view of the
+ * history screen, which is a tab on the bar (pinned above, by exact string);
+ * and the bell still opens /social/activity, which is pinned in §5. So it is
+ * TWO taps from any screen in the product rather than one from this one.
+ *
+ * The negative is the load-bearing half: the feed really left the dashboard,
+ * and so did the read behind it. `listActivity(30)` ran in that screen's
+ * thirty-second wave to draw five rows, and leaving it in would have kept
+ * paying Tokyo for a card nobody can see.
+ */
+{
+  /* Comments stripped first: the deletion is explained at length in that file
+     and in this one, and a pin that a WORD is absent would be failed by its
+     own gravestone. */
+  const dash = read('src/app/social/page.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  is(!dash.includes('<ActivityFeed'), 'the dashboard no longer renders an activity feed');
+  is(!dash.includes('listActivity('), 'and no longer reads the log every thirty seconds to draw one');
+  is(!dash.includes('ActivityDetailSheet'), 'and the sheet only that feed could open went with it');
+  const history = read('src/app/social/history/page.tsx');
+  is(history.includes('<ActivityLogView'), 'the history screen renders the activity log itself');
+  is(/value: 'activity', label: 'פעילות'/.test(history), 'as a named view beside the publications');
+  /* ONE log, rendered twice — not a copy. The route the bell opens renders
+     the same component, so the two cannot drift apart. */
+  is(read('src/app/social/activity/page.tsx').includes('<ActivityLogView'),
+    'and /social/activity renders that same component, so there is still exactly one activity log');
+}
 
 // ───────────────── 6. The desktop toolbar is untouched ─────────────────────
 /*

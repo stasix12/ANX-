@@ -3,10 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityFeed } from '@/components/social/ActivityFeed';
 import { CardSwiper } from '@/components/social/CardSwiper';
 import { LiveCampaignHero, LiveQueueHero, type SystemState } from '@/components/social/LiveCampaignHero';
-import { ActivityDetailSheet } from '@/components/social/ActivityDetailSheet';
 import { QueueTunerSheet } from '@/components/social/QueueTunerSheet';
 import { SetupChecklist } from '@/components/social/SetupChecklist';
 import { QuickCommentsCard } from '@/components/social/QuickCommentsCard';
@@ -23,7 +21,6 @@ import {
   countPublishedSince,
   getControl,
   getLimits,
-  listActivity,
   commentAutoSince,
   listCampaigns,
   commentTotals,
@@ -72,7 +69,7 @@ import { projectQueue, spacingFrom } from '@/lib/social/projection';
 import { scheduleReadout } from '@/lib/social/schedule-readout';
 import { stampText } from '@/components/social/DateTime';
 import type { FlowRow } from '@/components/social/LiveFlow';
-import { QUEUE_STEP_LABEL, type ActivityEntry, type BrowserSettings, type Campaign, type ControlSettings, type LimitsSettings, type MediaItem, type PaceId, type QueueStatus, type QueueStep } from '@/lib/social/types';
+import { QUEUE_STEP_LABEL, type BrowserSettings, type Campaign, type ControlSettings, type LimitsSettings, type MediaItem, type PaceId, type QueueStatus, type QueueStep } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
 import { AlertTriangleIcon, MessageIcon, PauseIcon, PlayIcon, PlusIcon, RepeatIcon, SendIcon, TrashIcon, UsersIcon } from '@/components/icons';
 
@@ -194,7 +191,6 @@ interface DashboardData {
   activeTargets: number | null;
 
   manual: QueueRow[];
-  log: ActivityEntry[];
   campaigns: Campaign[];
   states: Record<string, CampaignState>;
   /**
@@ -299,9 +295,6 @@ export default function SocialDashboard() {
    * the tap that opened it.
    */
   const [tuner, setTuner] = useState<{ campaignId?: string } | null>(null);
-  /* Which publication the activity card was asked about. The sheet reads that
-     one row on demand; nothing about it is fetched until it is opened. */
-  const [detail, setDetail] = useState<string | null>(null);
   /* Which run the quick-comment sheet is writing for. The round itself and
      not its id, because the sheet is seeded from the round's own stored
      wording and spacing — an id would mean looking it up again. */
@@ -410,7 +403,7 @@ export default function SocialDashboard() {
        * IS on screen, it still reads every tick.
        */
       const needTargets = !setupDone.current;
-      const [campaigns, states, queue, today, failures, weekPublished, weekComments, limits, control, targets, manual, log, upcoming, inFlightRows, doneToday, workers, comments, commentsWaiting, totals, commentsToday, commentsDone, commentsAttention, commentsArming, commentsAutoSince, browser, lastPublished, waitingToday, needsHumanToday] = await Promise.all([
+      const [campaigns, states, queue, today, failures, weekPublished, weekComments, limits, control, targets, manual, upcoming, inFlightRows, doneToday, workers, comments, commentsWaiting, totals, commentsToday, commentsDone, commentsAttention, commentsArming, commentsAutoSince, browser, lastPublished, waitingToday, needsHumanToday] = await Promise.all([
         campaignsPromise,
         statesPromise,
         queueSummary(),
@@ -429,7 +422,6 @@ export default function SocialDashboard() {
         getControl(),
         needTargets ? listTargets() : Promise.resolve(null),
         listQueue({ status: ['manual_pending'], limit: 20 }),
-        listActivity(30),
         // Ascending, because the limit is applied after the sort: read
         // newest-first, these 40 would be the FURTHEST-OUT rows in the queue
         // and "הפרסומים הקרובים" would be showing the last publications while
@@ -543,7 +535,6 @@ export default function SocialDashboard() {
         control,
         activeTargets: targets ? targets.filter((t) => t.enabled).length : null,
         manual,
-        log,
         campaigns,
         states,
         workerOnline: workers.some((w) => w.online),
@@ -1766,6 +1757,25 @@ export default function SocialDashboard() {
                about why. */
             note: r.status === 'skipped' ? r.skip_reason ?? null : null,
             at: ltr(formatTimeHe(at)),
+            /*
+             * ─── 13.12.2026 · AND IT OPENS THE POST ───────────────────────
+             *
+             *   "ובתור פרסומים של הקבוצה שכבר התפרסם שאני לוחץ שיביא אותי
+             *    לפוסט שפירסם בפייסבוק"
+             *
+             * ONLY on a published row, and that is a guard rather than a
+             * tidiness: `permalink` is also written on rows this map sends
+             * through as 'failed' — a publication that posted and then could
+             * not be verified keeps the address it got — and a red row that
+             * opens a live Facebook post is the one mistake this product has
+             * already been paid for from the other direction ("רשום דולג,
+             * אבל בפועל נכנסתי וראיתי שזה פרסם, זה חמור מאד"). A failed or
+             * skipped row leads to the history, where its reason is.
+             *
+             * Null for a published row that has no permalink stored, and
+             * LiveFlow falls back to the history for exactly that case.
+             */
+            link: r.status === 'published' ? r.permalink ?? null : null,
           })),
         ...data.inFlightRows.slice(0, 1).map((r) => ({
           id: r.id,
@@ -2379,31 +2389,30 @@ export default function SocialDashboard() {
           )}
 
           {/*
-            3b — what the system has just been doing, directly under the round
-            it has been doing it for.
+            ─── 13.12.2026 · "פעילות אחרונה למחוק מהמסך הראשי" ─────────────
 
-            This card is not new and this is not a second feed: it is the
-            "יומן פעילות" card that used to sit at the foot of a 2600px scroll,
-            below the comment queue, where the one screen that answers "what is
-            happening right now" kept its answer out of sight. Same rows, same
-            read (data.log, fetched once by load()), five of them instead of
-            six — moved to where the question is asked.
+            THE CARD THAT WAS HERE IS GONE, AND THE LOG IT DREW IS NOT.
 
-            It carries no counter and no clock of its own. The numbers are on
-            the tiles above it and the countdowns are beside their own rows in
-            "הפרסומים הקרובים" below; a second copy of either here is exactly
-            the contradiction this module keeps being rebuilt to prevent.
+              "את ההיסטוריה של הפרסומים ואת הפעילות האחרונה אני רוצה להעביר
+               לסרגל התחתון תחת השם ״היסטוריה״. פעילות אחרונה למחוק מהמסך
+               הראשי"
+
+            One sentence with two halves, and they only make sense together:
+            the five-row feed is deleted from this screen BECAUSE the whole
+            log now has a tab of its own at the bottom of every screen —
+            /social/history, second view. The bell still opens it too. So
+            nothing became unreachable; one tap replaced a card that could
+            only ever show five of thousands of lines.
+
+            AND THE READ WENT WITH IT. `listActivity(30)` ran inside this
+            screen's Promise.all every thirty seconds, on a metered Israeli
+            mobile plan, against a database in Tokyo — thirty of the busiest
+            table in the product, to render five rows. Deleting the card and
+            leaving the read is the fault this file has a dozen notes about
+            ("one whole count query a minute, for a number no screen showed"),
+            so `log` is off DashboardData, out of the wave, and the activity
+            detail sheet that only this feed could open went with it.
           */}
-          <Card
-            title="פעילות אחרונה"
-            action={
-              <Link href="/social/activity" className="inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm font-bold text-brand-400">
-                הצג הכל
-              </Link>
-            }
-          >
-            <ActivityFeed entries={data.log} limit={5} onChanged={load} onOpen={(id) => setDetail(id)} />
-          </Card>
 
           {/*
             THE THREE SHORTCUT TILES USED TO SIT HERE, AND THEY WERE THE SAME
@@ -2551,7 +2560,6 @@ export default function SocialDashboard() {
       )}
       {/* Scope comes from the doorway, never re-derived here: the panel that
           was tapped is the queue the owner meant. */}
-      <ActivityDetailSheet queueId={detail} onClose={() => setDetail(null)} onChanged={load} />
 
       {/*
         THE SAME SHEET THE CAMPAIGNS SCREEN OPENS — not a copy of it. Keyed by

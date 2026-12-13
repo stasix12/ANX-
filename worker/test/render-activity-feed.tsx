@@ -12,18 +12,22 @@
  * the REAL shell container — nothing here is a hand-written copy of its
  * markup, because a copy stops failing the day the card changes.
  *
- * ─── THE TWO CALL SITES, BOTH OF THEM ─────────────────────────────────────
+ * ─── THE TWO SHAPES THE COMPONENT HAS ────────────────────────────────────
  *
- * Built exactly as the two routes build it, field for field:
+ * Built field for field, as it is really built:
  *
- *   · the dashboard — src/app/social/page.tsx:2247
- *       <Card title="פעילות אחרונה" action={<Link>הצג הכל</Link>}>
- *         <ActivityFeed entries={data.log} limit={5} onChanged={load}
- *                       onOpen={(id) => setDetail(id)} />
- *     Five rows, no technical disclosure. This is the narrow one: the Card's
- *     header sits above it and the feed gets the full column.
+ *   · the compact window — a capped `limit` and no technical disclosure.
+ *     This WAS the dashboard's "פעילות אחרונה" card; that card was deleted
+ *     on 13.12.2026 ("פעילות אחרונה למחוק מהמסך הראשי") and the shape is
+ *     kept here because `limit` and the non-technical row are still the
+ *     component's own contract. See the note above the fixture itself.
+ *       <Card title="פעילות אחרונה" action={<a>הצג הכל</a>}>
+ *         <ActivityFeed entries={rows} limit={5} … />
+ *     This is the narrow one: the Card's header sits above it and the feed
+ *     gets the full column.
  *
- *   · the activity screen — src/app/social/activity/page.tsx:168
+ *   · the activity log — src/components/social/ActivityLogView.tsx, which is
+ *     what /social/activity AND the היסטוריה tab's 'פעילות' view both render
  *       <ActivityFeed entries={visible} limit={visible.length} onChanged={load}
  *                     onOpen={…} emptyText="אין פעילות בסינון הזה." technical />
  *     `technical` adds a THIRD action to the row's action line ("פרטים מלאים"),
@@ -246,10 +250,27 @@ const ROWS: ActivityEntry[] = [
 
 const noop = () => undefined;
 
-/* The dashboard's card, built as src/app/social/page.tsx:2242 builds it. The
-   "הצג הכל" action is a plain <a> here rather than next/link, which renders
-   the same <a className="inline-flex min-h-11 …"> and keeps the fixture out of
-   the app router. */
+/*
+ * THE COMPACT FEED — a capped window of the log inside a card with a way out
+ * of it, and no technical text per row.
+ *
+ * ─── 13.12.2026 · IT IS NO LONGER THE DASHBOARD'S ─────────────────────────
+ *
+ *   "פעילות אחרונה למחוק מהמסך הראשי"
+ *
+ * This case was built to mirror the dashboard's "פעילות אחרונה" card, and
+ * that card is gone — the whole log moved to the היסטוריה tab, where it is
+ * rendered by ActivityLogView in its full form (the 'activity-screen' case
+ * below). The case STAYS because what it covers is ActivityFeed's own
+ * contract and not that card's: `limit` truncating the window, and a row
+ * drawn WITHOUT `technical`, which is the only place either is rendered in
+ * this repo. Deleting it would take both out of the Russian and layout
+ * sweeps while the props are still part of the component.
+ *
+ * The "הצג הכל" action is a plain <a> rather than next/link, which renders
+ * the same <a className="inline-flex min-h-11 …"> and keeps the fixture out
+ * of the app router.
+ */
 const dashboard = createElement(Card, { title: 'פעילות אחרונה',
     action: createElement(
       'a',
@@ -261,9 +282,9 @@ const dashboard = createElement(Card, { title: 'פעילות אחרונה',
       'הצג הכל',
     ), children: createElement(ActivityFeed, { entries: ROWS, limit: 5, onChanged: noop, onOpen: noop }) });
 
-/* The activity screen's card, built as src/app/social/activity/page.tsx:152
-   builds it — including the window subtitle, which is composed from two
-   counts and is itself a sentence that exists in no file. */
+/* The activity log's own card, built as ActivityLogView builds it —
+   including the window subtitle, which is composed from two counts and is
+   itself a sentence that exists in no file. */
 const screen = createElement(Card, { title: 'פעילות',
     subtitle: `${ROWS.length} מוצגות מתוך ${ROWS.length} שנטענו`, children: createElement(ActivityFeed, {
     entries: ROWS,

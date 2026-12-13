@@ -608,7 +608,12 @@ const row = (id: string, scheduledAt: string, extra: Partial<ProjectableRow> = {
   const quick = read('src/components/social/QuickCommentsCard.tsx');
   is(!/d\.getHours\(\)|d\.getDate\(\)|d\.getMonth\(\)/.test(quick), 'no stamp is formatted from the host timezone');
   is(/formatDayMonthHe\(d\)/.test(quick) && /formatTimeHe\(d\)/.test(quick), 'they go through time.ts like every other stamp');
-  const activity = read('src/app/social/activity/page.tsx');
+  /* RE-POINTED 13.12.2026: the activity screen's body moved into
+     ActivityLogView so that /social/history can render it as its second view
+     ("את ההיסטוריה … ואת הפעילות האחרונה … תחת השם היסטוריה"). The route is
+     still there and still renders this component; the date arithmetic this
+     rule is about went with the body. */
+  const activity = read('src/components/social/ActivityLogView.tsx');
   is(!/from\.setDate\(/.test(activity), 'a date range is not stepped with setDate on a zoned instant');
   is(/zonedToUtc\(addDaysISO\(zonedDateISO\(new Date\(\)\), -\(days - 1\)\), '00:00'\)/.test(activity), 'it steps calendar days in the zone, which is what survives both clock changes');
 }

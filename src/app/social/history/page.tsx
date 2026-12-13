@@ -2,7 +2,8 @@
 
 import { useSearchParams } from 'next/navigation';
 import { t } from '@/lib/social/i18n';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityLogView } from '@/components/social/ActivityLogView';
 import { PublicationItem } from '@/components/social/PublicationItem';
 import { SocialShell } from '@/components/social/SocialShell';
 import {
@@ -88,6 +89,32 @@ const RANGES: { value: string; label: string; days: number | null }[] = [
 
 const PAGE_SIZE = 40;
 
+/**
+ * ─── 13.12.2026 · ONE TAB, TWO LISTS ──────────────────────────────────────
+ *
+ *   "את ההיסטוריה של הפרסומים ואת הפעילות האחרונה אני רוצה להעביר לסרגל
+ *    התחתון תחת השם ״היסטוריה״. פעילות אחרונה למחוק מהמסך הראשי"
+ *
+ * Two different questions that people ask of the past, and they were two
+ * screens: this one lists social_queue — what was PUBLISHED, to which group,
+ * and why a row failed — and /social/activity lists social_activity_log —
+ * what the SYSTEM did, including everything that never reached a queue row
+ * at all. Neither can answer the other's question, which is why both still
+ * exist as lists.
+ *
+ * They now share one tab on the bar, and this is the switch between them. It
+ * is first on the screen, above the search, because a filter bar that
+ * belongs to one of two lists has to come after the choice of list.
+ *
+ * ?view=activity IS A REAL ADDRESS, read below from the URL, so the log can
+ * still be linked to directly — and /social/activity remains its own route
+ * for the notification bell, which links there by href.
+ */
+const VIEWS: { value: string; label: string }[] = [
+  { value: '', label: 'פרסומים' },
+  { value: 'activity', label: 'פעילות' },
+];
+
 export default function HistoryPage() {
   return (
     <Suspense
@@ -113,6 +140,17 @@ export default function HistoryPage() {
  */
 function HistoryScreen() {
   const params = useSearchParams();
+  /*
+   * WHICH OF THE TWO LISTS IS ON SCREEN. '' is the publications, which is
+   * what this screen has always been and what every existing link into it
+   * (?status=failed&range=1 and the rest) expects to land on — a link that
+   * names an OUTCOME is a link about publications, so none of them had to be
+   * touched.
+   */
+  const [view, setView] = useState(() => (params.get('view') === 'activity' ? 'activity' : ''));
+  /* The activity view's own reader, so the pull-to-refresh gesture refreshes
+     whichever list is actually showing. See ActivityLogView's `reloadRef`. */
+  const activityReload = useRef<(() => Promise<void>) | null>(null);
   const [rows, setRows] = useState<QueueRow[] | null>(null);
   /* Row id → the instant the engine will use. Empty until the first read
      lands, and a row absent from it falls back to its stored stamp — which is
@@ -229,9 +267,21 @@ function HistoryScreen() {
   }, [group, range, since, until, onlyCampaign]);
 
   useEffect(() => {
+    /*
+     * NOT WHILE THE OTHER LIST IS SHOWING. load() is the heaviest read in the
+     * product that a person can trigger by arriving: up to 500 queue rows
+     * WITH their rendered text, then queueGates() for every campaign among
+     * them — two round trips to Tokyo for a list that is not on the screen.
+     * Landing on ?view=activity used to pay for both.
+     *
+     * `view` in the deps is what makes the switch back a refresh rather than
+     * a stale list: the publications are re-read the moment they are looked
+     * at again.
+     */
+    if (view === 'activity') return;
     load();
     setLimit(PAGE_SIZE);
-  }, [load]);
+  }, [load, view]);
 
   useEffect(() => {
     listCampaigns()
@@ -339,8 +389,42 @@ function HistoryScreen() {
   };
 
   return (
-    <SocialShell title={t('היסטוריה')} lede="כל מה שיצא, ומה שנכשל" onRefresh={load}>
+    <SocialShell
+      title={t('היסטוריה')}
+      /* The lede names the list that is actually open. One screen with two
+         very different contents cannot carry one subtitle: "כל מה שיצא, ומה
+         שנכשל" over the activity log would be describing publications above
+         a list of logins, rounds and warnings. */
+      lede={view === 'activity' ? 'כל מה שהמערכת עשתה, מהחדש לישן' : 'כל מה שיצא, ומה שנכשל'}
+      /* And the gesture refreshes whichever one of them is on screen. */
+      onRefresh={view === 'activity' ? () => activityReload.current?.() ?? Promise.resolve() : load}
+    >
       <div className="space-y-4">
+        {/*
+          THE SWITCH BETWEEN THE TWO LISTS — first on the screen, because
+          everything under it belongs to one of them.
+
+          A SegmentedControl rather than two links: both views are this one
+          route, so moving between them must not cost a navigation and must
+          not lose the outcome and range filters the owner set below. See the
+          VIEWS note above.
+        */}
+        <SegmentedControl
+          /* `tabs`: one bar split into equal parts, which is the shape the
+             campaigns screen already uses for exactly this job — choosing
+             between two whole contents rather than narrowing one. The `chips`
+             below are filters and have to stay visibly different from it. */
+          variant="tabs"
+          label={t('תצוגה')}
+          value={view}
+          onChange={setView}
+          options={VIEWS.map((v) => ({ value: v.value, label: v.label }))}
+        />
+
+        {view === 'activity' ? (
+          <ActivityLogView reloadRef={activityReload} />
+        ) : (
+        <>
         {/* A failed first read used to leave `rows` null for ever: the banner
             sat above a skeleton that shimmered indefinitely, and the only way
             out on a phone was a browser reload. */}
@@ -461,6 +545,8 @@ function HistoryScreen() {
             </>
           )}
         </Card>
+        </>
+        )}
       </div>
     </SocialShell>
   );

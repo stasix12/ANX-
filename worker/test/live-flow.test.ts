@@ -350,6 +350,59 @@ async function main(): Promise<void> {
       );
     }
 
+    /* ── §4c — WHERE A ROW LEADS ───────────────────────────────────────── */
+    /*
+     * ─── 13.12.2026 ───────────────────────────────────────────────────────
+     *
+     *   "ובתור פרסומים של הקבוצה שכבר התפרסם שאני לוחץ שיביא אותי לפוסט
+     *    שפירסם בפייסבוק"
+     *
+     * Every row in this list opened /social/history, which for a row that has
+     * already gone out is a list containing the row he just pressed — the one
+     * screen that can tell him nothing he was not already looking at.
+     *
+     * MEASURED IN THE DOM AND NOT IN THE SOURCE, because what is being
+     * claimed is about the anchor a thumb actually lands on: its href, and
+     * whether it leaves this page. The fixture gives the finished row a
+     * permalink and the other two none, so this section fails under the old
+     * behaviour instead of passing under both.
+     */
+    {
+      const links = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-flow] .anxf-queue li')].map((li) => {
+          const a = li.querySelector('a.anxf-row') as HTMLAnchorElement;
+          return {
+            state: (li as HTMLElement).dataset.row ?? '',
+            /* getAttribute, not .href: the property resolves a relative path
+               against the test server and would hide a change from
+               "/social/history" to something else entirely. */
+            href: a.getAttribute('href') ?? '',
+            target: a.getAttribute('target') ?? '',
+            rel: a.getAttribute('rel') ?? '',
+            /* The tap target itself — a link nobody can press is not a link. */
+            h: Math.round(a.getBoundingClientRect().height),
+          };
+        }),
+      );
+      eq(links.length, 3, 'the queue drew its three rows');
+      const done = links.find((l) => l.state === 'done')!;
+      eq(
+        done.href,
+        'https://www.facebook.com/groups/123456789/posts/987654321/',
+        'a published row opens the post on Facebook, not a list of itself',
+      );
+      eq(done.target, '_blank', 'in its own tab — this board refreshes itself and must not be navigated away from');
+      is(/noopener/.test(done.rel) && /noreferrer/.test(done.rel), `with ${done.rel || 'no rel at all'} on it`);
+      /* AND THE ROWS THAT HAVE NO POST YET STILL LEAD WHERE THEY LED. A queued
+         row has not been published and a live one is mid-flight; sending
+         either to Facebook would be a link to a page that does not exist. */
+      for (const l of links.filter((x) => x.state !== 'done')) {
+        eq(l.href, '/social/history', `a ${l.state} row still opens the history`);
+        eq(l.target, '', `and stays in the app (${l.state})`);
+      }
+      is(links.every((l) => l.h >= 24), `every row is a real tap target (${links.map((l) => l.h).join('/')}px)`);
+    }
+
     /* ── §5 — THE ROOM IS GONE, AND THE CARD SHOWS THROUGH ─────────────── */
     /*
      * "אין להציג רקע כחול מלבני מאחורי הרובוט … יש להשתמש בשקיפות אמיתית."
@@ -945,6 +998,33 @@ async function main(): Promise<void> {
        * is gone, and with it the count that fed it.)
        */
       is(!/data-tile/.test(code), 'no figure tile may come back onto this card');
+      /*
+       * ─── 13.12.2026 · AND ONLY A PUBLISHED ROW MAY CARRY A POST LINK ───
+       *
+       * The DOM section above proves the finished row opens its post. THIS
+       * is the half the DOM cannot see, and it is the dangerous half:
+       * `social_queue.permalink` is also written on rows the dashboard sends
+       * through as 'failed' — a publication that posted and then could not
+       * be verified keeps the address Facebook gave it. A red row that opens
+       * a live post is the exact mistake this product has already been paid
+       * for from the other side: "רשום דולג, אבל בפועל נכנסתי וראיתי שזה
+       * פרסם, זה חמור מאד."
+       *
+       * So the guard is in the dashboard's own mapping, where the status is
+       * still in hand, and it is pinned on that expression rather than on
+       * the word "permalink" appearing somewhere in the file.
+       */
+      const dash = readFileSync(new URL('../../src/app/social/page.tsx', import.meta.url), 'utf8');
+      is(
+        /link: r\.status === 'published' \? r\.permalink \?\? null : null,/.test(dash),
+        'only a row that really published hands its Facebook address to the queue card',
+      );
+      /* And the column is actually read, or the line above is handing over a
+         field that is always undefined. */
+      const client = readFileSync(new URL('../../src/lib/social/client.ts', import.meta.url), 'utf8');
+      const sel = (client.match(/const TIMELINE_SELECT =\s*\n?\s*'([^']+)'/) ?? [])[1] ?? '';
+      is(/\bpermalink\b/.test(sel), `TIMELINE_SELECT reads permalink — it is "${sel.slice(0, 60)}…"`);
+      is(!/\brendered_text\b|\bselect\('\*'\)/.test(sel), 'and it is still the lean select, not the whole row');
       const assets = readdirSync(path.resolve('public/social/anx'));
       eq(assets.filter((f) => /^pose-\d\.webp$/.test(f)).length, 9, 'all nine poses are on disk');
       const bytes = assets.reduce((n, f) => n + statSync(path.resolve('public/social/anx', f)).size, 0);

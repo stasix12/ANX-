@@ -10,6 +10,7 @@ import { SetupChecklist } from '@/components/social/SetupChecklist';
 import { QuickCommentsCard } from '@/components/social/QuickCommentsCard';
 import { CommentTimeline } from '@/components/social/CommentTimeline';
 import { CampaignCommentSheet, runLabelOf, useLastRunScope } from '@/components/social/CampaignCommentSheet';
+import { LifetimeCard } from '@/components/social/LifetimeCard';
 import { SocialShell } from '@/components/social/SocialShell';
 import { AlertBar, Button, ButtonLink, Card, ErrorState, Skeleton, StatStrip, useConfirm, useToast } from '@/components/social/ui';
 import {
@@ -30,6 +31,7 @@ import {
   listCommentQueue,
   listCommentsArming,
   listCommentsWaiting,
+  lifetimeStats,
   listTimelineDone,
   listQueue,
   listTargets,
@@ -55,6 +57,7 @@ import {
   stopCampaign,
   waitForWorkerCommand,
   type CommentTotals,
+  type LifetimeStats,
   type QueueRow,
   type TimelineRow,
 } from '@/lib/social/client';
@@ -362,6 +365,63 @@ export default function SocialDashboard() {
    * the first paint differ from the markup Next.js sent.
    */
   const [seen, setSeen] = useState<string[]>([]);
+  /*
+   * ─── 13.12.2026 · המונה מתחילת השימוש, ולמה הוא לא בגל של המסך ───────────
+   *
+   *   "שיראה את המספר פוסטים שיצאו מתחילת השימוש בתוכנה אצל כל משתמש
+   *    ויספור מרגע ההפעלה."
+   *
+   * IT IS NOT IN THE Promise.all ABOVE, AND THAT IS THE DESIGN.
+   *
+   * This screen re-reads itself every thirty seconds, for ever, on a metered
+   * Israeli mobile plan against a database in Tokyo. lifetimeStats() is six
+   * head counts; putting it in the wave would mean 720 extra count queries a
+   * day for a figure that cannot change unless a publication finishes — the
+   * exact cost this file has already been trimmed for twice ("one whole count
+   * query a minute, for a number no screen showed").
+   *
+   * SO IT IS KEYED ON THE ONE THING THAT MOVES IT. `today + failedToday` is
+   * the number of publications that reached a final status since midnight,
+   * already on screen and already paid for. When it goes up a publication has
+   * just finished, which is precisely when the lifetime total is one larger —
+   * so the card updates within the same thirty seconds as the tiles above it,
+   * at the cost of one read per publication instead of one read per poll. In
+   * a quiet hour it makes no requests at all.
+   *
+   * At midnight the day counter drops back to 0, which is a change and
+   * therefore one more read. That is right rather than wasteful: a day
+   * boundary is exactly when a person looks at a cumulative figure.
+   *
+   * WHOSE NUMBER IT IS, is not decided here. Both of lifetimeStats()'s sources
+   * are RLS-scoped on `tenant_id in (select unnest(social_tenant_ids()))`, so
+   * the total belongs to the signed-in account by the database's own rule and
+   * not by anything this component could get wrong.
+   */
+  const [lifetime, setLifetime] = useState<LifetimeStats | null>(null);
+  const [lifetimeFailed, setLifetimeFailed] = useState(false);
+  const finishedToday = data ? data.today + data.failedToday : -1;
+  useEffect(() => {
+    /* -1 is "this screen has not read anything yet", which is not a count. */
+    if (finishedToday < 0) return;
+    let alive = true;
+    lifetimeStats().then(
+      (s) => {
+        if (!alive) return;
+        setLifetime(s);
+        setLifetimeFailed(false);
+      },
+      () => {
+        /* A counter that cannot be read must not take the dashboard down with
+           it: the card says so itself and everything else on the screen is
+           unaffected. The LAST GOOD VALUE IS KEPT — a figure read thirty
+           seconds ago is truer than a blank. */
+        if (alive) setLifetimeFailed(true);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [finishedToday]);
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -2387,6 +2447,24 @@ export default function SocialDashboard() {
               </Link>
             </p>
           )}
+
+          {/*
+            ─── 13.12.2026 · כמה יצא מתחילת השימוש ─────────────────────────
+
+            WHY IT IS HERE AND NOT UNDER THE TILES. The order of this screen is
+            argued at the top of the render: what is running right now, then
+            what is about to happen, and only then the numbers. A cumulative
+            total is the furthest thing on the screen from something you can
+            act on — it is the one figure that is the same whether the worker
+            is online or dead — so it sits below the runs and above the comment
+            rails, in the place a report belongs.
+
+            THE TILES ABOVE IT ARE TODAY'S AND THIS IS EVERY DAY'S, which is
+            the one thing a reader must not have to work out: hence a titled
+            card rather than a fifth column in the strip, and hence the strip's
+            own figure treatment inside it so the two read as one family.
+          */}
+          <LifetimeCard stats={lifetime} error={lifetimeFailed} />
 
           {/*
             ─── 13.12.2026 · "פעילות אחרונה למחוק מהמסך הראשי" ─────────────

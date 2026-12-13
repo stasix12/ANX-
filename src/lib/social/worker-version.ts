@@ -2610,4 +2610,29 @@ export const WORKER_VERSION = '4.95.0';
  * והטריגר שנוסף במסד הוא BEFORE DELETE בלבד — הוא אינו נדלק על ה-INSERT או
  * ה-UPDATE שהעובד כותב כשהוא מפרסם, ולכן מסלול הפרסום לא נגע כלל.
  */
-export const WORKER_FINGERPRINT = 'a2e85178113787cc';
+/*
+ * ─── 13.12.2026 (iii) · הכרטיס שמציג את המונה על המסך הראשי ──────────────
+ *
+ * "שיראה את המספר פוסטים שיצאו מתחילת השימוש בתוכנה אצל כל משתמש
+ *  ויספור מרגע ההפעלה."
+ *
+ * מה שזז בתוך הטביעה: רק צד הדפדפן — רכיב חדש
+ * src/components/social/LifetimeCard.tsx, חיווט בלוח הבקרה
+ * (src/app/social/page.tsx) ושתים-עשרה שורות מילון ב-i18n.ts.
+ * lifetimeStats() עצמה נחתמה כבר בשלב (ii) ולא נגעתי בה.
+ *
+ * האם זה חייב להגיע למחשב? לא, ונמדד עם ביקורת חיובית:
+ *
+ *     LifetimeCard                0        logActivity        71
+ *     lifetimeStats               0        nightlyGroupCheck   3
+ *     finishedToday               0        roomForChores       4
+ *     social_publication_archive  0
+ *
+ * הטור הימני מוכיח ששמות שורדים ב-worker.cjs, ולכן אפס בשמאלי הוא היעדר
+ * אמיתי ולא מיניפיקציה. אותו אפס גם ב-main.cjs. זהו כרטיס שנצבע בדפדפן
+ * על לוח הבקרה בלבד. 4.95.0 נשארת.
+ *
+ * ולא נגעתי במנגנון הפרסום: אין שינוי ב-rules.ts, בתורים, במרווחים,
+ * בתקרות, בהשהיות או בניסיונות החוזרים — הקריאה החדשה היא SELECT בלבד.
+ */
+export const WORKER_FINGERPRINT = '2738e2e80d78a69c';

@@ -109,6 +109,21 @@ const rows: QueueRow[] = [
     permalink: 'https://facebook.com/groups/4/posts/7',
     target: { id: '4', name: 'Арад - обо всём', channel: 'facebook_group', image_url: null, url: 'https://facebook.com/groups/4' } as never,
   }),
+  /*
+   * ─── 13.12.2026 · השורה שמבדילה בין שני המיונים ─────────────────────
+   *
+   * הצלחה שקרתה אחרי שני הכשלונות. במיון הכרונולוגי הישן היא הייתה אחרונה
+   * מבין השלוש; במיון שהבעלים ביקש היא ראשונה, והכשלונות יורדים מתחתיה.
+   * בלעדיה הפיקסצ'ר לא יכול להבחין בין השניים: ה-done היחיד שהיה כאן הוא
+   * ממילא הישן ביותר, ולכן שני המיונים נתנו אותה תוצאה בדיוק.
+   */
+  row({
+    id: 'a2',
+    comment_status: 'done',
+    comment_at: ago(4),
+    permalink: 'https://facebook.com/groups/5/posts/2',
+    target: { id: '5', name: 'הצלחה מאוחרת', channel: 'facebook_group', image_url: null, url: 'https://facebook.com/groups/5' } as never,
+  }),
   /* No permalink and no group address: it must render with no link at all
      rather than an href of "". */
 ];

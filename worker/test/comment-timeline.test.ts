@@ -236,9 +236,32 @@ async function main(): Promise<void> {
        */
       assert.equal(
         seen.rows,
-        16,
-        `${width}px: the rail drew ${seen.rows} rows — 6 finished today + 7 queued + 2 scheduled ahead + 1 published and arming`,
+        17,
+        `${width}px: the rail drew ${seen.rows} rows — 7 finished today + 7 queued + 2 scheduled ahead + 1 published and arming`,
       );
+      /*
+       * ─── 13.12.2026 · מה שנכשל יושב בסוף ─────────────────────────────
+       *
+       *   "ציר הזמן של התגובות לשים בסוף הרשימה את האדום שלא הצליח."
+       *
+       * על המסך שלו עשרת הכשלונות של היום קרו ב-01:04 עד 01:54 — לפני כל
+       * השאר — ולכן מיון כרונולוגי שם אותם בראש: הדבר הראשון בכרטיס היה קיר
+       * אדום, ביום שבו 82 תגובות יצאו בסדר גמור.
+       *
+       * נבדק על הסדר האמיתי ב-DOM, לא על הקוד. 'הצלחה מאוחרת' היא הצלחה
+       * שקרתה אחרי שני הכשלונות; במיון הישן היא הייתה מתחתיהם. הפיקסצ'ר לא
+       * יכול היה להבחין בלעדיה, כי ה-done היחיד שהיה בו היה ממילא הישן ביותר.
+       */
+      {
+        const late = seen.names.indexOf('הצלחה מאוחרת');
+        const failed = seen.names.indexOf('ניקוי ספות — מבצעים באר שבע');
+        const unverified = seen.names.indexOf('Арад - обо всём');
+        assert.ok(late >= 0 && failed >= 0 && unverified >= 0, `${width}px: the three rows the order is about are not all drawn`);
+        assert.ok(late < failed, `${width}px: a success that happened AFTER a failure still reads first — the red sits at the end`);
+        assert.ok(late < unverified, `${width}px: and before the one that needs checking too`);
+        /* והכרונולוגיה בתוך הקבוצה נשמרה: הכישלון מ-12 דקות לפני זה שמ-10. */
+        assert.ok(failed < unverified, `${width}px: within the red group the rail still reads down the day`);
+      }
       /*
        * TWENTY-FOUR HOURS ONLY. The fixture carries a comment from forty hours
        * ago; it must not be drawn. Checked by NAME rather than by a count, so

@@ -6064,6 +6064,82 @@ export async function countPublishedSince(sinceISO: string): Promise<number> {
   return res.count ?? 0;
 }
 
+/** What the account has published and failed since its very first day. */
+export type LifetimeStats = {
+  published: number;
+  failed: number;
+  /** published / (published + failed), or null before anything has finished. */
+  successRate: number | null;
+  /** The first publication on record, ISO, or null if there has never been one. */
+  firstAt: string | null;
+  /** How many of the totals came from rows the queue no longer holds. */
+  recovered: number;
+};
+
+/**
+ * ─── 13.12.2026 · THE LIFETIME COUNTER, AND WHY IT IS NOT ONE COUNT ───────
+ *
+ *   "יש לוודא שמונה סה״כ הפרסומים מציג את כלל הפרסומים שבוצעו מאז היום
+ *    הראשון שבו המשתמש התחיל להשתמש במערכת, ולא ממועד הוספת הרכיב החדש."
+ *
+ * SELECTING count(*) FROM social_queue WOULD NOT ANSWER THAT, and the reason
+ * is in the schema rather than in this file: social_queue.post_id and
+ * .target_id are both ON DELETE CASCADE, so deleting one post erases every
+ * publication it ever produced and deleting a group erases every publication
+ * ever made to it. A count over that table is a count of what has not yet
+ * been deleted — which on the live database on 13.12.2026 was 992 rows short
+ * of what had really happened.
+ *
+ * So the total is read from TWO places and they cannot overlap:
+ *   · social_queue — the rows that still exist;
+ *   · social_publication_archive — the rows that do not (v53). A row arrives
+ *     there only as it is being deleted, or from the activity log for the
+ *     ones already gone, and its PRIMARY KEY is the publication's own id, so
+ *     the database itself refuses to hold the same publication twice.
+ *
+ * FOUR HEAD COUNTS, NOT A TABLE SCAN: every one of these is `head: true` with
+ * `count: 'exact'`, so nothing is transferred but the number. The archive is
+ * indexed on (tenant_id, outcome) for exactly these two.
+ *
+ * Both reads are RLS-scoped to the account, in the same way, so the number is
+ * this customer's own and never the installation's.
+ */
+export async function lifetimeStats(): Promise<LifetimeStats> {
+  const head = () => ({ count: 'exact' as const, head: true });
+  const [livePub, liveFail, archPub, archFail, firstLive, firstArch] = await Promise.all([
+    db().from('social_queue').select('id', head()).eq('status', 'published'),
+    db().from('social_queue').select('id', head()).eq('status', 'failed'),
+    db().from('social_publication_archive').select('queue_id', head()).eq('outcome', 'published'),
+    db().from('social_publication_archive').select('queue_id', head()).eq('outcome', 'failed'),
+    /* The first publication on record, which is the "since when" the card
+       claims. One row from each side; the earlier of the two wins. */
+    db().from('social_queue').select('published_at').eq('status', 'published')
+      .not('published_at', 'is', null).order('published_at', { ascending: true }).limit(1),
+    db().from('social_publication_archive').select('at').eq('outcome', 'published')
+      .not('at', 'is', null).order('at', { ascending: true }).limit(1),
+  ]);
+  for (const res of [livePub, liveFail, archPub, archFail, firstLive, firstArch]) {
+    if (res.error) throw friendlyError(res.error);
+  }
+  const published = (livePub.count ?? 0) + (archPub.count ?? 0);
+  const failed = (liveFail.count ?? 0) + (archFail.count ?? 0);
+  const finished = published + failed;
+  const stamps = [
+    (firstLive.data as { published_at: string | null }[] | null)?.[0]?.published_at ?? null,
+    (firstArch.data as { at: string | null }[] | null)?.[0]?.at ?? null,
+  ].filter((s): s is string => Boolean(s));
+  return {
+    published,
+    failed,
+    /* null, not 0 and not 100: an account that has never finished a
+       publication has no success rate, and printing either number as one is
+       the invented figure this module keeps being rebuilt to refuse. */
+    successRate: finished > 0 ? (published / finished) * 100 : null,
+    firstAt: stamps.length ? stamps.sort()[0] : null,
+    recovered: (archPub.count ?? 0) + (archFail.count ?? 0),
+  };
+}
+
 /**
  * PUBLICATIONS THAT WENT OUT TODAY BUT ARE NOT PART OF TODAY'S PLAN, per round.
  *

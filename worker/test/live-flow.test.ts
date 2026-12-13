@@ -313,7 +313,16 @@ async function main(): Promise<void> {
           }),
         };
       });
-      eq(seen.coverKind, 'group', 'the publishing card shows the GROUP picture when the post has none — the empty square he photographed');
+      /*
+       * ─── 13.12.2026 · והקבוצה גוברת על הפוסט ─────────────────────────
+       *
+       *   "כאן התמונה השתנתה לתמונה של הפרסום שהולך לצאת, לפני זה היה שם את
+       *    התמונה של הקבוצה, תחזיר את זה."
+       *
+       * הפיקסצ'ר נותן עכשיו תמונה לשניהם, וזה מה שהופך את השורה הזאת למבחן:
+       * עם media ריק היא עברה תחת שני הסדרים ולא בדקה כלום.
+       */
+      eq(seen.coverKind, 'group', 'the publishing card shows the GROUP picture even when the post has one of its own');
       is(seen.coverPainted > 20, `and it is really painted, ${seen.coverPainted}px wide`);
       is(seen.coverSrc.startsWith('data:image/svg'), 'from the row the screen was handed, not from anywhere else');
       eq(
@@ -325,8 +334,8 @@ async function main(): Promise<void> {
         seen.rows.every((r) => r.w === seen.rows[0].w && r.h === seen.rows[0].h && r.w >= 24),
         `and all three boxes are the same size (${seen.rows.map((r) => `${r.w}x${r.h}`).join(' ')}) — nothing jumps when a picture lands`,
       );
-      /* AND THE POST'S OWN PICTURE STILL OUTRANKS IT: the square says what is
-         going out before it says where to. */
+      /* והפוסט נשאר הגיבוי, לא המנצח: קבוצה בלי תמונה עדיין מציגה את תמונת
+         הפוסט במקום מתאר ריק — זה ה"בלי ששום דבר אחר יפגע" שהוא ביקש. */
       await page.evaluate(() => {
         const p = document.querySelector('.anxf-now-cover') as HTMLElement;
         p.dataset.probe = '1';

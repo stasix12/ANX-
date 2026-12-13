@@ -546,17 +546,25 @@ export function LiveFlow({
                הקבוצות" — it was a grey placeholder on every publication whose
               post carries no picture, which is most of them.
 
-              In order, and the order is the point: the POST's own picture if
-              it has one, because that is what is going out; otherwise the
-              GROUP's picture, because that is where it is going; and only
-              with neither does the outline stay. Nothing is invented and
-              nothing is fetched that the screen did not already have.
+              ─── 13.12.2026 · הקבוצה חוזרת לראש הסדר ────────────────────
+
+                "כאן התמונה השתנתה לתמונה של הפרסום שהולך לצאת, לפני זה היה
+                 שם את התמונה של הקבוצה, תחזיר את זה מבלי ששום דבר אחר יפגע."
+
+              הסדר כאן היה הפוך — קודם תמונת הפוסט, "כי זה מה שיוצא". זו
+              הייתה פרשנות שלי, והיא לא מה שהוא ביקש: המשפט המקורי למעלה הוא
+              "ליד השם של הקבוצה בריבוע הריק להוסיף גם את התמונה של הקבוצות".
+              השורה אומרת לאן הפרסום הולך, והריבוע שלידה צריך להראות את זה.
+
+              השרשרת עצמה לא נגעה, וזה ה"בלי ששום דבר אחר יפגע": פוסט עם
+              תמונה בקבוצה שאין לה אחת עדיין ממלא את הריבוע, והמתאר הריק נשאר
+              רק כששניהם חסרים. שום דבר לא מומצא ושום דבר לא נשלף מחדש.
             */}
-            <span className="anxf-now-cover" data-pic={now.cover ? 'post' : now.image ? 'group' : 'none'} aria-hidden>
-              {now.cover ? (
-                <img src={now.cover} alt="" decoding="async" />
-              ) : now.image ? (
+            <span className="anxf-now-cover" data-pic={now.image ? 'group' : now.cover ? 'post' : 'none'} aria-hidden>
+              {now.image ? (
                 <img src={now.image} alt="" loading="lazy" decoding="async" />
+              ) : now.cover ? (
+                <img src={now.cover} alt="" decoding="async" />
               ) : (
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="4.5" width="18" height="15" rx="2.6" />

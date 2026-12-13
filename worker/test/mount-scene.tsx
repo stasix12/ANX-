@@ -140,10 +140,17 @@ function Harness() {
                     step,
                     step_at: new Date(Date.now() - 12_000).toISOString(),
                     scheduled_at: new Date().toISOString(),
-                    /* With a picture, and no post media: the square beside
-                       the name is exactly the one he photographed empty. */
+                    /*
+                     * BOTH PICTURES, which is what makes the order testable.
+                     *
+                     * 13.12.2026 — "לפני זה היה שם את התמונה של הקבוצה, תחזיר
+                     * את זה". With `media: []` the square showed the group
+                     * either way, so the assertion below passed under both
+                     * orders and proved nothing. The post now carries a
+                     * picture of its own, and the group still wins.
+                     */
                     target: { name: 'Чистка диванов Беэр-Шева и окрестности — объявления', image_url: pic('#7a4bd0') },
-                    post: { media: [] },
+                    post: { media: [{ kind: 'image', url: pic('#c0392b') }] },
                   },
                 ] as never)
               : []

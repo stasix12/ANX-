@@ -134,8 +134,28 @@ const html = (stats: LifetimeStats | null, error = false) =>
    * pins are what stops it drifting back below the fold.
    */
   is(
-    /lifetime && lifetime\.published > 0\s*\n?\s*\? `\$\{lifetime\.published\.toLocaleString\('he-IL'\)\} מתחילת השימוש`/.test(dash),
-    'the published tile’s sub-line carries the lifetime total, on the first screen',
+    /lifetime && lifetime\.published > 0 && data\.weekPublished\s*\n?\s*\? `\$\{data\.weekPublished\} השבוע · \$\{lifetime\.published\.toLocaleString\('he-IL'\)\} סה״כ`/.test(dash),
+    'the published tile’s sub-line carries BOTH figures, on the first screen',
+  );
+  /*
+   * ─── 14.12.2026 · והשבועי חזר, בלי לוותר על המונה ───────────────
+   *
+   *   "מאשר הכל" — to restoring "223 מתחילת השבוע" AND keeping
+   *   the counter visible. The counter had REPLACED the weekly line here.
+   *
+   * Both fit on the one line, measured rather than hoped: 79/82/86/91/84/84px
+   * at 320/360/390/430/768/1280, the same six numbers the line measured
+   * carrying the counter alone. So this pin is on the figure that was lost.
+   */
+  is(
+    /\$\{data\.weekPublished\} השבוע · /.test(dash),
+    'the weekly figure is back on the line it was taken off, ahead of the total',
+  );
+  /* AND THE SINGLE-FIGURE FORMS STILL EXIST, both of them: a brand-new
+     account has no total, and a Sunday morning has no week. */
+  is(
+    /\? `\$\{lifetime\.published\.toLocaleString\('he-IL'\)\} סה״כ`/.test(dash),
+    'a week with nothing in it still shows the total on its own',
   );
   /*
    * ABOVE THE QUEUE, which is the whole point: the first version of this pin

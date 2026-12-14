@@ -822,18 +822,219 @@ is(one(`select status from social_queue where id='${row}'`) === 'published', 'th
   is(stillThree.length === 3, 'a publication from before any switch was turned on is still outside the window');
 }
 
+/**
+ * ─── AND THE FLOOR HAS TO BE PER ROUND ────────────────────────────────────
+ *
+ *   "לאן נעלם התור של התגובות" — 14.12.2026, measured again an hour after the
+ *   fix above shipped.
+ *
+ * The first fix asked the database the switch and the text, and then used
+ * Math.min OF EVERY FLOOR as a single lower bound, leaving the per-round floor
+ * to CommentTimeline. Against the owner's own database that returned forty
+ * rows from ONE round, published 22.11, every one of them before that round's
+ * own floor of 26.11 — so the screen dropped all forty and the rail printed
+ * the empty state the fix was written to end.
+ *
+ * A row published before its round's floor is not out of scope, it is DEAD:
+ * the arm's `.gte('published_at', floor)` will never look at it again, and a
+ * round switched on late leaves hundreds of them — all older than everything
+ * real, all first in an oldest-first window. So the shape below is the one
+ * that ships: one `and(campaign_id.eq.…,published_at.gte.…)` per round.
+ */
+{
+  const tgt = one(
+    `insert into social_targets (tenant_id, channel, name, url) values ('${tenant}', 'facebook_group', 'קבוצה ג', 'https://www.facebook.com/groups/777111') returning id`,
+  );
+  /* SWITCHED ON LATE — forty rows from three weeks ago that can never be
+     armed, and two from after the switch that must appear. */
+  const late = one(
+    `insert into social_campaigns (tenant_id, name, comment_auto, comment_text) values ('${tenant}', 'סבב שהודלק מאוחר', true, 'תודה!') returning id`,
+  );
+  /* SWITCHED ON LONG AGO — three live rows, the oldest of them the comment
+     that is genuinely next. */
+  const early = one(
+    `insert into social_campaigns (tenant_id, name, comment_auto, comment_text) values ('${tenant}', 'סבב ותיק', true, 'תודה!') returning id`,
+  );
+  const pLate = one(`insert into social_posts (tenant_id, title, base_text, campaign_id) values ('${tenant}', 'פוסט', 'טקסט', '${late}') returning id`);
+  const pEarly = one(`insert into social_posts (tenant_id, title, base_text, campaign_id) values ('${tenant}', 'פוסט', 'טקסט', '${early}') returning id`);
+  one(
+    `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+     select '${tenant}', '${pLate}', '${late}', '${tgt}', 'published', now(), now() - interval '20 days' + (g * interval '1 minute'), ''
+     from generate_series(1, 40) g; select 1`,
+  );
+  one(
+    `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+     select '${tenant}', '${pLate}', '${late}', '${tgt}', 'published', now(), now() - interval '30 minutes' + (g * interval '1 second'), ''
+     from generate_series(1, 2) g; select 1`,
+  );
+  one(
+    `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+     select '${tenant}', '${pEarly}', '${early}', '${tgt}', 'published', now(), now() - interval '8 hours' + (g * interval '1 minute'), ''
+     from generate_series(1, 3) g; select 1`,
+  );
+  const scope = `q.campaign_id in ('${late}', '${early}')`;
+  /* THE ARM'S OWN THREE ROUND CONDITIONS, spelled as the arm spells them:
+     the switch, a text that is not blank once trimmed, and NOT archived. The
+     last two were wrong in the first version of this block — `<> ''` admits a
+     whitespace-only text the arm refuses, and nothing excluded an archived
+     round at all. Review found both; both are fixed in the read as well. */
+  const common = `from social_queue q join social_campaigns c on c.id = q.campaign_id
+     where q.status='published' and q.comment_status=''
+       and c.comment_auto = true and not (coalesce(c.comment_text, '') ~* '^[[:space:]]*$')
+       and c.status <> 'archived' and ${scope}`;
+  /* THE FLOORS, exactly as comment-auto-since holds them. */
+  const floors = `(values ('${late}'::uuid, now() - interval '1 hour'), ('${early}'::uuid, now() - interval '30 days')) as f(cid, floor_at)`;
+
+  /* ── THE FIX AS FIRST SHIPPED: one global minimum ─────────────────────── */
+  const global_ = rows(
+    `select q.campaign_id::text, (q.published_at >= (select min(floor_at) from ${floors} where true))::text
+     ${common} and q.published_at >= (select min(floor_at) from ${floors} where true)
+     order by q.published_at asc nulls last limit 40`,
+  );
+  is(global_.length === 40, 'the global floor fills the whole window — forty rows come back, exactly as it did on the real account');
+  is(
+    global_.every((r) => r[0] === late),
+    'and every one of them belongs to the round that was switched on late',
+  );
+  /* The screen then drops each of them, because each is older than its own
+     round's floor — which is why the rail was still empty. */
+  const deadUnderGlobal = one(
+    `select count(*) ${common}
+       and q.published_at >= (select min(floor_at) from ${floors} where true)
+       and q.published_at < (select floor_at from ${floors} where f.cid = q.campaign_id)`,
+  );
+  is(Number(deadUnderGlobal) >= 40, 'all of which the screen throws away: they are older than their own round’s floor, so the arm will never see them again');
+
+  /* ── THE SHAPE THAT SHIPS: a floor per round ──────────────────────────── */
+  const perRound = rows(
+    `select q.campaign_id::text, to_char(q.published_at, 'YYYY-MM-DD HH24:MI:SS')
+     ${common} and q.published_at >= (select floor_at from ${floors} where f.cid = q.campaign_id)
+     order by q.published_at asc nulls last limit 40`,
+  );
+  is(perRound.length === 5, 'the per-round floor returns the five rows that are really waiting, and only those');
+  is(
+    perRound.filter((r) => r[0] === early).length === 3 && perRound.filter((r) => r[0] === late).length === 2,
+    'three from the veteran round and two from the one switched on late — no round silently loses its place',
+  );
+  is(perRound[0][0] === early, 'and the oldest live publication heads the rail, which is the comment due next');
+
+  /*
+   * ─── AND A STOPPED ROUND MUST NOT TAKE THE WINDOW ─────────────────────
+   *
+   * Found by an adversarial review of the fix above, then confirmed on the
+   * owner's own account: one of his rounds is archived and still carries the
+   * switch. stopCampaign() writes status='archived' and nothing else — the
+   * switch stays on, the text stays, the floor stays, and rows that were
+   * already published are not cancellable, so they keep comment_status=''
+   * for ever. Older than anything a live round publishes afterwards, they
+   * would be rows 1..40 of this oldest-first window on every poll.
+   */
+  const dead = one(
+    `insert into social_campaigns (tenant_id, name, status, comment_auto, comment_text) values ('${tenant}', 'סבב שנעצר', 'archived', true, 'תודה!') returning id`,
+  );
+  /* AND ONE WHOSE TEXT IS ONLY SPACES — `<> ''` lets it through, the arm's
+     own `!comment_text.trim()` does not. */
+  const blank = one(
+    `insert into social_campaigns (tenant_id, name, comment_auto, comment_text) values ('${tenant}', 'סבב עם רווחים', true, '   ') returning id`,
+  );
+  const pDead = one(`insert into social_posts (tenant_id, title, base_text, campaign_id) values ('${tenant}', 'פוסט', 'טקסט', '${dead}') returning id`);
+  const pBlank = one(`insert into social_posts (tenant_id, title, base_text, campaign_id) values ('${tenant}', 'פוסט', 'טקסט', '${blank}') returning id`);
+  for (const [c, post] of [[dead, pDead], [blank, pBlank]] as const) {
+    one(
+      `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+       select '${tenant}', '${post}', '${c}', '${tgt}', 'published', now(), now() - interval '10 days' + (g * interval '1 minute'), ''
+       from generate_series(1, 60) g; select 1`,
+    );
+  }
+  const widened = `q.campaign_id in ('${late}', '${early}', '${dead}', '${blank}')`;
+  const twoTests = `from social_queue q join social_campaigns c on c.id = q.campaign_id
+     where q.status='published' and q.comment_status=''
+       and c.comment_auto = true and coalesce(c.comment_text, '') <> '' and ${widened}`;
+  const floors2 = `(values ('${late}'::uuid, now() - interval '1 hour'), ('${early}'::uuid, now() - interval '30 days'), ('${dead}'::uuid, now() - interval '30 days'), ('${blank}'::uuid, now() - interval '30 days')) as f(cid, floor_at)`;
+  /* WITHOUT the two conditions, the stopped round and the blank one take the
+     whole window — 40 rows, none of them from a round that can comment. */
+  const naive = rows(
+    `select q.campaign_id::text ${twoTests}
+       and q.published_at >= (select floor_at from ${floors2} where f.cid = q.campaign_id)
+     order by q.published_at asc nulls last limit 40`,
+  );
+  is(naive.length === 40, 'without the archived and trim tests the window fills again — forty rows');
+  is(
+    naive.every((r) => r[0] === dead || r[0] === blank),
+    'and every one of them belongs to a round that will never write a comment: one stopped, one with nothing but spaces',
+  );
+  /* WITH them, the five live rows are back at the front. */
+  const guarded = rows(
+    `select q.campaign_id::text
+     from social_queue q join social_campaigns c on c.id = q.campaign_id
+     where q.status='published' and q.comment_status=''
+       and c.comment_auto = true and not (coalesce(c.comment_text, '') ~* '^[[:space:]]*$')
+       and c.status <> 'archived' and ${widened}
+       and q.published_at >= (select floor_at from ${floors2} where f.cid = q.campaign_id)
+     order by q.published_at asc nulls last limit 40`,
+  );
+  is(guarded.length === 5, 'with them the rail is the five live rows again, and the 120 dead ones are not in it');
+  is(
+    guarded.every((r) => r[0] === early || r[0] === late),
+    'only the two rounds that can really write a comment',
+  );
+  /* THE TRIM TEST IS THE ARM'S TEST, not an approximation of it. */
+  const trimAgrees = rows(
+    `select v, (not (v ~* '^[[:space:]]*$'))::text, (v is not null and length(regexp_replace(v, '^[[:space:]]+|[[:space:]]+$', '', 'g')) > 0)::text
+     from (values ('תודה!'), ('  '), (''), (e'\n\t'), (' א ')) as t(v)`,
+  );
+  is(
+    trimAgrees.length === 5 && trimAgrees.every((r) => r[1] === r[2]),
+    'the regex the read uses and a real trim agree on every class of text, blank lines and tabs included',
+  );
+  is(
+    perRound.every((r, i) => i === 0 || perRound[i - 1][1] <= r[1]),
+    'the whole rail is ordered by publication time, oldest first',
+  );
+}
+
 /* ── AND THE CLIENT REALLY ASKS THE DATABASE THESE QUESTIONS ───────────── */
 {
   const c = code('src/lib/social/client.ts');
   const from = c.indexOf('export async function listCommentsArming');
   is(from > 0, 'listCommentsArming is where this file can find it');
   const fn = c.slice(from, c.indexOf('\nexport ', from + 1));
-  is(/social_campaigns!inner\(comment_auto, comment_text\)/.test(fn), 'the read joins the round rather than filtering it on the screen');
+  is(/social_campaigns!inner\(comment_auto, comment_text, status\)/.test(fn), 'the read joins the round rather than filtering it on the screen');
   is(/\.eq\('campaign\.comment_auto', true\)/.test(fn), 'and asks for the switch in the database');
-  is(/\.neq\('campaign\.comment_text', ''\)/.test(fn), 'and for words to say, which is the arm’s own second condition');
+  is(
+    /\.not\('campaign\.comment_text', 'imatch', '\^\[\[:space:\]\]\*\$'\)/.test(fn),
+    'and for words to say as the ARM asks it — trimmed, not merely non-empty',
+  );
+  is(!/\.neq\('campaign\.comment_text', ''\)/.test(fn), 'never `<> \'\'` again: that admits a round whose text is only spaces');
+  is(/\.neq\('campaign\.status', 'archived'\)/.test(fn), 'and it skips a stopped round, which is the arm’s third condition');
+  is(
+    /campaign:social_campaigns!inner\(comment_auto, comment_text, status\)/.test(fn),
+    'with status in the embed, so the column it filters on is one it selected',
+  );
   is(/ascending: true/.test(fn), 'and takes the OLDEST, which is the comment due next');
   is(!/ascending: false/.test(fn), 'never the newest, which is the end that was being shown');
-  is(/if \(!floors\.length\) return \[\];/.test(fn), 'with no stamp at all it asks for nothing: no round can arm anything');
+  is(/if \(!rounds\.length\) return \[\];/.test(fn), 'with no stamp at all it asks for nothing: no round can arm anything');
+  /* ── THE PER-ROUND FLOOR, pinned to the string that carries it ────────── */
+  is(
+    /and\(campaign_id\.eq\.\$\{id\},published_at\.gte\.\$\{at\}\)/.test(fn),
+    'each round carries its OWN floor into the filter, not one minimum for all of them',
+  );
+  is(!/Math\.min/.test(fn), 'never a single global minimum again — that is the shape that came back forty rows dead');
+  is(/UUID_ONLY\.test\(id\)/.test(fn), 'and a key that is not a round id never reaches the filter string');
+  is(
+    /\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\$/.test(c),
+    'anchored at both ends, so a comma or a bracket cannot be smuggled past it',
+  );
+  is(
+    /for \(let i = 0; i < rounds\.length; i \+= ARMING_ROUNDS_PER_READ\)/.test(fn),
+    'the rounds are chunked rather than capped, so no account loses a round off the rail',
+  );
+  is(/\.slice\(0, limit\)/.test(fn) && fn.indexOf('.sort(') < fn.lastIndexOf('.slice(0, limit)'), 'and the merged chunks are ordered BEFORE the window is cut, not after');
+  is(!/localeCompare/.test(fn), 'ordered by an ordinal compare: a locale collation does not order a fractional second against a whole one');
+  is(
+    /if \(reads\.some\(\(r\) => r\.error\)\) return \[\];/.test(fn),
+    'and one chunk that failed is not passed off as the whole answer',
+  );
   const dash = code('src/app/social/page.tsx');
   is(/autoSincePromise\.then\(\(s\) => listCommentsArming\(s\)\)/.test(dash), 'and the dashboard feeds it the floors it already reads, without a second request');
 }

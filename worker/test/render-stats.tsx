@@ -52,7 +52,7 @@ function items(d: {
       /* 14.12.2026 · the published column leads with the cumulative total now
          (page.tsx), and this is the fixture the 320px measurement runs on, so
          the widest real string has to be the one measured. */
-      sub: d.lifetime ? `${d.lifetime} מתחילת השימוש` : d.week ? `${d.week} מתחילת השבוע` : undefined,
+      sub: d.lifetime && d.week ? `${d.week} השבוע · ${d.lifetime} סה״כ` : d.lifetime ? `${d.lifetime} סה״כ` : d.week ? `${d.week} מתחילת השבוע` : undefined,
       href: '/social/history?status=published&range=1',
     },
     {

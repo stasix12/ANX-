@@ -2229,12 +2229,42 @@ export default function SocialDashboard() {
                    * a slow read leaves the tile with a figure rather than a
                    * blank — and a failed one leaves it exactly as it was.
                    */
+                  /*
+                   * ─── 14.12.2026 · שתי הספירות בשורה אחת ───────────────────────
+                   *
+                   *   "מאשר הכל" — to restoring the weekly figure AND keeping the
+                   *   lifetime counter where it can be seen.
+                   *
+                   * The counter replaced the weekly line here because a block
+                   * of its own measured 188px at 360px against 22px of
+                   * ceiling — so the owner lost "223 מתחילת השבוע" to get
+                   * a counter he could see. He wanted both.
+                   *
+                   * Both fit, and that is measured rather than hoped: with
+                   * this line the strip is 79/82/86/91/84/84px at
+                   * 320/360/390/430/768/1280 — the SAME six numbers it
+                   * measured carrying the counter alone, and the same 91px
+                   * ceiling stat-strip.test.ts holds it to. The sub-line
+                   * wraps inside the column it already had, so a second
+                   * figure costs words, not pixels.
+                   *
+                   * SHORTER WORDS, because two figures share one 8px line at
+                   * 320px: "השבוע" and "סה״כ" where one figure could afford
+                   * "מתחילת השבוע". The single-figure forms keep the long
+                   * wording: nothing is competing with them for the line.
+                   *
+                   * The weekly figure stays until the count has been read, so
+                   * a slow read leaves the tile with a figure rather than a
+                   * blank — and a failed one leaves it exactly as it was.
+                   */
                   sub:
-                    lifetime && lifetime.published > 0
-                      ? `${lifetime.published.toLocaleString('he-IL')} מתחילת השימוש`
-                      : data.weekPublished
-                        ? `${data.weekPublished} מתחילת השבוע`
-                        : undefined,
+                    lifetime && lifetime.published > 0 && data.weekPublished
+                      ? `${data.weekPublished} השבוע · ${lifetime.published.toLocaleString('he-IL')} סה״כ`
+                      : lifetime && lifetime.published > 0
+                        ? `${lifetime.published.toLocaleString('he-IL')} סה״כ`
+                        : data.weekPublished
+                          ? `${data.weekPublished} מתחילת השבוע`
+                          : undefined,
                   /* &range=1, because this column alone is a TODAY count
                      (countPublishedSince(startOfZonedDay)); without it a tap
                      on "7" opened every publication ever made. */

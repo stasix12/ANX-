@@ -6072,8 +6072,24 @@ export type LifetimeStats = {
   successRate: number | null;
   /** The first publication on record, ISO, or null if there has never been one. */
   firstAt: string | null;
-  /** How many of the totals came from rows the queue no longer holds. */
-  recovered: number;
+  /**
+   * How many of `published` came from rows the queue no longer holds — and,
+   * separately, how many of `failed` did.
+   *
+   * ─── 14.12.2026 · WHY THIS IS TWO FIELDS AND NOT ONE ────────────────────
+   *
+   * It was a single `recovered: archPub + archFail`, and the card drew it
+   * under the headline as "מתוכם N שוחזרו" — "of them". The "them" is the
+   * PUBLISHED total, which contains archPub and not archFail, so the figure
+   * was overstated by every recovered failure: on the live account it said
+   * 990 where the true answer was 265. On an account whose queue has been
+   * cleared it could exceed the headline it claimed to be part of.
+   *
+   * A number that is a subset of something must be counted over that
+   * something. Two fields, so neither caller can pick the wrong one.
+   */
+  recoveredPublished: number;
+  recoveredFailed: number;
 };
 
 /**
@@ -6136,7 +6152,8 @@ export async function lifetimeStats(): Promise<LifetimeStats> {
        the invented figure this module keeps being rebuilt to refuse. */
     successRate: finished > 0 ? (published / finished) * 100 : null,
     firstAt: stamps.length ? stamps.sort()[0] : null,
-    recovered: (archPub.count ?? 0) + (archFail.count ?? 0),
+    recoveredPublished: archPub.count ?? 0,
+    recoveredFailed: archFail.count ?? 0,
   };
 }
 

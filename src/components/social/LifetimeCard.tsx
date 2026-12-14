@@ -83,6 +83,43 @@ function StartMark() {
   );
 }
 
+/**
+ * ─── 14.12.2026 · A PERCENTAGE MAY NOT ARGUE WITH THE CELL BESIDE IT ──────
+ *
+ * `successRate.toFixed(1)` rounds, and rounding crosses the two boundaries
+ * that this card's columns stand on:
+ *
+ *   10,861 published and 5 failed → 99.954% → toFixed(1) → "100.0%"
+ *        printed directly beside a נכשלו column reading 5.
+ *   1 published and 5,000 failed  →  0.020% → toFixed(1) →   "0.0%"
+ *        printed directly under a headline reading 1.
+ *
+ * Both are the screen contradicting itself in one glance, and the first needs
+ * only ONE failure in 2,001 to appear. So the two exact cases are answered
+ * exactly, and everything between them is TRUNCATED rather than rounded —
+ * truncation cannot reach 100.0 while a failure exists — widening by a
+ * decimal until the figure stops reading as zero.
+ *
+ * A hand-picked 99.9% was the other option and it is worse: it is a third
+ * number, belonging to neither the data nor the arithmetic.
+ */
+function rateLabel(rate: number, published: number, failed: number): string {
+  /* The two boundaries are facts, not roundings: with no publications at all
+     the rate IS zero, and with no failures at all it IS a hundred. */
+  if (published === 0) return '0.0%';
+  if (failed === 0) return '100.0%';
+  /* Past them, both cells hold a number, so the figure is neither 0 nor 100.
+     Round to one decimal as the database query does — and only when that
+     rounding lands on a boundary the account is not on, widen the precision
+     until the printed figure stops saying something the cell beside it
+     contradicts. 10,861 of 10,866 reads 99.95%, never a flat 100.0%. */
+  for (let d = 1; d <= 4; d += 1) {
+    const s = rate.toFixed(d);
+    if (Number(s) > 0 && Number(s) < 100) return `${s}%`;
+  }
+  return rate < 50 ? '<0.0001%' : '>99.9999%';
+}
+
 /** One supporting figure under the headline. */
 function Small({
   icon,
@@ -145,7 +182,7 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
     );
   }
 
-  const { published, failed, successRate, firstAt, recovered } = stats;
+  const { published, failed, successRate, firstAt, recoveredPublished, recoveredFailed } = stats;
 
   return (
     <Card
@@ -170,7 +207,7 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
           {published.toLocaleString('he-IL')}
         </b>
         <span dir="auto" className="mt-0.5 block text-[13px] font-bold leading-tight text-mist-100">
-          {t('פרסומים לקבוצות')}
+          {t('פרסומים שיצאו')}
         </span>
       </div>
 
@@ -192,7 +229,7 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
           tone={successRate === null ? 'neutral' : 'brand'}
           /* NULL IS NOT ZERO: before anything has reached a final status there
              is no rate at all, and 0% over it is a lie about the account. */
-          value={successRate === null ? '—' : `${successRate.toFixed(1)}%`}
+          value={successRate === null ? '—' : rateLabel(successRate, published, failed)}
           label={t('אחוז הצלחה')}
         />
         <Small
@@ -205,18 +242,40 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
 
       {/*
         ─── WHERE PART OF THE TOTAL CAME FROM, SAID OUT LOUD ─────────────────
-        *
-        * "יש לפרט את מקורות הנתונים ששימשו לשחזור" — and this is the honest
-        * place for it: the figure above is bigger than the queue, and a person
-        * who counts the history screen's rows will find fewer. The line only
-        * exists when there is something to disclose.
+
+        "יש לפרט את מקורות הנתונים ששימשו לשחזור" — and this is the honest
+        place for it: the figure above is bigger than the queue, and a person
+        who counts the history screen's rows will find fewer. The line only
+        exists when there is something to disclose.
+
+        ─── 14.12.2026 · TWO CORRECTIONS, BOTH OF THEM THE LINE LYING ───────
+
+        1  IT SAID "מתוכם N" WITH N COUNTING FAILURES TOO. "Of them" is the
+           headline, which holds recovered PUBLICATIONS and not recovered
+           failures; on the live account the line read 990 where the true
+           subset was 265. Where the queue has been cleared the figure could
+           exceed the very total it claimed to be part of. Each count is now
+           named by what it counts, and the two are never added together.
+
+        2  IT SAID "מיומן הפעילות", WHICH IS THE WRONG SOURCE FOR MOST ROWS.
+           The archive has two writers (social-schema-v53.sql): the one-off
+           backfill, which reads the activity log, and the BEFORE DELETE
+           trigger, which copies the row as it is deleted. After the backfill
+           every new archive row comes from the trigger and never touched the
+           log. "משורות שכבר נמחקו" is true of both writers — the backfill's
+           own WHERE clause requires that the queue row is already gone — so
+           it is the one description that cannot become false.
       */}
-      {recovered > 0 && (
+      {recoveredPublished + recoveredFailed > 0 && (
         <p dir="auto" className="mt-2.5 text-center text-[11px] font-semibold leading-snug text-mist-500">
           {/* ONE SENTENCE, NOT THREE FRAGMENTS: a line assembled from pieces
               translates into word order that belongs to Hebrew and to no
               other language. See RU_PAT for the Russian. */}
-          {t(`מתוכם ${recovered.toLocaleString('he-IL')} שוחזרו מיומן הפעילות אחרי שהשורות המקוריות נמחקו`)}
+          {recoveredPublished > 0 && recoveredFailed > 0
+            ? t(`מתוכם ${recoveredPublished.toLocaleString('he-IL')} פרסומים ו-${recoveredFailed.toLocaleString('he-IL')} כשלונות שוחזרו משורות שכבר נמחקו`)
+            : recoveredPublished > 0
+              ? t(`מתוכם ${recoveredPublished.toLocaleString('he-IL')} פרסומים שוחזרו משורות שכבר נמחקו`)
+              : t(`${recoveredFailed.toLocaleString('he-IL')} כשלונות שוחזרו משורות שכבר נמחקו`)}
         </p>
       )}
 

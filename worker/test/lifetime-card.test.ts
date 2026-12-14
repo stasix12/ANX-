@@ -75,6 +75,19 @@ const html = (stats: LifetimeStats | null, error = false) =>
   );
   is(/failed\s*=\s*\(liveFail\.count \?\? 0\) \+ \(archFail\.count \?\? 0\)/.test(fn), 'the failures likewise');
 
+  /*
+   * ─── 14.12.2026 · A SUBSET IS COUNTED OVER THE THING IT IS A SUBSET OF ──
+   *
+   * This returned one `recovered: archPub + archFail`, and the card drew it
+   * under the headline as "מתוכם N" — "of them". The headline is
+   * livePub + archPub, so the figure was overstated by every recovered
+   * FAILURE: 990 on the live account where the true subset was 265, and on a
+   * cleared queue it can exceed the total it claims to be part of.
+   */
+  is(/recoveredPublished: archPub\.count \?\? 0/.test(fn), 'the recovered publications are counted on their own');
+  is(/recoveredFailed: archFail\.count \?\? 0/.test(fn), 'and the recovered failures on theirs');
+  is(!/recovered: /.test(fn), 'with no single `recovered` for a caller to add the two together by mistake');
+
   /* Four head counts and nothing transferred but the numbers — this runs on a
      phone, against Tokyo. */
   const heads = fn.match(/head\(\)/g) ?? [];
@@ -119,17 +132,49 @@ const html = (stats: LifetimeStats | null, error = false) =>
   is(!/lifetimeStats\(/.test(wave), 'and lifetimeStats() is NOT in it');
 
   /*
-   * IT IS KEYED ON THE ONE THING THAT MOVES IT. `today + failedToday` is the
-   * count of publications that reached a final status since midnight — it is
-   * already on screen and already paid for. When it goes up, the lifetime
-   * total is one larger, which is exactly when the card must re-read.
+   * IT IS KEYED ON WHAT MOVES IT. The day's published and failed counts are
+   * already on screen and already paid for; when either moves, a publication
+   * has just reached a final status and the lifetime total is one different.
    */
   is(
-    /const finishedToday = data \? data\.today \+ data\.failedToday : -1;/.test(dash),
+    /const publishedToday = data \? data\.today : -1;/.test(dash) && /const failedToday = data \? data\.failedToday : -1;/.test(dash),
     'the trigger is the day’s finished publications, read off state the screen already has',
   );
-  is(/\}, \[finishedToday\]\);/.test(dash), 'and that is the effect’s only dependency, so a quiet hour costs nothing');
-  is(/if \(finishedToday < 0\) return;/.test(dash), 'with -1 ("nothing read yet") held apart from a real count of zero');
+  is(/if \(publishedToday < 0\) return;/.test(dash), 'with -1 ("nothing read yet") held apart from a real count of zero');
+
+  /*
+   * ─── 14.12.2026 · TWO DEPENDENCIES, NEVER THEIR SUM ────────────────────
+   *
+   * It was `data.today + data.failedToday`, and a sum is blind to a RETRY:
+   * retryQueueItem updates the row in place, so a failed row going back out
+   * leaves the sum where it was while the lifetime split really did change.
+   * The card then drew a published count one too low and a failed count one
+   * too high until some unrelated publication moved the sum.
+   */
+  is(
+    /\}, \[publishedToday, failedToday, lifetimeRetryAt\]\);/.test(dash),
+    'and the two are separate dependencies, so a retry that swaps one for the other is seen',
+  );
+  is(!/data\.today \+ data\.failedToday/.test(dash), 'they are never added together into one number');
+
+  /*
+   * ─── 14.12.2026 · AND A FAILED READ MUST BE RETRYABLE ──────────────────
+   *
+   * With only the day counters in the deps a failure was PERMANENT: on a
+   * quiet account they do not move for hours, so one dropped request left
+   * the card reading "לא הצלחנו לקרוא את המונה." for the rest of the
+   * session. Pull-to-refresh could not clear it either — every refresh on
+   * this screen goes through load(), and load() does not move a counter that
+   * has not changed. The one thing a person reaches for could not help.
+   */
+  is(
+    /const lifetimeRetryAt = lifetimeFailed && updatedAt \? updatedAt\.getTime\(\) : 0;/.test(dash),
+    'while the counter is failed, every successful refresh is also a retry',
+  );
+  is(
+    /lifetimeFailed && updatedAt \?/.test(dash) && /: 0;/.test(dash),
+    'and it is a constant 0 while the counter is healthy, so a quiet hour still costs nothing',
+  );
 
   /* A counter that cannot be read must not take the dashboard down with it. */
   is(/setLifetimeFailed\(true\)/.test(dash), 'a failed read is caught and reported by the card');
@@ -144,7 +189,8 @@ const OWNER: LifetimeStats = {
   failed: 1240,
   successRate: (10861 / (10861 + 1240)) * 100,
   firstAt: '2026-09-18T11:40:00.000Z',
-  recovered: 990,
+  recoveredPublished: 265,
+  recoveredFailed: 725,
 };
 
 {
@@ -154,7 +200,10 @@ const OWNER: LifetimeStats = {
   is(out.includes('89.8%'), 'and the rate to one decimal');
   is(out.includes('18.09.2026'), 'and the first publication on record, as a date in Asia/Jerusalem');
   is(out.includes('מתחילת השימוש'), 'the card says which period it is about');
-  is(out.includes('פרסומים לקבוצות'), 'and what the big number counts');
+  /* NOT "לקבוצות": social_targets.channel also allows facebook_page and
+     instagram, and not one of the six reads filters on channel. */
+  is(out.includes('פרסומים שיצאו'), 'and what the big number counts, in words no narrower than the count');
+  is(!out.includes('פרסומים לקבוצות'), 'and it does not claim a channel the count was never filtered on');
 
   /*
    * ─── WHERE PART OF THE TOTAL CAME FROM, SAID OUT LOUD ─────────────────
@@ -165,8 +214,19 @@ const OWNER: LifetimeStats = {
    * history screen's rows will find fewer. Without this line that gap is the
    * card looking wrong.
    */
-  is(out.includes('990'), 'the recovered count is disclosed');
-  is(/מתוכם[^<]*שוחזרו מיומן הפעילות/.test(out.replace(/<!--[\s\S]*?-->/g, '')), 'in one sentence that says where they came from');
+  /*
+   * THE DISCLOSURE IS ABOUT THE HEADLINE, so the number in it is the subset
+   * of the headline and not the whole archive. 990 is what this card really
+   * printed on 13.12.2026, and it was wrong by every recovered failure.
+   */
+  const text = out.replace(/<!--[\s\S]*?-->/g, '');
+  is(text.includes('265'), 'the recovered PUBLICATIONS are disclosed');
+  is(text.includes('725'), 'and the recovered failures, named as failures');
+  is(!text.includes('990'), 'and the two are never added into one figure under the published headline');
+  /* "מיומן הפעילות" is the wrong source for everything the v53 BEFORE DELETE
+     trigger archived, which after the one-off backfill is every new row. */
+  is(!/מיומן הפעילות/.test(text), 'and the line does not name a source most of those rows never came from');
+  is(/שוחזרו משורות שכבר נמחקו/.test(text), 'it says the one thing that is true of both of the archive’s writers');
 
   /* The headline is the largest thing on the card — it is the request. */
   const head = /text-\[clamp\(34px,11vw,46px\)\][^>]*>([^<]*)</.exec(out);
@@ -175,22 +235,64 @@ const OWNER: LifetimeStats = {
 
 {
   /* A BRAND-NEW ACCOUNT. The case that must not invent anything. */
-  const out = html({ published: 0, failed: 0, successRate: null, firstAt: null, recovered: 0 });
+  const out = html({ published: 0, failed: 0, successRate: null, firstAt: null, recoveredPublished: 0, recoveredFailed: 0 });
   is(out.includes('>0<'), 'a fresh account shows a real zero for what it has published');
   is(!out.includes('0%') && !out.includes('0.0%'), 'but NOT a 0% success rate, which would read as a catastrophe');
   is((out.match(/—/g) ?? []).length === 2, 'the rate and the first date are both em dashes — the honest answer to "there is none"');
   is(!/\d{2}\.\d{2}\.\d{4}/.test(out), 'and no date is printed at all, invented or otherwise');
   is(out.includes('המונה יתחיל לספור מהפרסום הראשון'), 'with one sentence saying the counter has not started yet');
-  is(!/שוחזרו מיומן הפעילות/.test(out), 'and nothing about recovery, because nothing was recovered');
+  is(!/שוחזרו/.test(out), 'and nothing about recovery, because nothing was recovered');
 }
 
 {
   /* RECOVERED = 0 ON A BUSY ACCOUNT: the disclosure line is conditional, not
      decorative. A second tenant on the same installation really is in this
      state. */
-  const out = html({ published: 8565, failed: 3089, successRate: 73.5, firstAt: '2026-10-01T01:29:00.000Z', recovered: 0 });
+  const out = html({ published: 8565, failed: 3089, successRate: 73.5, firstAt: '2026-10-01T01:29:00.000Z', recoveredPublished: 0, recoveredFailed: 0 });
   is(out.includes('8,565'), 'the total is drawn');
-  is(!/שוחזרו מיומן הפעילות/.test(out), 'and the recovery line is absent when there is nothing to disclose');
+  is(!/שוחזרו/.test(out), 'and the recovery line is absent when there is nothing to disclose');
+}
+
+{
+  /*
+   * ─── 14.12.2026 · THE RATE MAY NOT ARGUE WITH THE CELL BESIDE IT ───────
+   *
+   * `successRate.toFixed(1)` ROUNDS, and rounding crosses both boundaries the
+   * card's columns stand on. One failure in 2,001 is enough for the top one.
+   */
+  const near100 = html({ published: 10861, failed: 5, successRate: (10861 / 10866) * 100, firstAt: OWNER.firstAt, recoveredPublished: 0, recoveredFailed: 0 });
+  is(!near100.includes('100.0%'), 'a rate of 99.954% is not printed as 100.0% beside a failure count of 5');
+  is(near100.includes('99.95%'), 'it widens a decimal instead — 99.95%, which is the arithmetic');
+
+  const near0 = html({ published: 1, failed: 5000, successRate: (1 / 5001) * 100, firstAt: OWNER.firstAt, recoveredPublished: 0, recoveredFailed: 0 });
+  is(!/>0\.0%</.test(near0), 'and 0.0199% is not printed as 0.0% under a headline that says 1');
+  is(near0.includes('0.02%'), 'and widens one there too, until the figure stops reading as nothing');
+
+  /* THE TWO EXACT CASES STAY EXACT — they are not roundings at all. */
+  const perfect = html({ published: 500, failed: 0, successRate: 100, firstAt: OWNER.firstAt, recoveredPublished: 0, recoveredFailed: 0 });
+  is(perfect.includes('100.0%'), 'a real 100% — no failures at all — still reads 100.0%');
+  const none = html({ published: 0, failed: 12, successRate: 0, firstAt: null, recoveredPublished: 0, recoveredFailed: 0 });
+  is(none.includes('0.0%'), 'and a real 0% — nothing has ever succeeded — still reads 0.0%');
+}
+
+{
+  /*
+   * ONLY FAILURES RECOVERED. The sentence may not open with "מתוכם": none of
+   * the headline came from the archive, so there is no "them" to be part of.
+   */
+  const out = html({ published: 400, failed: 300, successRate: (400 / 700) * 100, firstAt: OWNER.firstAt, recoveredPublished: 0, recoveredFailed: 300 });
+  const text = out.replace(/<!--[\s\S]*?-->/g, '');
+  is(/300 כשלונות שוחזרו/.test(text), 'the recovered failures are disclosed on their own');
+  is(!/מתוכם/.test(text), 'and the line does not call them a subset of a headline they are not in');
+}
+
+{
+  /* THE CLEARED QUEUE — the case v53 exists for, and the one where the old
+     single `recovered` could exceed the headline it claimed to be part of. */
+  const out = html({ published: 40, failed: 300, successRate: (40 / 340) * 100, firstAt: OWNER.firstAt, recoveredPublished: 40, recoveredFailed: 300 });
+  const text = out.replace(/<!--[\s\S]*?-->/g, '');
+  is(!text.includes('340'), 'with everything recovered, no figure on the card is the sum of the two archives');
+  is(/40 פרסומים ו-300 כשלונות שוחזרו/.test(text), 'each is named by what it counts');
 }
 
 {

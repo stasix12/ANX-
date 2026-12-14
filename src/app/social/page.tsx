@@ -399,10 +399,40 @@ export default function SocialDashboard() {
    */
   const [lifetime, setLifetime] = useState<LifetimeStats | null>(null);
   const [lifetimeFailed, setLifetimeFailed] = useState(false);
-  const finishedToday = data ? data.today + data.failedToday : -1;
+  /*
+   * ─── 14.12.2026 · TWO FIGURES, NOT THEIR SUM ─────────────────────────────
+   *
+   * These were added together into one `finishedToday`, and a sum is blind to
+   * the one transition that moves both halves at once: a row RETRIED from
+   * failed back into published leaves today+1 and failedToday-1, the sum
+   * unchanged, and the effect never fires — while the lifetime split really
+   * did change. (retryQueueItem updates the row in place, so it leaves one
+   * bucket as it enters the other.) Two dependencies see it; their sum cannot.
+   */
+  const publishedToday = data ? data.today : -1;
+  const failedToday = data ? data.failedToday : -1;
+  /*
+   * ─── 14.12.2026 · AND A FAILED READ MUST BE RETRYABLE ────────────────────
+   *
+   * The day counters were the ONLY dependency, and that made a failure
+   * permanent: on a quiet account they do not move for hours, so one dropped
+   * request left the card reading "לא הצלחנו לקרוא את המונה." for the rest of
+   * the session — the thirty-second poll could not clear it, and neither
+   * could pull-to-refresh or the card's own refresh control, because all of
+   * them go through load() and load() does not move a day counter that has
+   * not changed. The one thing a person reaches for could not help.
+   *
+   * So while the counter is in a failed state, the dashboard's own
+   * last-successful-read instant joins the dependencies and every refresh is
+   * also a retry. Healthy, this is a constant 0 and contributes nothing: a
+   * quiet hour still costs no requests at all. The cost of the arrangement is
+   * exactly ONE extra read at the moment of recovery, when the value falls
+   * back to 0 — which is a confirmation, not a waste.
+   */
+  const lifetimeRetryAt = lifetimeFailed && updatedAt ? updatedAt.getTime() : 0;
   useEffect(() => {
     /* -1 is "this screen has not read anything yet", which is not a count. */
-    if (finishedToday < 0) return;
+    if (publishedToday < 0) return;
     let alive = true;
     lifetimeStats().then(
       (s) => {
@@ -421,7 +451,7 @@ export default function SocialDashboard() {
     return () => {
       alive = false;
     };
-  }, [finishedToday]);
+  }, [publishedToday, failedToday, lifetimeRetryAt]);
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();

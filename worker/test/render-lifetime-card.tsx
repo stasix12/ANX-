@@ -24,10 +24,13 @@
  *
  * Case 1 carries the owner's own account as the database held it on
  * 13.12.2026 — 10,861 published, 1,240 failed, 89.8%, first publication
- * 18.09.2026, of which 990 were recovered from the activity log after their
- * queue rows had been cascade-deleted. Those are the widths the card really
- * has to hold, and inventing rounder ones would be measuring a card nobody
- * owns.
+ * 18.09.2026, of which 265 publications and 725 failures came from rows the
+ * queue no longer holds. Those are the widths the card really has to hold,
+ * and inventing rounder ones would be measuring a card nobody owns.
+ *
+ * The two recovery counts are kept APART here on purpose: adding them was a
+ * real defect on 13.12.2026 — the card said "מתוכם 990" under a headline
+ * whose recovered part is 265.
  *
  * ─── WHAT EACH CASE IS FOR ───────────────────────────────────────────────
  *
@@ -59,7 +62,8 @@ const OWNER: LifetimeStats = {
   failed: 1240,
   successRate: (10861 / (10861 + 1240)) * 100,
   firstAt: '2026-09-18T11:40:00.000Z',
-  recovered: 990,
+  recoveredPublished: 265,
+  recoveredFailed: 725,
 };
 
 const FRESH: LifetimeStats = {
@@ -67,7 +71,8 @@ const FRESH: LifetimeStats = {
   failed: 0,
   successRate: null,
   firstAt: null,
-  recovered: 0,
+  recoveredPublished: 0,
+  recoveredFailed: 0,
 };
 
 const WIDEST: LifetimeStats = {
@@ -75,7 +80,8 @@ const WIDEST: LifetimeStats = {
   failed: 10000,
   successRate: 100,
   firstAt: '2026-09-18T11:40:00.000Z',
-  recovered: 118420,
+  recoveredPublished: 118420,
+  recoveredFailed: 9000,
 };
 
 const body = [
@@ -84,6 +90,27 @@ const body = [
   block('the read in flight — the card’s own skeleton', <LifetimeCard stats={null} />),
   block('the read failed — one sentence, and the card keeps its place', <LifetimeCard stats={null} error />),
   block('the widest it can get — six figures, five, and 100.0%', <LifetimeCard stats={WIDEST} />),
+  /*
+   * 6 — THE ROUNDING BOUNDARY. 10,861 / 5 is 99.954%, which toFixed(1) prints
+   * as "100.0%" directly beside a נכשלו column reading 5. The card must not
+   * claim a perfect record next to the failures that disprove it.
+   */
+  block(
+    'a rate that rounds to 100% with failures beside it — it may not say 100.0%',
+    <LifetimeCard stats={{ published: 10861, failed: 5, successRate: (10861 / 10866) * 100, firstAt: OWNER.firstAt, recoveredPublished: 0, recoveredFailed: 0 }} />,
+  ),
+  /* 7 — and the other boundary: 1 in 5,001 is 0.0199%, which rounds to 0.0%
+     under a headline that says 1. */
+  block(
+    'a rate that rounds to 0% over a headline of 1',
+    <LifetimeCard stats={{ published: 1, failed: 5000, successRate: (1 / 5001) * 100, firstAt: OWNER.firstAt, recoveredPublished: 0, recoveredFailed: 0 }} />,
+  ),
+  /* 8 — only failures were recovered. The sentence must not start with
+     "מתוכם", because none of the headline came from the archive. */
+  block(
+    'only failures recovered — the sentence may not say "of them"',
+    <LifetimeCard stats={{ published: 400, failed: 300, successRate: (400 / 700) * 100, firstAt: OWNER.firstAt, recoveredPublished: 0, recoveredFailed: 300 }} />,
+  ),
 ].join('');
 
 process.stdout.write(

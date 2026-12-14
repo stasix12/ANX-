@@ -66,7 +66,7 @@ import { MIN_REPEAT_HOURS, readRepeat, readSchedule, scheduleColumns, type Campa
 import { accountGapLabel, clampCommentDelay } from '@/lib/social/rules';
 import { OVERDUE_AFTER_SECONDS } from '@/lib/social/countdown';
 import { AUTOMATIC_WAITING_STATUSES, EMPTY_QUEUE_SUMMARY, IN_FLIGHT_STATUSES, TERMINAL_STATUSES, type QueueSummary } from '@/lib/social/status';
-import { SNAPSHOT, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
+import { SNAPSHOT, onAccountChange, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
 import { addDaysISO, agree, counted, formatTimeHe, ltr, startOfZonedDay, startOfZonedWeek, zonedDateISO, zonedToUtc } from '@/lib/social/time';
 import { projectQueue, spacingFrom } from '@/lib/social/projection';
 import { scheduleReadout } from '@/lib/social/schedule-readout';
@@ -430,6 +430,26 @@ export default function SocialDashboard() {
    * back to 0 — which is a confirmation, not a waste.
    */
   const lifetimeRetryAt = lifetimeFailed && updatedAt ? updatedAt.getTime() : 0;
+  /*
+   * ─── 14.12.2026 · AND IT IS DROPPED WHEN THE ACCOUNT CHANGES ─────────────
+   *
+   * Everything else on this screen is re-read every thirty seconds, so the
+   * previous account's figures survive at most one poll. This one is re-read
+   * only when the day's counters move — and on a quiet account they do not
+   * move for hours. Sign out, sign in as somebody else, and without this the
+   * strip would carry the previous account's lifetime total for the rest of
+   * the session, which is exactly the rule "אצל כל משתמש" forbids. The
+   * snapshot cache already knows when the user id changes; this listens to
+   * the same event rather than inventing a second auth listener.
+   */
+  useEffect(
+    () =>
+      onAccountChange(() => {
+        setLifetime(null);
+        setLifetimeFailed(false);
+      }),
+    [],
+  );
   useEffect(() => {
     /* -1 is "this screen has not read anything yet", which is not a count. */
     if (publishedToday < 0) return;
@@ -2169,12 +2189,12 @@ export default function SocialDashboard() {
                   tone: data.today ? 'good' : 'neutral',
                   label: 'פורסמו היום',
                   value: data.today,
-                  /* The week under the day, asked for by name. On a morning
-                     before the first publication the figure above is 0 and the
-                     column reads as no progress at all; this is the line that
-                     says otherwise. The daily ceiling it used to name is a
-                     whole sentence under the panel below, so it is not lost.
-                     */
+                  /* A SECOND FIGURE UNDER THE DAY, asked for by name. On a
+                     morning before the first publication the figure above is 0
+                     and the column reads as no progress at all; this is the
+                     line that says otherwise. Which figure it carries is the
+                     note below. The daily ceiling it used to name is a whole
+                     sentence under the panel below, so it is not lost. */
                   /*
                    * ─── 14.12.2026 · "אין את המונה" ──────────────────────
                    *
@@ -2185,20 +2205,31 @@ export default function SocialDashboard() {
                    * and this screen is one he has already had shortened.
                    *
                    * It REPLACES the weekly line rather than joining it: the
-                   * slot is one line of about twelve characters at 360px,
-                   * and two figures in it would truncate. The weekly figure
-                   * is still a filter away in היסטוריה, and the card below
-                   * holds the rest of the lifetime answer.
+                   * slot is two short lines at 360px and two figures in it
+                   * would wrap past the tile. AND THE WEEKLY FIGURE IS THEN
+                   * OFF THE SCREEN — an earlier draft of this note claimed it
+                   * was "a filter away in היסטוריה", which is not true and
+                   * was worth checking: weekPublished counts published_at
+                   * from Sunday 00:00 Asia/Jerusalem, while the history
+                   * screen's chips are rolling windows applied to
+                   * scheduled_at, so nothing there reproduces it. It is the
+                   * cost of this change, stated rather than dressed up, and
+                   * it is reversible in one line if he wants the week back.
+                   *
+                   * The query behind it stays in the wave because it is still
+                   * what this line draws until the first count lands and
+                   * whenever one fails.
                    *
                    * The weekly line stays until the count has been read, so
                    * a slow read leaves the tile with a figure rather than a
                    * blank — and a failed one leaves it exactly as it was.
                    */
-                  sub: lifetime
-                    ? `${lifetime.published.toLocaleString('he-IL')} מתחילת השימוש`
-                    : data.weekPublished
-                      ? `${data.weekPublished} מתחילת השבוע`
-                      : undefined,
+                  sub:
+                    lifetime && lifetime.published > 0
+                      ? `${lifetime.published.toLocaleString('he-IL')} מתחילת השימוש`
+                      : data.weekPublished
+                        ? `${data.weekPublished} מתחילת השבוע`
+                        : undefined,
                   /* &range=1, because this column alone is a TODAY count
                      (countPublishedSince(startOfZonedDay)); without it a tap
                      on "7" opened every publication ever made. */

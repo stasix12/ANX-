@@ -1777,7 +1777,7 @@ async function main(): Promise<void> {
    * the count has been read — and if the read fails — the column reads
    * exactly as it did before this change.
    */
-  pin('published column leads with the lifetime total', page, 'sub: lifetime');
+  pin('published column leads with the lifetime total', page, 'lifetime && lifetime.published > 0');
   pin('published column still carries the week behind it', page, '? `${data.weekPublished} מתחילת השבוע`');
   pin('comments column carries the week', page, 'data.weekComments ?');
   /* The two spans must never be confused for one another, so the second line

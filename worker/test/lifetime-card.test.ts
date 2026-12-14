@@ -134,16 +134,43 @@ const html = (stats: LifetimeStats | null, error = false) =>
    * pins are what stops it drifting back below the fold.
    */
   is(
-    /sub: lifetime\s*\n?\s*\? `\$\{lifetime\.published\.toLocaleString\('he-IL'\)\} מתחילת השימוש`/.test(dash),
+    /lifetime && lifetime\.published > 0\s*\n?\s*\? `\$\{lifetime\.published\.toLocaleString\('he-IL'\)\} מתחילת השימוש`/.test(dash),
     'the published tile’s sub-line carries the lifetime total, on the first screen',
   );
-  is(
-    dash.indexOf('sub: lifetime') < dash.indexOf('<LifetimeCard'),
-    'and it is read before the card that holds the rest of the answer, i.e. up in the strip',
-  );
-  /* The weekly line is the fallback, not a casualty: it still draws until the
-     count has been read, and stays if the read fails. */
+  /*
+   * ABOVE THE QUEUE, which is the whole point: the first version of this pin
+   * only required the strip to come before <LifetimeCard />, and the card is
+   * itself below the queue and the campaign swiper — so the pin would have
+   * held with the figure exactly where he could not find it. The hero is the
+   * first thing under the strip, so this is the real fold.
+   */
+  const subAt = dash.indexOf('lifetime && lifetime.published > 0');
+  is(subAt > 0, 'the sub-line is where this file can find it');
+  is(subAt < dash.indexOf('<LiveQueueHero'), 'and it is read BEFORE the queue hero — on the first screen, not under 227 rows');
+  is(subAt < dash.indexOf('<CardSwiper'), 'and before the campaign swiper that sat between it and the card');
+
+  /*
+   * A ZERO MUST NOT SILENCE THE LINE'S FALLBACK. `lifetime` is an OBJECT, so
+   * testing it for truthiness alone would make a read that came back with
+   * published === 0 hide a weekly figure that is not zero. The two cannot
+   * disagree against a healthy database — the week is a subset of the total —
+   * which is exactly why the only way to see that disagreement on screen is
+   * a bad read, and a bad read must not win over a good one.
+   */
+  is(/lifetime && lifetime\.published > 0/.test(dash), 'the lifetime line is drawn only when the counter has something to say');
   is(/: data\.weekPublished\s*\n?\s*\? `\$\{data\.weekPublished\} מתחילת השבוע`/.test(dash), 'with the weekly figure still there until the count arrives');
+
+  /*
+   * ─── 14.12.2026 · AND IT BELONGS TO ONE ACCOUNT ────────────────────────
+   *
+   * "אצל כל משתמש". Every other figure on this screen is re-read every thirty
+   * seconds, so a stale one survives at most one poll; this one is re-read
+   * only when the day's counters move, and on a quiet account they do not
+   * move for hours. Without this, signing in as somebody else would leave the
+   * previous account's lifetime total in the strip for the rest of the
+   * session — a number that is right about the wrong person.
+   */
+  is(/onAccountChange\(\(\) => \{\s*\n\s*setLifetime\(null\);\s*\n\s*setLifetimeFailed\(false\);/.test(dash), 'the counter is dropped the moment the signed-in account changes');
 
   /*
    * NOT IN THE WAVE. The dashboard's Promise.all re-runs every thirty
@@ -204,7 +231,20 @@ const html = (stats: LifetimeStats | null, error = false) =>
 
   /* A counter that cannot be read must not take the dashboard down with it. */
   is(/setLifetimeFailed\(true\)/.test(dash), 'a failed read is caught and reported by the card');
-  is(!/setLifetime\(null\)/.test(dash), 'and it does NOT discard the last good figure — a stale number beats a blank');
+  /*
+   * ─── 14.12.2026 · SCOPED TO THE READ, BECAUSE ONE PLACE MAY BLANK IT ────
+   *
+   * This read `!/setLifetime(null)/` over the whole file, which was right
+   * while nothing was allowed to blank the figure. An account change now is:
+   * a number that belongs to the previous user must go, and go at once. So
+   * the rule is pinned where it was always about — the read's own failure
+   * arm — and the one legal blanking is pinned separately, above.
+   */
+  const readFrom = dash.indexOf('lifetimeStats().then(');
+  is(readFrom > 0, 'the read is where this file can find it');
+  const readBody = dash.slice(readFrom, dash.indexOf('[publishedToday, failedToday, lifetimeRetryAt]', readFrom));
+  is(!/setLifetime\(null\)/.test(readBody), 'and it does NOT discard the last good figure — a stale number beats a blank');
+  is((dash.match(/setLifetime\(null\)/g) ?? []).length === 1, 'and exactly one place in the file blanks it: the account change');
 }
 
 /* ══════════ 3. WHAT THE CARD REALLY DRAWS ════════════════════════════ */

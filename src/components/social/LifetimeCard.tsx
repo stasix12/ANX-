@@ -237,7 +237,10 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
         />
         <Small
           icon={<RateMark />}
-          tone={successRate === null ? 'neutral' : 'neutral'}
+          /* Neutral at every value. It was brand-coloured when it sat under a
+             46px headline; in a row of four the total is the one that leads,
+             and a second coloured figure beside it competes with it. */
+          tone="neutral"
           /* NULL IS NOT ZERO: before anything has reached a final status there
              is no rate at all, and 0% over it is a lie about the account. */
           value={successRate === null ? '—' : rateLabel(successRate, published, failed)}

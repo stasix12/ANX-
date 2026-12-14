@@ -31,6 +31,9 @@ const ic = { className: 'h-[18px] w-[18px]', 'aria-hidden': true } as const;
 function items(d: {
   today: number;
   week: number;
+  /* The cumulative total the column leads with, as a formatted string —
+     "10,861". Absent on a brand-new account, where the week still shows. */
+  lifetime?: string;
   waiting: number;
   later: number;
   failed: number;
@@ -46,7 +49,10 @@ function items(d: {
       tone: d.today ? 'good' : 'neutral',
       label: 'פורסמו היום',
       value: d.today,
-      sub: d.week ? `${d.week} מתחילת השבוע` : undefined,
+      /* 14.12.2026 · the published column leads with the cumulative total now
+         (page.tsx), and this is the fixture the 320px measurement runs on, so
+         the widest real string has to be the one measured. */
+      sub: d.lifetime ? `${d.lifetime} מתחילת השימוש` : d.week ? `${d.week} מתחילת השבוע` : undefined,
       href: '/social/history?status=published&range=1',
     },
     {
@@ -82,9 +88,10 @@ function items(d: {
 }
 
 const CASES = [
-  { id: 'reference', data: { today: 124, week: 812, waiting: 162, later: 145, failed: 15, skipped: 3, comments: 0, commentsPending: 0, pending: 307 } },
+  { id: 'reference', data: { today: 124, week: 812, lifetime: '10,861', waiting: 162, later: 145, failed: 15, skipped: 3, comments: 0, commentsPending: 0, pending: 307 } },
   { id: 'quiet', data: { today: 0, week: 0, waiting: 0, later: 0, failed: 0, skipped: 0, comments: 0, commentsPending: 0, pending: 0 } },
-  { id: 'wide', data: { today: 1234, week: 8125, waiting: 2655, later: 1493, failed: 108, skipped: 44, comments: 962, commentsPending: 71, pending: 4148 } },
+  /* The widest the line can be: a seven-figure total. */
+  { id: 'wide', data: { today: 1234, week: 8125, lifetime: '1,234,567', waiting: 2655, later: 1493, failed: 108, skipped: 44, comments: 962, commentsPending: 71, pending: 4148 } },
 ];
 
 const body = CASES.map((c) =>

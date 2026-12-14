@@ -126,18 +126,27 @@ function Small({
   value,
   label,
   tone,
+  lead = false,
 }: {
   icon: React.ReactNode;
   value: string;
   label: string;
   tone: Tone;
+  /* The one figure the request is about. It leads its row rather than towering
+     over a row of its own — see the note on the card's height below. */
+  lead?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col items-center px-1 text-center">
       <span className={`inline-flex ${TONE_TEXT[tone]}`} aria-hidden>
         {icon}
       </span>
-      <b dir="ltr" className={`mt-0.5 text-[clamp(14px,4.2vw,18px)] font-extrabold leading-[1.1] tabular-nums ${TONE_TEXT[tone]}`}>
+      <b
+        dir="ltr"
+        className={`mt-0.5 font-extrabold leading-[1.1] tabular-nums ${
+          lead ? 'text-[clamp(17px,5vw,22px)]' : 'text-[clamp(14px,4.2vw,18px)]'
+        } ${TONE_TEXT[tone]}`}
+      >
         {value}
       </b>
       <span dir="auto" className="text-[clamp(9.5px,2.7vw,11px)] font-bold leading-[1.15] text-mist-100">
@@ -173,11 +182,8 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
    */
   if (!stats) {
     return (
-      <Card title={t('מתחילת השימוש')} subtitle={t('כל מה שיצא מהחשבון הזה, מהפרסום הראשון ועד עכשיו')}>
-        <div className="space-y-3">
-          <Skeleton className="mx-auto h-12 w-32" />
-          <Skeleton className="h-10 w-full" />
-        </div>
+      <Card title={t('מתחילת השימוש')}>
+        <Skeleton className="h-11 w-full" />
       </Card>
     );
   }
@@ -187,7 +193,6 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
   return (
     <Card
       title={t('מתחילת השימוש')}
-      subtitle={t('כל מה שיצא מהחשבון הזה, מהפרסום הראשון ועד עכשיו')}
       action={
         <Link
           href="/social/history?status=published"
@@ -198,25 +203,31 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
       }
     >
       {/*
-        THE HEADLINE IS THE WHOLE REQUEST. One figure, the largest on the card,
-        with the word "פרסומים" under it — everything else on this card is
-        context for it rather than a peer of it.
-      */}
-      <div className="text-center">
-        <b dir="ltr" className="block text-[clamp(34px,11vw,46px)] font-extrabold leading-[1.02] tabular-nums text-mist-100">
-          {published.toLocaleString('he-IL')}
-        </b>
-        <span dir="auto" className="mt-0.5 block text-[13px] font-bold leading-tight text-mist-100">
-          {t('פרסומים שיצאו')}
-        </span>
-      </div>
+        ─── 14.12.2026 · WHY THIS IS A ROW AND NOT A TOWER ───────────────────
 
-      {/*
-        THE THREE THAT GIVE IT MEANING. A hairline rather than three more
-        cards: the panel they sit in is one panel, which is the rule the stat
-        strip above already carries.
+          "אין את המונה"
+
+        The first version put the figure at clamp(34px,11vw,46px) over a
+        subtitle, a three-column grid and a disclosure line, and placed the
+        whole thing below the runs. Measured in a browser at 360px it was
+        272px tall — a third of the dashboard — which is why it could not
+        simply be moved up: the compaction brief ("יש לצמצם את השטח האנכי של
+        לוח הבקרה בכ־20%–30%") would have been undone to show one number.
+
+        So the card carries the same four facts in ONE row, in the figure
+        treatment the strip above already uses: the total leads it, the three
+        that give it meaning sit beside it, and the subtitle is gone because
+        the title already says which period this is. The number is on the
+        first screen, where it was asked for, and the screen stayed short.
       */}
-      <div className="mt-3.5 grid grid-cols-3 border-t border-ink-700 pt-3 [&>*]:min-w-0">
+      <div className="grid grid-cols-4 [&>*]:min-w-0">
+        <Small
+          icon={<SentMark />}
+          tone="brand"
+          lead
+          value={published.toLocaleString('he-IL')}
+          label={t('פרסומים שיצאו')}
+        />
         <Small
           icon={<FailMark />}
           /* 0 goes neutral whatever the metric — a red zero is noise. */
@@ -226,7 +237,7 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
         />
         <Small
           icon={<RateMark />}
-          tone={successRate === null ? 'neutral' : 'brand'}
+          tone={successRate === null ? 'neutral' : 'neutral'}
           /* NULL IS NOT ZERO: before anything has reached a final status there
              is no rate at all, and 0% over it is a lie about the account. */
           value={successRate === null ? '—' : rateLabel(successRate, published, failed)}

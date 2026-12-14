@@ -1759,7 +1759,26 @@ async function main(): Promise<void> {
   /* The week moved from a third line under the figure to the column's one
      secondary line — the panel has room for one, and the week is what it
      carries when there is nothing to act on. */
-  pin('published column carries the week', page, 'sub: data.weekPublished ?');
+  /*
+   * ─── 14.12.2026 · AND NOW IT LEADS WITH THE LIFETIME TOTAL ──────────────
+   *
+   *   "אין את המונה"
+   *
+   * The rule above is untouched — the column still carries a secondary figure
+   * so that a morning of zeros is not the whole story — but the figure it
+   * carries FIRST is now the cumulative total, because that is the one he
+   * asked for and could not find: the card holding it sat below a 227-row
+   * queue, and a block of its own above the queue measured 188px at 360px,
+   * which would have left this screen taller than it was before the
+   * compaction. The slot is one line of about twelve characters at 360px, so
+   * the two figures cannot share it.
+   *
+   * THE WEEK IS STILL THERE as the fallback, and that is pinned too: until
+   * the count has been read — and if the read fails — the column reads
+   * exactly as it did before this change.
+   */
+  pin('published column leads with the lifetime total', page, 'sub: lifetime');
+  pin('published column still carries the week behind it', page, '? `${data.weekPublished} מתחילת השבוע`');
   pin('comments column carries the week', page, 'data.weekComments ?');
   /* The two spans must never be confused for one another, so the second line
      says which it is rather than being a bare number under a daily figure. */

@@ -120,6 +120,32 @@ const html = (stats: LifetimeStats | null, error = false) =>
   is(/<LifetimeCard stats=\{lifetime\} error=\{lifetimeFailed\} \/>/.test(dash), 'the dashboard renders the card, with both props');
 
   /*
+   * ─── 14.12.2026 · "אין את המונה" ──────────────────────────────────────
+   *
+   * THE CARD SHIPPED, THE BUNDLE SERVED IT, AND HE COULD NOT SEE IT. It was
+   * below the runs — past a queue of 227 rows and a swiper of campaign cards
+   * — and on a phone that is not "further down", it is missing. Measured at
+   * 360px in a browser, a block of its own above the queue cost 188px, which
+   * would have left this screen TALLER than it was before the compaction he
+   * asked for and then had the activity feed deleted to get.
+   *
+   * So the figure itself rides the sub-line the published tile already draws,
+   * which costs nothing: the strip measured 82px before and after. These two
+   * pins are what stops it drifting back below the fold.
+   */
+  is(
+    /sub: lifetime\s*\n?\s*\? `\$\{lifetime\.published\.toLocaleString\('he-IL'\)\} מתחילת השימוש`/.test(dash),
+    'the published tile’s sub-line carries the lifetime total, on the first screen',
+  );
+  is(
+    dash.indexOf('sub: lifetime') < dash.indexOf('<LifetimeCard'),
+    'and it is read before the card that holds the rest of the answer, i.e. up in the strip',
+  );
+  /* The weekly line is the fallback, not a casualty: it still draws until the
+     count has been read, and stays if the read fails. */
+  is(/: data\.weekPublished\s*\n?\s*\? `\$\{data\.weekPublished\} מתחילת השבוע`/.test(dash), 'with the weekly figure still there until the count arrives');
+
+  /*
    * NOT IN THE WAVE. The dashboard's Promise.all re-runs every thirty
    * seconds; lifetimeStats() is six requests. Inside the wave that is ~720
    * extra count queries a day for a figure that cannot move unless a
@@ -228,9 +254,20 @@ const OWNER: LifetimeStats = {
   is(!/מיומן הפעילות/.test(text), 'and the line does not name a source most of those rows never came from');
   is(/שוחזרו משורות שכבר נמחקו/.test(text), 'it says the one thing that is true of both of the archive’s writers');
 
-  /* The headline is the largest thing on the card — it is the request. */
-  const head = /text-\[clamp\(34px,11vw,46px\)\][^>]*>([^<]*)</.exec(out);
-  is(head !== null && head[1].includes('10,861'), 'and it is the figure in the largest type on the card');
+  /*
+   * ─── 14.12.2026 · THE CARD IS A ROW NOW, NOT A TOWER ──────────────────
+   *
+   * The 46px headline is gone with the move: the figure a person reads first
+   * is up in the strip, and this card carries the rest of the answer in the
+   * four-column shape the strip itself uses. What still has to be true is
+   * that the total LEADS its row — it is the one the request was about — and
+   * that the card never costs the screen a block the compaction cannot pay
+   * for.
+   */
+  const lead = /text-\[clamp\(17px,5vw,22px\)\][^>]*>([^<]*)</.exec(out);
+  is(lead !== null && lead[1].includes('10,861'), 'the total leads the row, in the larger of the two figure sizes');
+  is(!/clamp\(34px,11vw,46px\)/.test(out), 'and no 46px headline is drawn on a screen that was shortened on purpose');
+  is((out.match(/grid-cols-4/g) ?? []).length === 1, 'the four facts sit in one row of four, not in a tower');
 }
 
 {

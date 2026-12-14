@@ -56,7 +56,7 @@ const stats: StatStripItem[] = [
     tone: 'good',
     label: 'פורסמו היום',
     value: 124,
-    sub: '812 מתחילת השבוע',
+    sub: '10,861 מתחילת השימוש',
     href: '/social/history?status=published&range=1',
   },
   {

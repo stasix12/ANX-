@@ -2175,7 +2175,30 @@ export default function SocialDashboard() {
                      says otherwise. The daily ceiling it used to name is a
                      whole sentence under the panel below, so it is not lost.
                      */
-                  sub: data.weekPublished ? `${data.weekPublished} מתחילת השבוע` : undefined,
+                  /*
+                   * ─── 14.12.2026 · "אין את המונה" ──────────────────────
+                   *
+                   * THE CUMULATIVE TOTAL LIVES HERE, on the line this tile
+                   * already had, because it is the only place on the first
+                   * screen that costs nothing to put it. A card of its own
+                   * measured 188px at 360px — see the note at the card —
+                   * and this screen is one he has already had shortened.
+                   *
+                   * It REPLACES the weekly line rather than joining it: the
+                   * slot is one line of about twelve characters at 360px,
+                   * and two figures in it would truncate. The weekly figure
+                   * is still a filter away in היסטוריה, and the card below
+                   * holds the rest of the lifetime answer.
+                   *
+                   * The weekly line stays until the count has been read, so
+                   * a slow read leaves the tile with a figure rather than a
+                   * blank — and a failed one leaves it exactly as it was.
+                   */
+                  sub: lifetime
+                    ? `${lifetime.published.toLocaleString('he-IL')} מתחילת השימוש`
+                    : data.weekPublished
+                      ? `${data.weekPublished} מתחילת השבוע`
+                      : undefined,
                   /* &range=1, because this column alone is a TODAY count
                      (countPublishedSince(startOfZonedDay)); without it a tap
                      on "7" opened every publication ever made. */
@@ -2479,20 +2502,20 @@ export default function SocialDashboard() {
           )}
 
           {/*
-            ─── 13.12.2026 · כמה יצא מתחילת השימוש ─────────────────────────
+            ─── 14.12.2026 · הפירוט של המונה ───────────────────────────────
 
-            WHY IT IS HERE AND NOT UNDER THE TILES. The order of this screen is
-            argued at the top of the render: what is running right now, then
-            what is about to happen, and only then the numbers. A cumulative
-            total is the furthest thing on the screen from something you can
-            act on — it is the one figure that is the same whether the worker
-            is online or dead — so it sits below the runs and above the comment
-            rails, in the place a report belongs.
+            THE FIGURE ITSELF IS UP IN THE STRIP, under "פורסמו היום", because
+            that is where he looked for it and did not find it. What is left
+            here is the rest of the answer — how many failed, what share
+            succeeded, when the first one went out, and how much of the total
+            was recovered from rows that no longer exist. That belongs below
+            the runs: it is the one block on this screen that reads the same
+            whether the worker is online or dead.
 
-            THE TILES ABOVE IT ARE TODAY'S AND THIS IS EVERY DAY'S, which is
-            the one thing a reader must not have to work out: hence a titled
-            card rather than a fifth column in the strip, and hence the strip's
-            own figure treatment inside it so the two read as one family.
+            IT IS NOT A SECOND COPY OF THE NUMBER'S PLACE. Measured at 360px,
+            a block of its own above the queue cost 188px — the dashboard
+            would have ended up TALLER than it was before the compaction, on
+            the same screen he had the activity feed deleted from to shorten.
           */}
           <LifetimeCard stats={lifetime} error={lifetimeFailed} />
 

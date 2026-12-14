@@ -500,6 +500,9 @@ export default function SocialDashboard() {
        * back. Only the waiting is gone.
        */
       const campaignsPromise = listCampaigns();
+      /* 14.12.2026 · the arming rail's lower bound — see listCommentsArming().
+         Declared here so one read serves both the rail and the card. */
+      const autoSincePromise = commentAutoSince();
       // Only a live campaign can be the one running right now, so the rollup
       // read stays proportional to what the hero can actually show.
       const statesPromise = campaignsPromise.then((cs) => campaignStates(cs.filter((c) => c.status !== 'archived').map((c) => c.id)));
@@ -571,8 +574,10 @@ export default function SocialDashboard() {
            comment_status is still '', which every other comment read on this
            screen excludes and `upcoming` (scheduled/paused) cannot hold
            either. See listCommentsArming() in client.ts. */
-        listCommentsArming(),
-        commentAutoSince(),
+        /* CHAINED, not raced: the read needs the floors to bound itself, and
+           the same promise feeds the card. One settings row, read once. */
+        autoSincePromise.then((s) => listCommentsArming(s)),
+        autoSincePromise,
         /* THE OTHER HALF OF "הבא בתור". rules.ts holds a row for the later of
            the campaign's own gap and an account-wide one, and the cards knew
            only the first — so they printed a minute the engine would not

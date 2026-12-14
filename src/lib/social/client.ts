@@ -4621,13 +4621,55 @@ export async function listCommentsWaiting(limit = 60): Promise<QueueRow[]> {
  * the arm's own conditions, and without them the rail would promise comments
  * that are never coming.
  */
-export async function listCommentsArming(limit = 40): Promise<QueueRow[]> {
+export async function listCommentsArming(
+  since: Record<string, string>,
+  limit = 40,
+): Promise<QueueRow[]> {
+  /*
+   * ─── 14.12.2026 · "לאן נעלם התור של התגובות" ────────────────────────────
+   *
+   * THIS READ TOOK THE 40 NEWEST PUBLISHED ROWS OF THE WHOLE ACCOUNT and left
+   * the screen to throw away the ones whose round has no automatic comment.
+   * On an account that publishes a few hundred rows a day across several
+   * rounds that is not a window on the rail — it is a lottery. The morning
+   * round of 57 groups with the switch ON was pushed out of it by an evening
+   * round of 131 with the switch off, and the card printed "עוד לא ביקשתם
+   * תגובות" over comments that were genuinely on their way. Every row of a
+   * round that will never be commented stays comment_status = '' FOR EVER,
+   * so the eviction is permanent, not a moment's race.
+   *
+   * So the three tests that decide whether a row can appear are asked of the
+   * database instead, and the window is spent only on rows that can:
+   *
+   *   - the round's switch is on, and it has words to say. Both are the arm's
+   *     own conditions (armAutoComments), not an approximation of them: a
+   *     round with the switch on and an empty text arms nothing, so its rows
+   *     would otherwise fill this window and be discarded again.
+   *   - the row is not older than the EARLIEST moment any switch was turned
+   *     on. The arm's floor is per round and cannot be written as one
+   *     condition, so the screen still applies each round's own; this is the
+   *     safe lower bound that keeps years of rows from before the feature
+   *     existed out of the window. With no stamp at all nothing can be armed,
+   *     and the read is skipped entirely rather than asked.
+   *
+   * AND THE ORDER IS OLDEST FIRST, which it was not. A comment is written
+   * when its post's delay runs out, so the next one to go out is the EARLIEST
+   * published row — exactly the end `ascending: false` cut off. The rail is
+   * sorted by that instant anyway; it was being handed the wrong forty.
+   */
+  const floors = Object.values(since)
+    .map((v) => Date.parse(v))
+    .filter((n) => Number.isFinite(n));
+  if (!floors.length) return [];
   const res = await db()
     .from('social_queue')
-    .select(COMMENT_WAIT_SELECT)
+    .select(`${COMMENT_WAIT_SELECT}, campaign:social_campaigns!inner(comment_auto, comment_text)`)
     .eq('status', 'published')
     .eq('comment_status', '')
-    .order('published_at', { ascending: false, nullsFirst: false })
+    .eq('campaign.comment_auto', true)
+    .neq('campaign.comment_text', '')
+    .gte('published_at', new Date(Math.min(...floors)).toISOString())
+    .order('published_at', { ascending: true, nullsFirst: false })
     .limit(limit);
   /* Same silence as the two reads above, for the same reason. */
   if (res.error) return [];

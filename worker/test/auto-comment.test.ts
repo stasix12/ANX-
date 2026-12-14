@@ -726,4 +726,116 @@ is(one(`select status from social_queue where id='${row}'`) === 'published', 'th
   is(latest.includes('comment_auto_since'), 'and social-latest.sql carries it');
 }
 
+/*
+ * ─── 14.12.2026 · "לאן נעלם התור של התגובות" ─────────────────────────────
+ *
+ * The rail that answers "מה עוד בתור" read the 40 newest published rows of
+ * the WHOLE ACCOUNT and then threw away the ones whose round has no automatic
+ * comment. This is that read run against a real Postgres on the shape of the
+ * account that reported it: one morning round with the switch on, and a later
+ * round with it off that publishes more rows than the whole window.
+ *
+ * It is not a race. A row of a round that will never be commented keeps
+ * comment_status = '' for ever, so once it is inside the newest forty it stays
+ * there, and the rail is blind for good.
+ */
+{
+  const floor = "now() - interval '30 days'";
+  const on = one(
+    `insert into social_campaigns (tenant_id, name, comment_auto, comment_text) values ('${tenant}', 'סבב עם תגובות', true, 'תודה!') returning id`,
+  );
+  const off = one(`insert into social_campaigns (tenant_id, name, comment_auto) values ('${tenant}', 'סבב בלי תגובות', false) returning id`);
+  /* The switch on, but nothing to say: the arm skips it (`continue` on no
+     text), so its rows would sit in the window for ever too. */
+  const mute = one(
+    `insert into social_campaigns (tenant_id, name, comment_auto, comment_text) values ('${tenant}', 'סבב אילם', true, '') returning id`,
+  );
+  const tgt = one(
+    `insert into social_targets (tenant_id, channel, name, url) values ('${tenant}', 'facebook_group', 'קבוצה ב', 'https://www.facebook.com/groups/654321') returning id`,
+  );
+  const mkPost = (c: string) => one(`insert into social_posts (tenant_id, title, base_text, campaign_id) values ('${tenant}', 'פוסט', 'טקסט', '${c}') returning id`);
+  const pOn = mkPost(on);
+  const pOff = mkPost(off);
+  const pMute = mkPost(mute);
+  /* THE MORNING ROUND — three rows, oldest first, the ones whose comment is
+     next to go out. */
+  one(
+    `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+     select '${tenant}', '${pOn}', '${on}', '${tgt}', 'published', now(), now() - (interval '8 hours') + (g * interval '1 minute'), ''
+     from generate_series(1, 3) g; select 1`,
+  );
+  /* THE EVENING ROUND — more rows than the window, every one of them newer. */
+  one(
+    `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+     select '${tenant}', '${pOff}', '${off}', '${tgt}', 'published', now(), now() - (interval '1 hour') + (g * interval '1 second'), ''
+     from generate_series(1, 50) g; select 1`,
+  );
+  one(
+    `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+     select '${tenant}', '${pMute}', '${mute}', '${tgt}', 'published', now(), now() - (interval '2 hours') + (g * interval '1 second'), ''
+     from generate_series(1, 20) g; select 1`,
+  );
+
+  /* ── THE READ AS IT WAS: newest forty of everything ───────────────────── */
+  const before = one(
+    `select count(*) from (
+       select q.campaign_id from social_queue q
+       where q.status='published' and q.comment_status=''
+       order by q.published_at desc nulls last limit 40
+     ) w where w.campaign_id = '${on}'`,
+  );
+  is(before === '0', 'the old read returns NOTHING from the round with the switch on — its rows are evicted by newer rounds that will never be commented');
+
+  /* ── THE READ AS IT IS NOW: the three tests asked of the database ─────── */
+  const after = rows(
+    `select q.campaign_id, to_char(q.published_at, 'HH24:MI:SS') from social_queue q
+     join social_campaigns c on c.id = q.campaign_id
+     where q.status='published' and q.comment_status=''
+       and c.comment_auto = true and coalesce(c.comment_text, '') <> ''
+       and q.published_at >= ${floor}
+       and q.campaign_id in ('${on}', '${off}', '${mute}')
+     order by q.published_at asc nulls last limit 40`,
+  );
+  is(after.length === 3, 'the new read returns exactly the three rows that can be commented');
+  is(
+    after.every((r) => r[0] === on),
+    'and not one row of the round with the switch off, or of the one with nothing to say',
+  );
+  /* OLDEST FIRST, because the next comment to go out is the one whose post
+     went out first — the end `ascending: false` cut off. */
+  is(after[0][1] < after[2][1], 'and the earliest publication is first, which is the next comment due');
+
+  /* The floor really excludes what the arm would refuse. */
+  one(
+    `insert into social_queue (tenant_id, post_id, campaign_id, target_id, status, scheduled_at, published_at, comment_status)
+     values ('${tenant}', '${pOn}', '${on}', '${tgt}', 'published', now(), now() - interval '400 days', ''); select 1`,
+  );
+  const stillThree = rows(
+    `select q.id from social_queue q
+     join social_campaigns c on c.id = q.campaign_id
+     where q.status='published' and q.comment_status=''
+       and c.comment_auto = true and coalesce(c.comment_text, '') <> ''
+       and q.published_at >= ${floor}
+       and q.campaign_id in ('${on}', '${off}', '${mute}')
+     order by q.published_at asc nulls last limit 40`,
+  );
+  is(stillThree.length === 3, 'a publication from before any switch was turned on is still outside the window');
+}
+
+/* ── AND THE CLIENT REALLY ASKS THE DATABASE THESE QUESTIONS ───────────── */
+{
+  const c = code('src/lib/social/client.ts');
+  const from = c.indexOf('export async function listCommentsArming');
+  is(from > 0, 'listCommentsArming is where this file can find it');
+  const fn = c.slice(from, c.indexOf('\nexport ', from + 1));
+  is(/social_campaigns!inner\(comment_auto, comment_text\)/.test(fn), 'the read joins the round rather than filtering it on the screen');
+  is(/\.eq\('campaign\.comment_auto', true\)/.test(fn), 'and asks for the switch in the database');
+  is(/\.neq\('campaign\.comment_text', ''\)/.test(fn), 'and for words to say, which is the arm’s own second condition');
+  is(/ascending: true/.test(fn), 'and takes the OLDEST, which is the comment due next');
+  is(!/ascending: false/.test(fn), 'never the newest, which is the end that was being shown');
+  is(/if \(!floors\.length\) return \[\];/.test(fn), 'with no stamp at all it asks for nothing: no round can arm anything');
+  const dash = code('src/app/social/page.tsx');
+  is(/autoSincePromise\.then\(\(s\) => listCommentsArming\(s\)\)/.test(dash), 'and the dashboard feeds it the floors it already reads, without a second request');
+}
+
 console.log(`auto-comment OK — ${checks} assertions, the columns and the duplicate guard against a real Postgres`);

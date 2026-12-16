@@ -1,6 +1,8 @@
 # Widen the small (spray-tube) hole at the grip end from 16.2 to 17.0 mm and grow its wall in the same ratio.
 # The lobe around the hole (hole + wall + open channel below it) is scaled 17/16.2 in every horizontal section,
 # anchored at the hole's edge that faces the big bore: the web to the big bore and the bore itself do not change.
+# The hole becomes a straight round D_NEW cylinder (the old one was 16.2 wide but only 16.3 -> 15.5 in the tilt direction):
+# along the tilt direction the hole is stretched to D_NEW/cos(tilt) in every horizontal section, the wall behind it x D_NEW/16.2.
 # usage: widen_hole.py IN.3mf GEOM_FILTER OUT.stl [D_NEW]
 import sys; sys.path.insert(0,'lib')
 from rnd import *
@@ -28,6 +30,13 @@ for z in zs:
     A=np.c_[2*far[:,0],2*far[:,1],np.ones(len(far))]; sol_=np.linalg.lstsq(A,(far**2).sum(1),rcond=None)[0]; c=sol_[:2]; R=np.sqrt(sol_[2]+c@c)
     CB.append(c); RO.append(R)
 AY=np.array(AY); CB=np.array(CB); RO=np.array(RO)
+# old hole size along the tilt direction (y) vs depth, and the tilt of the anchored wall
+hz=[];hy=[]
+for z in np.arange(ZT-30,ZT-0.2,1.0):
+    hol=sorted([p for p in sl(M,z) if ar(p)<0],key=ar)
+    if len(hol)>1: hz.append(z); hy.append(np.ptp(hol[1][:,1]))
+HF=np.polyfit(hz,hy,1); slope=np.polyfit(zs[zs>ZT-30],AY[zs>ZT-30],1)[0]; TILT=np.arctan(abs(slope)); HNEW=DNEW/np.cos(TILT)
+print('old hole along the tilt: %.2f at the end, %.2f at 30 mm | wall tilt %.2f deg -> new section %.2f x %.2f (round %.1f square to the axis)'%(np.polyval(HF,ZT),np.polyval(HF,ZT-30),np.degrees(TILT),DNEW,HNEW,DNEW))
 print('anchor y (hole edge facing the bore): top %.2f, 20 mm down %.2f, 40 mm down %.2f | big tube outer R %.2f..%.2f'%(AY[-1],AY[-41],AY[-81],RO.min(),RO.max()))
 Z0=ZT-52.0
 T=M^mf.Manifold.cube([400,400,60]).translate([0,0,Z0]); B=M-mf.Manifold.cube([400,400,60]).translate([0,0,Z0])
@@ -37,7 +46,9 @@ def f(P):
     ay=np.interp(z,zs,AY); cbx=np.interp(z,zs,CB[:,0]); cby=np.interp(z,zs,CB[:,1]); R=np.interp(z,zs,RO)
     d=np.hypot(x-cbx,y-cby)-R
     w=np.clip(d/1.5,0,1)*np.clip((z-(ZT-50.0))/3.0,0,1)*(np.abs(x-XC)<=13.5)*(((y-cby)*side)>14.0)
-    Q=P.copy(); Q[:,0]=x+(S-1)*w*(x-XC); Q[:,1]=y+(S-1)*w*(y-ay); return Q
+    h=np.polyval(HF,z); q=(y-ay)*side                    # distance from the anchored edge toward the far side of the lobe
+    q2=np.where(q<=0,q,np.where(q<=h,q*HNEW/h,HNEW+S*(q-h)))
+    Q=P.copy(); Q[:,0]=x+(S-1)*w*(x-XC); Q[:,1]=y+w*side*(q2-q); return Q
 T2=T.warp_batch(f)
 N=T2+B; N=max(N.decompose(),key=lambda q:q.volume())
 t=TM(N); print('status',N.status(),'watertight',t.is_watertight,'vol %.0f -> %.0f'%(M.volume(),N.volume()),'bounds',t.bounds.round(3).tolist())
@@ -52,3 +63,17 @@ for zz in (ZT-0.3,ZT-10,ZT-20,ZT-30):
             wall_side=(np.ptp(lob[:,0])-np.ptp(s_[:,0]))/2
             far_h=s_[:,1].min() if side<0 else s_[:,1].max(); far_o=lob[:,1].min() if side<0 else lob[:,1].max(); near_h=s_[:,1].max() if side<0 else s_[:,1].min(); near_b=b[:,1].min() if side<0 else b[:,1].max()
             print('  %d mm from the end, %s: small hole %.2f x %.2f | lobe width %.2f | wall: sides %.2f, far end %.2f | web to big bore %.2f | big bore %.2f'%(round(ZT-zz),nm,np.ptp(s_[:,0]),np.ptp(s_[:,1]),np.ptp(lob[:,0]),wall_side,abs(far_h-far_o),abs(near_b-near_h),np.ptp(b[:,0])))
+
+# round check: cuts square to the hole axis
+d=np.array([0.0,slope,1.0]); d/=np.linalg.norm(d)                     # direction along the anchored wall going up
+zc=ZT-15.0; ps=sl(N,zc); sm=sorted([p for p in ps if ar(p)<0],key=ar)[1]; p0=np.array([sm[:,0].mean(),0.5*(sm[:,1].min()+sm[:,1].max()),zc])
+e3=d; e1=np.array([1.0,0,0]); e2=np.cross(e3,e1); T=np.eye(4); T[:3,:3]=np.vstack([e1,e2,e3]); T[:3,3]=-T[:3,:3]@p0
+for nm,Mm in (('old',M),('new',N)):
+    Mp=Mm.transform(T[:3,:]); out=[]
+    for dz in (10,5,0,-5,-10,-15):
+        best=None
+        for p in sl(Mp,dz):
+            c=p.mean(0)
+            if ar(p)<0 and np.hypot(*c)<4: best=p
+        if best is not None: r=np.linalg.norm(best-best.mean(0),axis=1); out.append('%+d: %.2f..%.2f'%(dz,2*r.min(),2*r.max()))
+    print('  square to the axis (mm along it from 15 mm deep), %s: diameter min..max  '%nm+' | '.join(out))

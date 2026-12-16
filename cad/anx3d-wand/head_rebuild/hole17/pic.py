@@ -17,5 +17,5 @@ for a,dz in zip(ax.flat[:9],(0.3,5,12,22,31,34,37,41,47)):
             q=np.vstack([p,p[:1]]); a.plot(q[:,0],q[:,1],'-',color=c,lw=lw)
     a.set_aspect('equal'); a.set_title('%.0f mm from the end'%dz,fontsize=22); a.grid(alpha=.3); a.set_xlim(150,200); a.set_ylim(*ylim)
 a=ax.flat[9]; a.axis('off')
-a.text(0,1,'grey = before\nred = after\n\nsmall hole 16.2 -> 17.0 mm\nwall around it x 1.049\n(same ratio as before)\n\nbig bore 36.0: unchanged\nweb between the holes:\nunchanged\nend face: flat, same height',fontsize=24,va='top')
+a.text(0,1,'grey = before\nred = after\n\nsmall hole 16.2 -> round 17.0 mm\nfor its whole length\nwall around it x 1.049\n\nbig bore 36.0: unchanged\nweb between the holes:\nunchanged\nend face: flat, same height',fontsize=24,va='top')
 fig.suptitle(TTL,fontsize=30); plt.tight_layout(rect=[0,0,1,0.96]); plt.savefig(OUT,dpi=38,facecolor='white')

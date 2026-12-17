@@ -2,6 +2,7 @@
 
 | File | What |
 |---|---|
+| `ANX3D_BigMamba_window+click-frame_PRINT.3mf` | **Ready set** for Big Mamba v70 / v72: the 2 mm window (clear filament) + one click frame v7, medium fit (P 0.1), no marking dots. Two objects, flat. Picture `BigMamba_window+click-frame.png` (window in, frame on top, cut through a bump). |
 | `ANX3D_BigMamba_v70_window_PRINT_3-frames+window.3mf` | One plate: click frame v7 in 3 fits (1 / 2 / 3 dots at the wide end) + the 2 mm window (clear filament). Print flat as placed. |
 | `ANX3D_window_wide-113mm_v70_perspex-2mm.dxf` / `.svg` / `_TEMPLATE_A4_1to1.pdf` | Perspex 2 mm, **87.4 x 98.6 mm** (0.95 mm in from the wall = 0.15 mm clear of the bumps). The v69 perspex (0.3 mm in) is too big for v70: it hits the bumps. |
 | `BigMamba_v70_anaconda-window.png` | v69 vs v70 pocket, assembly, cut through a bump with the Anaconda outline on top. |

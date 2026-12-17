@@ -53,38 +53,13 @@ let owner: string | null = null;
  * reacting to the event is what keeps an hourly refresh from emptying the
  * cache under a screen that is using it.
  */
-const accountListeners = new Set<() => void>();
-
 supabase?.auth.onAuthStateChange((_event, session) => {
   const next = session?.user?.id ?? null;
   if (next !== owner) {
     store.clear();
     owner = next;
-    /* Module state is not React state: clearing the cache above does nothing
-       to a figure a mounted screen is already holding. Anything whose value
-       belongs to ONE account has to be told. */
-    for (const fn of accountListeners) fn();
   }
 });
-
-/**
- * ─── 14.12.2026 · FOR STATE THAT NO POLL WILL REFRESH ──────────────────────
- *
- * Most of a screen is re-read every thirty seconds, so a stale figure from the
- * previous account survives for at most one poll. A figure that is re-read
- * only when something else moves — the lifetime counter is re-read when the
- * day's published or failed count changes — can survive INDEFINITELY on a
- * quiet account, and "אצל כל משתמש" is then broken by a number that is right
- * about somebody else.
- *
- * The returned function unsubscribes; call it from the effect's cleanup.
- */
-export function onAccountChange(fn: () => void): () => void {
-  accountListeners.add(fn);
-  return () => {
-    accountListeners.delete(fn);
-  };
-}
 
 /**
  * The last value a screen stored, or null.

@@ -56,7 +56,7 @@ const stats: StatStripItem[] = [
     tone: 'good',
     label: 'פורסמו היום',
     value: 124,
-    sub: '812 השבוע · 10,861 סה״כ',
+    sub: '812 מתחילת השבוע',
     href: '/social/history?status=published&range=1',
   },
   {

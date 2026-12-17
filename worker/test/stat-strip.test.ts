@@ -276,24 +276,7 @@ async function main(): Promise<void> {
          */
         const ref = seen.cases.reference.height;
         const quiet = seen.cases.quiet.height;
-        /*
-         * ─── 14.12.2026 · 90 → 91, AND WHY THAT IS NOT THE CEILING SLIPPING ─
-         *
-         * The published column's second line used to read "812 מתחילת השבוע"
-         * and now leads with the cumulative total — "10,861 מתחילת השימוש",
-         * the figure he asked for after reporting "אין את המונה". Four more
-         * characters, and at 430px alone they wrap where the old line did
-         * not: measured 79 / 82 / 86 / 91 / 84 at 320 / 360 / 390 / 430 / 768,
-         * i.e. one extra line of 9.89px text on the widest phone and no
-         * change at all on any other width.
-         *
-         * THE PROMISE THIS ASSERTION MAKES IS UNCHANGED: the panel is shorter
-         * than the 93px the four cards it replaced took, at every width. 91
-         * still is. The number below is the measurement, not a target, and it
-         * is raised by exactly the one pixel the measurement moved — a reset
-         * to "whatever it is today" would be the ceiling slipping.
-         */
-        is(ref <= 91, `${width}px: the panel is ${ref}px with a chip and a reset on it — under the 93px the four cards took`);
+        is(ref <= 90, `${width}px: the panel is ${ref}px with a chip and a reset on it — under the 93px the four cards took`);
         is(quiet <= 72, `${width}px: and ${quiet}px on a day with nothing to act on`);
         is(quiet < ref, `${width}px: the secondary row is only there when it carries something`);
       }

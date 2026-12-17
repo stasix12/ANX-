@@ -83,70 +83,24 @@ function StartMark() {
   );
 }
 
-/**
- * ─── 14.12.2026 · A PERCENTAGE MAY NOT ARGUE WITH THE CELL BESIDE IT ──────
- *
- * `successRate.toFixed(1)` rounds, and rounding crosses the two boundaries
- * that this card's columns stand on:
- *
- *   10,861 published and 5 failed → 99.954% → toFixed(1) → "100.0%"
- *        printed directly beside a נכשלו column reading 5.
- *   1 published and 5,000 failed  →  0.020% → toFixed(1) →   "0.0%"
- *        printed directly under a headline reading 1.
- *
- * Both are the screen contradicting itself in one glance, and the first needs
- * only ONE failure in 2,001 to appear. So the two exact cases are answered
- * exactly, and everything between them is TRUNCATED rather than rounded —
- * truncation cannot reach 100.0 while a failure exists — widening by a
- * decimal until the figure stops reading as zero.
- *
- * A hand-picked 99.9% was the other option and it is worse: it is a third
- * number, belonging to neither the data nor the arithmetic.
- */
-function rateLabel(rate: number, published: number, failed: number): string {
-  /* The two boundaries are facts, not roundings: with no publications at all
-     the rate IS zero, and with no failures at all it IS a hundred. */
-  if (published === 0) return '0.0%';
-  if (failed === 0) return '100.0%';
-  /* Past them, both cells hold a number, so the figure is neither 0 nor 100.
-     Round to one decimal as the database query does — and only when that
-     rounding lands on a boundary the account is not on, widen the precision
-     until the printed figure stops saying something the cell beside it
-     contradicts. 10,861 of 10,866 reads 99.95%, never a flat 100.0%. */
-  for (let d = 1; d <= 4; d += 1) {
-    const s = rate.toFixed(d);
-    if (Number(s) > 0 && Number(s) < 100) return `${s}%`;
-  }
-  return rate < 50 ? '<0.0001%' : '>99.9999%';
-}
-
 /** One supporting figure under the headline. */
 function Small({
   icon,
   value,
   label,
   tone,
-  lead = false,
 }: {
   icon: React.ReactNode;
   value: string;
   label: string;
   tone: Tone;
-  /* The one figure the request is about. It leads its row rather than towering
-     over a row of its own — see the note on the card's height below. */
-  lead?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col items-center px-1 text-center">
       <span className={`inline-flex ${TONE_TEXT[tone]}`} aria-hidden>
         {icon}
       </span>
-      <b
-        dir="ltr"
-        className={`mt-0.5 font-extrabold leading-[1.1] tabular-nums ${
-          lead ? 'text-[clamp(17px,5vw,22px)]' : 'text-[clamp(14px,4.2vw,18px)]'
-        } ${TONE_TEXT[tone]}`}
-      >
+      <b dir="ltr" className={`mt-0.5 text-[clamp(14px,4.2vw,18px)] font-extrabold leading-[1.1] tabular-nums ${TONE_TEXT[tone]}`}>
         {value}
       </b>
       <span dir="auto" className="text-[clamp(9.5px,2.7vw,11px)] font-bold leading-[1.15] text-mist-100">
@@ -182,17 +136,21 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
    */
   if (!stats) {
     return (
-      <Card title={t('מתחילת השימוש')}>
-        <Skeleton className="h-11 w-full" />
+      <Card title={t('מתחילת השימוש')} subtitle={t('כל מה שיצא מהחשבון הזה, מהפרסום הראשון ועד עכשיו')}>
+        <div className="space-y-3">
+          <Skeleton className="mx-auto h-12 w-32" />
+          <Skeleton className="h-10 w-full" />
+        </div>
       </Card>
     );
   }
 
-  const { published, failed, successRate, firstAt, recoveredPublished, recoveredFailed } = stats;
+  const { published, failed, successRate, firstAt, recovered } = stats;
 
   return (
     <Card
       title={t('מתחילת השימוש')}
+      subtitle={t('כל מה שיצא מהחשבון הזה, מהפרסום הראשון ועד עכשיו')}
       action={
         <Link
           href="/social/history?status=published"
@@ -203,31 +161,25 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
       }
     >
       {/*
-        ─── 14.12.2026 · WHY THIS IS A ROW AND NOT A TOWER ───────────────────
-
-          "אין את המונה"
-
-        The first version put the figure at clamp(34px,11vw,46px) over a
-        subtitle, a three-column grid and a disclosure line, and placed the
-        whole thing below the runs. Measured in a browser at 360px it was
-        272px tall — a third of the dashboard — which is why it could not
-        simply be moved up: the compaction brief ("יש לצמצם את השטח האנכי של
-        לוח הבקרה בכ־20%–30%") would have been undone to show one number.
-
-        So the card carries the same four facts in ONE row, in the figure
-        treatment the strip above already uses: the total leads it, the three
-        that give it meaning sit beside it, and the subtitle is gone because
-        the title already says which period this is. The number is on the
-        first screen, where it was asked for, and the screen stayed short.
+        THE HEADLINE IS THE WHOLE REQUEST. One figure, the largest on the card,
+        with the word "פרסומים" under it — everything else on this card is
+        context for it rather than a peer of it.
       */}
-      <div className="grid grid-cols-4 [&>*]:min-w-0">
-        <Small
-          icon={<SentMark />}
-          tone="brand"
-          lead
-          value={published.toLocaleString('he-IL')}
-          label={t('פרסומים שיצאו')}
-        />
+      <div className="text-center">
+        <b dir="ltr" className="block text-[clamp(34px,11vw,46px)] font-extrabold leading-[1.02] tabular-nums text-mist-100">
+          {published.toLocaleString('he-IL')}
+        </b>
+        <span dir="auto" className="mt-0.5 block text-[13px] font-bold leading-tight text-mist-100">
+          {t('פרסומים לקבוצות')}
+        </span>
+      </div>
+
+      {/*
+        THE THREE THAT GIVE IT MEANING. A hairline rather than three more
+        cards: the panel they sit in is one panel, which is the rule the stat
+        strip above already carries.
+      */}
+      <div className="mt-3.5 grid grid-cols-3 border-t border-ink-700 pt-3 [&>*]:min-w-0">
         <Small
           icon={<FailMark />}
           /* 0 goes neutral whatever the metric — a red zero is noise. */
@@ -237,13 +189,10 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
         />
         <Small
           icon={<RateMark />}
-          /* Neutral at every value. It was brand-coloured when it sat under a
-             46px headline; in a row of four the total is the one that leads,
-             and a second coloured figure beside it competes with it. */
-          tone="neutral"
+          tone={successRate === null ? 'neutral' : 'brand'}
           /* NULL IS NOT ZERO: before anything has reached a final status there
              is no rate at all, and 0% over it is a lie about the account. */
-          value={successRate === null ? '—' : rateLabel(successRate, published, failed)}
+          value={successRate === null ? '—' : `${successRate.toFixed(1)}%`}
           label={t('אחוז הצלחה')}
         />
         <Small
@@ -256,40 +205,18 @@ export function LifetimeCard({ stats, error = false }: { stats: LifetimeStats | 
 
       {/*
         ─── WHERE PART OF THE TOTAL CAME FROM, SAID OUT LOUD ─────────────────
-
-        "יש לפרט את מקורות הנתונים ששימשו לשחזור" — and this is the honest
-        place for it: the figure above is bigger than the queue, and a person
-        who counts the history screen's rows will find fewer. The line only
-        exists when there is something to disclose.
-
-        ─── 14.12.2026 · TWO CORRECTIONS, BOTH OF THEM THE LINE LYING ───────
-
-        1  IT SAID "מתוכם N" WITH N COUNTING FAILURES TOO. "Of them" is the
-           headline, which holds recovered PUBLICATIONS and not recovered
-           failures; on the live account the line read 990 where the true
-           subset was 265. Where the queue has been cleared the figure could
-           exceed the very total it claimed to be part of. Each count is now
-           named by what it counts, and the two are never added together.
-
-        2  IT SAID "מיומן הפעילות", WHICH IS THE WRONG SOURCE FOR MOST ROWS.
-           The archive has two writers (social-schema-v53.sql): the one-off
-           backfill, which reads the activity log, and the BEFORE DELETE
-           trigger, which copies the row as it is deleted. After the backfill
-           every new archive row comes from the trigger and never touched the
-           log. "משורות שכבר נמחקו" is true of both writers — the backfill's
-           own WHERE clause requires that the queue row is already gone — so
-           it is the one description that cannot become false.
+        *
+        * "יש לפרט את מקורות הנתונים ששימשו לשחזור" — and this is the honest
+        * place for it: the figure above is bigger than the queue, and a person
+        * who counts the history screen's rows will find fewer. The line only
+        * exists when there is something to disclose.
       */}
-      {recoveredPublished + recoveredFailed > 0 && (
+      {recovered > 0 && (
         <p dir="auto" className="mt-2.5 text-center text-[11px] font-semibold leading-snug text-mist-500">
           {/* ONE SENTENCE, NOT THREE FRAGMENTS: a line assembled from pieces
               translates into word order that belongs to Hebrew and to no
               other language. See RU_PAT for the Russian. */}
-          {recoveredPublished > 0 && recoveredFailed > 0
-            ? t(`מתוכם ${recoveredPublished.toLocaleString('he-IL')} פרסומים ו-${recoveredFailed.toLocaleString('he-IL')} כשלונות שוחזרו משורות שכבר נמחקו`)
-            : recoveredPublished > 0
-              ? t(`מתוכם ${recoveredPublished.toLocaleString('he-IL')} פרסומים שוחזרו משורות שכבר נמחקו`)
-              : t(`${recoveredFailed.toLocaleString('he-IL')} כשלונות שוחזרו משורות שכבר נמחקו`)}
+          {t(`מתוכם ${recovered.toLocaleString('he-IL')} שוחזרו מיומן הפעילות אחרי שהשורות המקוריות נמחקו`)}
         </p>
       )}
 

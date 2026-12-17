@@ -66,7 +66,7 @@ import { MIN_REPEAT_HOURS, readRepeat, readSchedule, scheduleColumns, type Campa
 import { accountGapLabel, clampCommentDelay } from '@/lib/social/rules';
 import { OVERDUE_AFTER_SECONDS } from '@/lib/social/countdown';
 import { AUTOMATIC_WAITING_STATUSES, EMPTY_QUEUE_SUMMARY, IN_FLIGHT_STATUSES, TERMINAL_STATUSES, type QueueSummary } from '@/lib/social/status';
-import { SNAPSHOT, onAccountChange, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
+import { SNAPSHOT, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
 import { addDaysISO, agree, counted, formatTimeHe, ltr, startOfZonedDay, startOfZonedWeek, zonedDateISO, zonedToUtc } from '@/lib/social/time';
 import { projectQueue, spacingFrom } from '@/lib/social/projection';
 import { scheduleReadout } from '@/lib/social/schedule-readout';
@@ -399,60 +399,10 @@ export default function SocialDashboard() {
    */
   const [lifetime, setLifetime] = useState<LifetimeStats | null>(null);
   const [lifetimeFailed, setLifetimeFailed] = useState(false);
-  /*
-   * ─── 14.12.2026 · TWO FIGURES, NOT THEIR SUM ─────────────────────────────
-   *
-   * These were added together into one `finishedToday`, and a sum is blind to
-   * the one transition that moves both halves at once: a row RETRIED from
-   * failed back into published leaves today+1 and failedToday-1, the sum
-   * unchanged, and the effect never fires — while the lifetime split really
-   * did change. (retryQueueItem updates the row in place, so it leaves one
-   * bucket as it enters the other.) Two dependencies see it; their sum cannot.
-   */
-  const publishedToday = data ? data.today : -1;
-  const failedToday = data ? data.failedToday : -1;
-  /*
-   * ─── 14.12.2026 · AND A FAILED READ MUST BE RETRYABLE ────────────────────
-   *
-   * The day counters were the ONLY dependency, and that made a failure
-   * permanent: on a quiet account they do not move for hours, so one dropped
-   * request left the card reading "לא הצלחנו לקרוא את המונה." for the rest of
-   * the session — the thirty-second poll could not clear it, and neither
-   * could pull-to-refresh or the card's own refresh control, because all of
-   * them go through load() and load() does not move a day counter that has
-   * not changed. The one thing a person reaches for could not help.
-   *
-   * So while the counter is in a failed state, the dashboard's own
-   * last-successful-read instant joins the dependencies and every refresh is
-   * also a retry. Healthy, this is a constant 0 and contributes nothing: a
-   * quiet hour still costs no requests at all. The cost of the arrangement is
-   * exactly ONE extra read at the moment of recovery, when the value falls
-   * back to 0 — which is a confirmation, not a waste.
-   */
-  const lifetimeRetryAt = lifetimeFailed && updatedAt ? updatedAt.getTime() : 0;
-  /*
-   * ─── 14.12.2026 · AND IT IS DROPPED WHEN THE ACCOUNT CHANGES ─────────────
-   *
-   * Everything else on this screen is re-read every thirty seconds, so the
-   * previous account's figures survive at most one poll. This one is re-read
-   * only when the day's counters move — and on a quiet account they do not
-   * move for hours. Sign out, sign in as somebody else, and without this the
-   * strip would carry the previous account's lifetime total for the rest of
-   * the session, which is exactly the rule "אצל כל משתמש" forbids. The
-   * snapshot cache already knows when the user id changes; this listens to
-   * the same event rather than inventing a second auth listener.
-   */
-  useEffect(
-    () =>
-      onAccountChange(() => {
-        setLifetime(null);
-        setLifetimeFailed(false);
-      }),
-    [],
-  );
+  const finishedToday = data ? data.today + data.failedToday : -1;
   useEffect(() => {
     /* -1 is "this screen has not read anything yet", which is not a count. */
-    if (publishedToday < 0) return;
+    if (finishedToday < 0) return;
     let alive = true;
     lifetimeStats().then(
       (s) => {
@@ -471,7 +421,7 @@ export default function SocialDashboard() {
     return () => {
       alive = false;
     };
-  }, [publishedToday, failedToday, lifetimeRetryAt]);
+  }, [finishedToday]);
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
@@ -500,9 +450,6 @@ export default function SocialDashboard() {
        * back. Only the waiting is gone.
        */
       const campaignsPromise = listCampaigns();
-      /* 14.12.2026 · the arming rail's lower bound — see listCommentsArming().
-         Declared here so one read serves both the rail and the card. */
-      const autoSincePromise = commentAutoSince();
       // Only a live campaign can be the one running right now, so the rollup
       // read stays proportional to what the hero can actually show.
       const statesPromise = campaignsPromise.then((cs) => campaignStates(cs.filter((c) => c.status !== 'archived').map((c) => c.id)));
@@ -574,10 +521,8 @@ export default function SocialDashboard() {
            comment_status is still '', which every other comment read on this
            screen excludes and `upcoming` (scheduled/paused) cannot hold
            either. See listCommentsArming() in client.ts. */
-        /* CHAINED, not raced: the read needs the floors to bound itself, and
-           the same promise feeds the card. One settings row, read once. */
-        autoSincePromise.then((s) => listCommentsArming(s)),
-        autoSincePromise,
+        listCommentsArming(),
+        commentAutoSince(),
         /* THE OTHER HALF OF "הבא בתור". rules.ts holds a row for the later of
            the campaign's own gap and an account-wide one, and the cards knew
            only the first — so they printed a minute the engine would not
@@ -2194,77 +2139,13 @@ export default function SocialDashboard() {
                   tone: data.today ? 'good' : 'neutral',
                   label: 'פורסמו היום',
                   value: data.today,
-                  /* A SECOND FIGURE UNDER THE DAY, asked for by name. On a
-                     morning before the first publication the figure above is 0
-                     and the column reads as no progress at all; this is the
-                     line that says otherwise. Which figure it carries is the
-                     note below. The daily ceiling it used to name is a whole
-                     sentence under the panel below, so it is not lost. */
-                  /*
-                   * ─── 14.12.2026 · "אין את המונה" ──────────────────────
-                   *
-                   * THE CUMULATIVE TOTAL LIVES HERE, on the line this tile
-                   * already had, because it is the only place on the first
-                   * screen that costs nothing to put it. A card of its own
-                   * measured 188px at 360px — see the note at the card —
-                   * and this screen is one he has already had shortened.
-                   *
-                   * It REPLACES the weekly line rather than joining it: the
-                   * slot is two short lines at 360px and two figures in it
-                   * would wrap past the tile. AND THE WEEKLY FIGURE IS THEN
-                   * OFF THE SCREEN — an earlier draft of this note claimed it
-                   * was "a filter away in היסטוריה", which is not true and
-                   * was worth checking: weekPublished counts published_at
-                   * from Sunday 00:00 Asia/Jerusalem, while the history
-                   * screen's chips are rolling windows applied to
-                   * scheduled_at, so nothing there reproduces it. It is the
-                   * cost of this change, stated rather than dressed up, and
-                   * it is reversible in one line if he wants the week back.
-                   *
-                   * The query behind it stays in the wave because it is still
-                   * what this line draws until the first count lands and
-                   * whenever one fails.
-                   *
-                   * The weekly line stays until the count has been read, so
-                   * a slow read leaves the tile with a figure rather than a
-                   * blank — and a failed one leaves it exactly as it was.
-                   */
-                  /*
-                   * ─── 14.12.2026 · שתי הספירות בשורה אחת ───────────────────────
-                   *
-                   *   "מאשר הכל" — to restoring the weekly figure AND keeping the
-                   *   lifetime counter where it can be seen.
-                   *
-                   * The counter replaced the weekly line here because a block
-                   * of its own measured 188px at 360px against 22px of
-                   * ceiling — so the owner lost "223 מתחילת השבוע" to get
-                   * a counter he could see. He wanted both.
-                   *
-                   * Both fit, and that is measured rather than hoped: with
-                   * this line the strip is 79/82/86/91/84/84px at
-                   * 320/360/390/430/768/1280 — the SAME six numbers it
-                   * measured carrying the counter alone, and the same 91px
-                   * ceiling stat-strip.test.ts holds it to. The sub-line
-                   * wraps inside the column it already had, so a second
-                   * figure costs words, not pixels.
-                   *
-                   * SHORTER WORDS, because two figures share one 8px line at
-                   * 320px: "השבוע" and "סה״כ" where one figure could afford
-                   * "מתחילת השבוע". The single-figure forms keep the long
-                   * wording: nothing is competing with them for the line.
-                   *
-                   * The weekly figure stays until the count has been read, so
-                   * a slow read leaves the tile with a figure rather than a
-                   * blank — and a failed one leaves it exactly as it was.
-                   */
-                  sub:
-                    lifetime && lifetime.published > 0 && data.weekPublished
-                      ? `${data.weekPublished} השבוע · ${lifetime.published.toLocaleString('he-IL')} סה״כ`
-                      : lifetime && lifetime.published > 0
-                        ? `${lifetime.published.toLocaleString('he-IL')} סה״כ`
-                        : data.weekPublished
-                          ? `${data.weekPublished} מתחילת השבוע`
-                          : undefined,
+                  /* The week under the day, asked for by name. On a morning
+                     before the first publication the figure above is 0 and the
+                     column reads as no progress at all; this is the line that
+                     says otherwise. The daily ceiling it used to name is a
+                     whole sentence under the panel below, so it is not lost.
+                     */
+                  sub: data.weekPublished ? `${data.weekPublished} מתחילת השבוע` : undefined,
                   /* &range=1, because this column alone is a TODAY count
                      (countPublishedSince(startOfZonedDay)); without it a tap
                      on "7" opened every publication ever made. */
@@ -2568,20 +2449,20 @@ export default function SocialDashboard() {
           )}
 
           {/*
-            ─── 14.12.2026 · הפירוט של המונה ───────────────────────────────
+            ─── 13.12.2026 · כמה יצא מתחילת השימוש ─────────────────────────
 
-            THE FIGURE ITSELF IS UP IN THE STRIP, under "פורסמו היום", because
-            that is where he looked for it and did not find it. What is left
-            here is the rest of the answer — how many failed, what share
-            succeeded, when the first one went out, and how much of the total
-            was recovered from rows that no longer exist. That belongs below
-            the runs: it is the one block on this screen that reads the same
-            whether the worker is online or dead.
+            WHY IT IS HERE AND NOT UNDER THE TILES. The order of this screen is
+            argued at the top of the render: what is running right now, then
+            what is about to happen, and only then the numbers. A cumulative
+            total is the furthest thing on the screen from something you can
+            act on — it is the one figure that is the same whether the worker
+            is online or dead — so it sits below the runs and above the comment
+            rails, in the place a report belongs.
 
-            IT IS NOT A SECOND COPY OF THE NUMBER'S PLACE. Measured at 360px,
-            a block of its own above the queue cost 188px — the dashboard
-            would have ended up TALLER than it was before the compaction, on
-            the same screen he had the activity feed deleted from to shorten.
+            THE TILES ABOVE IT ARE TODAY'S AND THIS IS EVERY DAY'S, which is
+            the one thing a reader must not have to work out: hence a titled
+            card rather than a fifth column in the strip, and hence the strip's
+            own figure treatment inside it so the two read as one family.
           */}
           <LifetimeCard stats={lifetime} error={lifetimeFailed} />
 

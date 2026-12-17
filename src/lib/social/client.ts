@@ -4562,31 +4562,6 @@ export async function listCommentsNeedingHuman(limit = 30, campaignId?: string):
  * on social_queue carries rendered_text — the entire published post — per
  * row. This list draws a name, a state and a link.
  */
-/**
- * A round id, as the one thing it is allowed to be.
- *
- * listCommentsArming() interpolates these into a PostgREST `or=` filter, and
- * `since` is a settings row — data the client reads back, not a literal. A key
- * carrying a comma, a bracket or a dot would not be rejected by the server; it
- * would be PARSED, as a different question, and the only symptom would be an
- * empty rail. Anchored at both ends, lower case only, so nothing but the id of
- * a row this app wrote can reach the string.
- */
-const UUID_ONLY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/**
- * How many rounds go into one arming read.
- *
- * Each round costs one `and(campaign_id.eq.…,published_at.gte.…)` clause of
- * about eighty-five characters, and the filter travels in the query string. A
- * cap would silently drop rounds off the rail, so the rounds are CHUNKED at
- * this width and the chunks are read together — forty clauses is roughly 3.4 KB
- * of URL, well inside what every proxy between here and PostgREST accepts,
- * and the worker's own ceiling of 200 rounds fits in five reads. Every real
- * account has a handful of rounds and spends exactly one.
- */
-const ARMING_ROUNDS_PER_READ = 40;
-
 const COMMENT_WAIT_SELECT =
   'id, status, comment_status, comment_at, published_at, scheduled_at, permalink, campaign_id, target:social_targets(id,name,channel,url,image_url)';
 
@@ -4646,130 +4621,17 @@ export async function listCommentsWaiting(limit = 60): Promise<QueueRow[]> {
  * the arm's own conditions, and without them the rail would promise comments
  * that are never coming.
  */
-export async function listCommentsArming(
-  since: Record<string, string>,
-  limit = 40,
-): Promise<QueueRow[]> {
-  /*
-   * ─── 14.12.2026 · "לאן נעלם התור של התגובות" ────────────────────────────
-   *
-   * THIS READ TOOK THE 40 NEWEST PUBLISHED ROWS OF THE WHOLE ACCOUNT and left
-   * the screen to throw away the ones whose round has no automatic comment.
-   * On an account that publishes a few hundred rows a day across several
-   * rounds that is not a window on the rail — it is a lottery. The morning
-   * round of 57 groups with the switch ON was pushed out of it by an evening
-   * round of 131 with the switch off, and the card printed "עוד לא ביקשתם
-   * תגובות" over comments that were genuinely on their way. Every row of a
-   * round that will never be commented stays comment_status = '' FOR EVER,
-   * so the eviction is permanent, not a moment's race.
-   *
-   * So the tests that decide whether a row can appear are asked of the
-   * database instead, and the window is spent only on rows that can:
-   *
-   *   - the round's switch is on, and it has words to say. Both are the arm's
-   *     own conditions (armAutoComments), not an approximation of them: a
-   *     round with the switch on and an empty text arms nothing, so its rows
-   *     would otherwise fill this window and be discarded again.
-   *   - the row is newer than the instant THAT round's switch was turned on.
-   *
-   * ─── AND THE FLOOR IS PER ROUND, WHICH IS THE SAME BUG AGAIN ────────────
-   *
-   *   "לאן נעלם התור של התגובות" — 14.12.2026, measured the same evening
-   *
-   * THE FIRST VERSION OF THIS FIX USED Math.min OF EVERY FLOOR as one global
-   * lower bound and left the per-round floor to the screen. That is the
-   * lottery over again with a different ticket. Measured against the owner's
-   * own database an hour after it shipped: all forty rows came back from ONE
-   * round, published 22.11, every one of them BEFORE that round's own floor
-   * of 26.11 — so CommentTimeline dropped all forty and the rail printed the
-   * very empty state this read was written to end. A row published before its
-   * round's floor is not merely out of scope, it is DEAD: the arm will never
-   * look at it again, and on an account that switched a round on late there
-   * are hundreds of them, all older than everything real, all first in an
-   * oldest-first window.
-   *
-   * It IS expressible as one condition — an earlier note here claimed it was
-   * not, and that claim is what cost the hour:
-   *
-   *     or=(and(campaign_id.eq.<round>,published_at.gte.<floor>),…)
-   *
-   * one clause per round, ANDed with the filters above. The rounds are
-   * chunked rather than capped, so no account silently loses a round: the
-   * chunks run together and each returns its own oldest `limit`, which is a
-   * superset of the global oldest `limit`. An account with a handful of
-   * rounds — every real one — still costs exactly one request.
-   *
-   * THE KEYS ARE VALIDATED AS UUIDs BEFORE THEY REACH THE FILTER STRING, and
-   * that is not ceremony. `since` is a settings row: data, not code. A key
-   * carrying a comma or a bracket would not corrupt a `.eq()` — it would
-   * rewrite this `or` into a different question, and the failure mode of a
-   * malformed filter here is res.error, a silent [], and a rail that is empty
-   * for a reason no screen can show.
-   *
-   * AND THE ORDER IS OLDEST FIRST, which it was not. A comment is written
-   * when its post's delay runs out, so the next one to go out is the EARLIEST
-   * published row — exactly the end `ascending: false` cut off.
-   */
-  const rounds = Object.entries(since)
-    .filter(([id, at]) => UUID_ONLY.test(id) && Number.isFinite(Date.parse(at)))
-    .map(([id, at]) => [id, new Date(Date.parse(at)).toISOString()] as const);
-  if (!rounds.length) return [];
-  const chunks: (readonly [string, string])[][] = [];
-  for (let i = 0; i < rounds.length; i += ARMING_ROUNDS_PER_READ) {
-    chunks.push(rounds.slice(i, i + ARMING_ROUNDS_PER_READ));
-  }
-  const reads = await Promise.all(
-    chunks.map((chunk) =>
-      db()
-        .from('social_queue')
-        .select(`${COMMENT_WAIT_SELECT}, campaign:social_campaigns!inner(comment_auto, comment_text, status)`)
-        .eq('status', 'published')
-        .eq('comment_status', '')
-        .eq('campaign.comment_auto', true)
-        /* THE ARM'S THIRD CONDITION, and it was missing. armAutoComments reads
-           its rounds with `.neq('status', 'archived')`, and stopCampaign()
-           archives a round without clearing comment_auto, without clearing
-           comment_text and without touching its floor — and published rows are
-           not cancellable, so they stay comment_status='' for ever. Being
-           older than anything a live round publishes afterwards, they are rows
-           1..40 of this oldest-first window on every poll: the very eviction
-           this read was rewritten to end, through a different door. Found by
-           review and confirmed on the owner's own account, where one archived
-           round still carries the switch. */
-        .neq('campaign.status', 'archived')
-        /* AND THE ARM'S SECOND CONDITION AS THE ARM ACTUALLY ASKS IT. It is
-           `!round.comment_text.trim()`, not `<> ''`: SQL says '   ' <> '' is
-           true, so a round whose text is only spaces passed this filter, filled
-           the window, and was then dropped by the screen — Stage 1 again.
-           Measured against the real database, this regex and JS .trim() agree
-           on all six classes: 'תודה!' and ' א ' pass; '', '  ', E'\n\t' and
-           NULL are refused (NOT over a NULL is NULL, which excludes the row,
-           exactly as `!round.comment_text` does). */
-        .not('campaign.comment_text', 'imatch', '^[[:space:]]*$')
-        .or(chunk.map(([id, at]) => `and(campaign_id.eq.${id},published_at.gte.${at})`).join(','))
-        .order('published_at', { ascending: true, nullsFirst: false })
-        .limit(limit),
-    ),
-  );
-  /* Same silence as the two reads above, for the same reason. One chunk that
-     failed must not pass the others off as the whole answer, though: a rail
-     missing a round reads as "no comment is coming" for that round. */
-  if (reads.some((r) => r.error)) return [];
-  const rows = reads.flatMap((r) => (r.data ?? []) as unknown as QueueRow[]);
-  /*
-   * AN ORDINAL COMPARE, NOT localeCompare. Postgres renders a whole second as
-   * "…T10:00:00+00:00" and a fractional one as "…T10:00:00.607+00:00", and a
-   * locale collation does not order '.' and '+' the way a byte comparison
-   * does — so the row that published first could sort second and be the one
-   * `slice` throws away. The window must be cut on the real order.
-   */
-  return rows
-    .sort((a, b) => {
-      const x = String(a.published_at ?? '');
-      const y = String(b.published_at ?? '');
-      return x < y ? -1 : x > y ? 1 : 0;
-    })
-    .slice(0, limit);
+export async function listCommentsArming(limit = 40): Promise<QueueRow[]> {
+  const res = await db()
+    .from('social_queue')
+    .select(COMMENT_WAIT_SELECT)
+    .eq('status', 'published')
+    .eq('comment_status', '')
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .limit(limit);
+  /* Same silence as the two reads above, for the same reason. */
+  if (res.error) return [];
+  return (res.data ?? []) as unknown as QueueRow[];
 }
 
 /**
@@ -6210,24 +6072,8 @@ export type LifetimeStats = {
   successRate: number | null;
   /** The first publication on record, ISO, or null if there has never been one. */
   firstAt: string | null;
-  /**
-   * How many of `published` came from rows the queue no longer holds — and,
-   * separately, how many of `failed` did.
-   *
-   * ─── 14.12.2026 · WHY THIS IS TWO FIELDS AND NOT ONE ────────────────────
-   *
-   * It was a single `recovered: archPub + archFail`, and the card drew it
-   * under the headline as "מתוכם N שוחזרו" — "of them". The "them" is the
-   * PUBLISHED total, which contains archPub and not archFail, so the figure
-   * was overstated by every recovered failure: on the live account it said
-   * 990 where the true answer was 265. On an account whose queue has been
-   * cleared it could exceed the headline it claimed to be part of.
-   *
-   * A number that is a subset of something must be counted over that
-   * something. Two fields, so neither caller can pick the wrong one.
-   */
-  recoveredPublished: number;
-  recoveredFailed: number;
+  /** How many of the totals came from rows the queue no longer holds. */
+  recovered: number;
 };
 
 /**
@@ -6290,8 +6136,7 @@ export async function lifetimeStats(): Promise<LifetimeStats> {
        the invented figure this module keeps being rebuilt to refuse. */
     successRate: finished > 0 ? (published / finished) * 100 : null,
     firstAt: stamps.length ? stamps.sort()[0] : null,
-    recoveredPublished: archPub.count ?? 0,
-    recoveredFailed: archFail.count ?? 0,
+    recovered: (archPub.count ?? 0) + (archFail.count ?? 0),
   };
 }
 

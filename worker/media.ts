@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { MediaItem } from '@/lib/social/types';
 
@@ -55,7 +55,12 @@ export interface LocalMedia {
   video: string | null;
 }
 
-type Fetcher = (url: string) => Promise<{ ok: boolean; status: number; body: unknown }>;
+/**
+ * `headers` is what makes a short download detectable — see WHOLE_MARK below.
+ * Optional, because a server may not send Content-Length and a cache that
+ * refused everything unmeasurable would be worse than the bug it closes.
+ */
+type Fetcher = (url: string) => Promise<{ ok: boolean; status: number; body: unknown; headers?: unknown }>;
 
 export type MediaOptions = {
   fetcher?: Fetcher;
@@ -96,6 +101,105 @@ function cacheName(item: MediaItem): string {
   return `${hash}${ext.toLowerCase()}`;
 }
 
+/* ───────────────────────────────────────────────────────────────────────────
+ * 17.12.2026 — "פעם זה היה מפרסם את הקובץ ווידאו הזה למה לא נותן עכשיו"
+ *
+ * WHAT HE SAW. Facebook's composer, in his own screenshot: "לא ניתן להעלות
+ * את הקובץ שלך: e4286adf27182ad08611a7c9.mp4", with the publish button grey
+ * for ever after. 54 rows that day ended `כפתור "פרסום" לא הפך לזמין`.
+ *
+ * WHAT IT WAS NOT, measured before it was fixed:
+ *   · not the source. That object downloads whole from Storage — 21,796,702
+ *     bytes, exactly its Content-Length — and probes as H.264 Main / yuv420p
+ *     / AAC-LC, the most ordinary file Facebook accepts.
+ *   · not the account. He uploaded a video by hand, from the same machine and
+ *     the same browser, while the worker was failing, and it went up.
+ *   · not a Facebook quota, which is what this comment's author said first and
+ *     was wrong about. Two rows of the SAME video — same byte count, same
+ *     39.424989s duration, uploaded twice to two storage paths — ran in the
+ *     same hour on the same account: one published 16 times, the other failed
+ *     17 out of 17. A per-account throttle cannot tell two copies apart. A
+ *     per-FILE cache can.
+ *
+ * WHAT IT WAS. `pipeline()` resolves when the readable ENDS, and a body that
+ * ends early ends cleanly. The old code wrote those bytes, renamed them into
+ * place — atomically, so the file looked perfect — and every later job took
+ * the `existsSync` branch and attached a truncated video Facebook refuses by
+ * name. The entry could never age out either: the hit path refreshes mtime,
+ * so a file in daily use is touched hours before the 24h sweep could reach
+ * it. One bad minute, permanent.
+ *
+ * The header the old code never read says exactly how many bytes were owed.
+ * So: count what arrives, compare, and refuse to cache a short answer. And
+ * because a file already poisoned on a customer's disk cannot be detected
+ * from its own bytes, a verified download leaves a marker beside it carrying
+ * the size it was checked at. No marker, or a size that has since moved, is
+ * not trusted — which retires every entry cached before this change, once,
+ * on its next use.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+/** Beside every verified file, carrying the byte count it was verified at. */
+const WHOLE_MARK = '.whole';
+
+/** Content-Length, from a `Headers` or a plain object, or null if unstated. */
+function declaredBytes(headers: unknown): number | null {
+  if (!headers || typeof headers !== 'object') return null;
+  const bag = headers as { get?: (k: string) => string | null } & Record<string, unknown>;
+  const raw = typeof bag.get === 'function' ? bag.get('content-length') : bag['content-length'] ?? bag['Content-Length'];
+  if (raw === null || raw === undefined) return null;
+  const n = Number(String(raw).trim());
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
+/** The size this file was verified at when it was cached, or null. */
+function markedBytes(file: string): number | null {
+  try {
+    const n = Number(readFileSync(`${file}${WHOLE_MARK}`, 'utf8').trim());
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Is the cached copy one we may hand to Facebook?
+ *
+ * Only when this build verified it AND it still weighs what it did then. An
+ * entry from before 17.12.2026 has no marker and is deliberately rejected:
+ * that is the one-time sweep that clears a customer's poisoned file without
+ * anyone having to find the folder.
+ */
+function cachedWhole(file: string): boolean {
+  const marked = markedBytes(file);
+  if (marked === null) return false;
+  try {
+    return statSync(file).size === marked;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Remove a cached file AND its marker, so the two never outlive each other.
+ * Returns whether the media file itself went; a marker that resists is left
+ * for the prune's orphan branch rather than failing anything.
+ */
+function dropCached(file: string): boolean {
+  let gone = false;
+  try {
+    rmSync(file, { force: true });
+    gone = true;
+  } catch {
+    /* A file Facebook still has open on Windows. Next sweep. */
+  }
+  try {
+    rmSync(`${file}${WHOLE_MARK}`, { force: true });
+  } catch {
+    /* Same, and harmless: a marker without media is rejected on read. */
+  }
+  return gone;
+}
+
 let lastPrune = 0;
 let counter = 0;
 
@@ -121,17 +225,29 @@ export function pruneMediaCache(opts: MediaOptions & { now?: number } = {}): { r
       }
       if (!s.isFile()) continue;
       /*
+       * A marker is not media and must never be counted as any: it is a dozen
+       * bytes that belong to the file beside it, and it leaves when that file
+       * leaves (dropCached). The only one worth removing here is an orphan —
+       * a marker whose media is already gone.
+       */
+      if (name.endsWith(WHOLE_MARK)) {
+        if (!existsSync(file.slice(0, -WHOLE_MARK.length))) {
+          try {
+            rmSync(file, { force: true });
+            removed += 1;
+          } catch {
+            /* Next sweep. */
+          }
+        }
+        continue;
+      }
+      /*
        * A leftover `.part` is a download that died — the process was killed, the
        * network dropped. It is never readable media, so it goes on sight rather
        * than waiting out the age limit.
        */
       if (name.includes('.part-') || now - s.mtimeMs > MAX_AGE_MS) {
-        try {
-          rmSync(file, { force: true });
-          removed += 1;
-        } catch {
-          /* A file Facebook still has open on Windows. Next sweep. */
-        }
+        if (dropCached(file)) removed += 1;
         continue;
       }
       files.push({ file, mtime: s.mtimeMs, size: s.size });
@@ -141,12 +257,9 @@ export function pruneMediaCache(opts: MediaOptions & { now?: number } = {}): { r
     files.sort((a, b) => a.mtime - b.mtime);
     for (const f of files) {
       if (total <= MAX_BYTES) break;
-      try {
-        rmSync(f.file, { force: true });
+      if (dropCached(f.file)) {
         removed += 1;
         total -= f.size;
-      } catch {
-        /* Same. */
       }
     }
     kept = files.length;
@@ -178,12 +291,17 @@ export async function downloadMedia(media: MediaItem[], opts: MediaOptions = {})
 
   for (const item of media) {
     const file = path.join(dir, cacheName(item));
-    if (existsSync(file)) {
+    if (existsSync(file) && cachedWhole(file)) {
       /*
        * TOUCHED ON EVERY HIT. A round can run for hours, and a picture that was
        * fetched at its start must not be swept out from under the groups still
        * waiting at its end. The timestamp is what the prune reads, so refreshing
        * it is what keeps a live round's media alive.
+       *
+       * And it is reached only through cachedWhole(), because this same line is
+       * what made a truncated file immortal: a daily round touches its media
+       * hours before the sweep could ever reach it. Refreshing an entry we have
+       * not vouched for is refreshing a poison.
        */
       try {
         const t = new Date();
@@ -192,12 +310,36 @@ export async function downloadMedia(media: MediaItem[], opts: MediaOptions = {})
         /* Not worth failing a publication over. */
       }
     } else {
+      /* Unverified, or verified at a size it no longer has. Either way it is
+         not media we may attach, and it must go before the rename below. */
+      if (existsSync(file)) dropCached(file);
       counter += 1;
       const part = `${file}.part-${process.pid}-${counter}`;
+      let written = 0;
       try {
         const res = await fetcher(item.url);
         if (!res.ok || !res.body) throw new Error(`הורדת המדיה נכשלה (${res.status}): ${item.name}`);
-        await pipeline(Readable.fromWeb(res.body as import('stream/web').ReadableStream), createWriteStream(part));
+        const owed = declaredBytes(res.headers);
+        const tally = new Transform({
+          transform(chunk, _enc, done) {
+            written += chunk.length;
+            done(null, chunk);
+          },
+        });
+        await pipeline(Readable.fromWeb(res.body as import('stream/web').ReadableStream), tally, createWriteStream(part));
+        /*
+         * THE CHECK THE OLD CODE NEVER MADE. pipeline() resolves on a stream
+         * that ENDS, and a body cut short ends cleanly — no error, no warning,
+         * a file that looks finished. Content-Length is the server saying how
+         * many bytes it owed us, so a mismatch is a torn download stated in
+         * numbers rather than guessed at.
+         */
+        if (owed !== null && written !== owed) {
+          throw new Error(`הורדת המדיה נקטעה (${written} מתוך ${owed} בתים): ${item.name}`);
+        }
+        /* No Content-Length at all still rules out the empty answer, which is
+           the one truncation that needs no header to recognise. */
+        if (written === 0) throw new Error(`הורדת המדיה חזרה ריקה: ${item.name}`);
         /*
          * Atomic, and tolerant of losing the race. If another job finished the
          * same file first, its copy is identical — the key is the storage path
@@ -208,6 +350,17 @@ export async function downloadMedia(media: MediaItem[], opts: MediaOptions = {})
         } catch {
           if (!existsSync(file)) throw new Error(`הורדת המדיה נכשלה: ${item.name}`);
           rmSync(part, { force: true });
+        }
+        /*
+         * The marker goes down AFTER the media, never before: a marker without
+         * its file is an orphan the prune clears, while a file without its
+         * marker is simply fetched again — the safe half of each pair. A write
+         * that fails costs one re-download and nothing else.
+         */
+        try {
+          writeFileSync(`${file}${WHOLE_MARK}`, String(written));
+        } catch {
+          /* Unverified next time, which is the safe direction. */
         }
       } catch (err) {
         /* NOTHING HALF-WRITTEN SURVIVES. A poisoned entry would make one bad

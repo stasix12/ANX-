@@ -22,7 +22,7 @@
  * original bug exactly, while every other test in this suite still passes.
  */
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readFileSync as read } from 'node:fs';
@@ -39,18 +39,29 @@ function item(over: Partial<MediaItem> = {}): MediaItem {
   return { kind: 'image', url: 'https://p.supabase.co/storage/v1/object/public/social-media/a/1.jpg', path: 'a/1.jpg', name: '1.jpg', ...over };
 }
 
+/**
+ * The media in the folder, without the `.whole` markers.
+ *
+ * A verified download leaves a dozen bytes beside the file recording the size
+ * it was checked at (worker/media.ts, 17.12.2026). That is bookkeeping, not
+ * media, so every count of "how many pictures are cached" skips it.
+ */
+const cached = (root: string) => readdirSync(root).filter((f) => !f.endsWith('.whole'));
+
 /** A fetcher that counts, and can be told to fail. */
 function counting(bytes: Record<string, string>, fail = new Set<string>()) {
   const hits: string[] = [];
   const fetcher = async (url: string) => {
     hits.push(url);
     if (fail.has(url)) return { ok: false, status: 500, body: null };
-    const payload = bytes[url] ?? 'default-bytes';
+    const payload = new TextEncoder().encode(bytes[url] ?? 'default-bytes');
     return {
       ok: true,
       status: 200,
+      /* Storage states the length on every object, and so does this. */
+      headers: { 'content-length': String(payload.length) },
       body: new ReadableStream({
-        start(c) { c.enqueue(new TextEncoder().encode(payload)); c.close(); },
+        start(c) { c.enqueue(payload); c.close(); },
       }),
     };
   };
@@ -191,7 +202,124 @@ async function main() {
   const ok = counting({ [url]: 'WHOLE-PHOTO' });
   const local = await downloadMedia([item({ path: 'torn', url, name: 'torn.jpg' })], { root, fetcher: ok.fetcher });
   eq(readFileSync(local.images[0], 'utf8'), 'WHOLE-PHOTO', 'a torn download is not remembered — the retry caches the whole file');
-  eq(readdirSync(root).length, 1, 'and leaves exactly one file behind');
+  eq(cached(root).length, 1, 'and leaves exactly one file behind');
+}
+
+/*
+ * ─── A BODY THAT ENDS EARLY, WHICH IS NOT THE SAME AS ONE THAT BREAKS ───────
+ *
+ * The case above errors the stream, and an error is easy: pipeline() rejects
+ * and the catch cleans up. THIS one is the bug a customer actually hit on
+ * 17.12.2026. The body simply stops and closes — no error anywhere — so
+ * pipeline() RESOLVES, the short file is renamed into place looking perfect,
+ * and Facebook refuses it by name for ever after: "לא ניתן להעלות את הקובץ
+ * שלך: e4286adf27182ad08611a7c9.mp4", publish button grey, 54 rows that day.
+ *
+ * Content-Length is the server stating what it owed. Counting what arrived
+ * and comparing is the whole fix.
+ */
+{
+  const root = fresh();
+  const url = 'https://p/short.mp4';
+  let tries = 0;
+  const short = async () => {
+    tries += 1;
+    return {
+      ok: true,
+      status: 200,
+      /* The real object's own length, from his storage row. */
+      headers: { 'content-length': '21796702' },
+      body: new ReadableStream({
+        start(c) {
+          c.enqueue(new TextEncoder().encode('ONLY-THE-FIRST-BYTES'));
+          c.close(); /* cleanly. No error. That is the hazard. */
+        },
+      }),
+    };
+  };
+  await assert.rejects(
+    () => downloadMedia([item({ kind: 'video', path: 'short', url, name: 'short.mp4' })], { root, fetcher: short }),
+    'a body that ends EARLY but cleanly is a torn download, not a finished one',
+  );
+  eq(tries, 1, 'it really did try');
+  eq(readdirSync(root), [], 'and not one byte of it is cached — not the file, not a .part, not a marker');
+
+  /* A server that states no length at all still cannot cache an empty answer. */
+  const empty = async () => ({
+    ok: true,
+    status: 200,
+    body: new ReadableStream({ start(c) { c.close(); } }),
+  });
+  await assert.rejects(
+    () => downloadMedia([item({ path: 'empty', url: 'https://p/empty.jpg', name: 'empty.jpg' })], { root, fetcher: empty }),
+    'an empty body is refused even with no Content-Length to compare against',
+  );
+  eq(readdirSync(root), [], 'and leaves nothing behind either');
+}
+
+/*
+ * ─── AND THE POISON ALREADY ON A CUSTOMER'S DISK LETS GO OF ITSELF ──────────
+ *
+ * The check above protects every download from now on. It does nothing for
+ * the file that was already short in %TEMP% when this shipped — and that file
+ * could never age out, because the hit path refreshes its timestamp every
+ * time a round uses it. A daily round touches its media hours before the 24h
+ * sweep could reach it, so the entry was immortal.
+ *
+ * A verified download now leaves a marker carrying the size it was checked
+ * at. No marker means a build that never vouched for it, which is every entry
+ * cached before 17.12.2026 — fetched again rather than trusted.
+ */
+{
+  const root = fresh();
+  const it = item({ kind: 'video', path: 'legacy', url: 'https://p/legacy.mp4', name: 'legacy.mp4' });
+  const { fetcher, hits } = counting({ [it.url]: 'WHOLE-VIDEO-BYTES' });
+
+  const first = await downloadMedia([it], { root, fetcher });
+  const file = first.video as string;
+  is(existsSync(`${file}.whole`), 'a verified download records the size it was verified at');
+  eq(read(`${file}.whole`, 'utf8'), String('WHOLE-VIDEO-BYTES'.length), 'and the number is the byte count, not a flag');
+
+  /* Exactly the state his machine was in: short bytes, under the real name,
+     with no marker — because the build that wrote it had none. */
+  writeFileSync(file, 'TRUNC');
+  rmSync(`${file}.whole`, { force: true });
+
+  const second = await downloadMedia([it], { root, fetcher });
+  eq(hits.length, 2, 'an entry this build never vouched for is fetched again rather than handed to Facebook');
+  eq(read(second.video as string, 'utf8'), 'WHOLE-VIDEO-BYTES', 'and what replaces it is whole');
+  eq(cached(root).length, 1, 'with no second copy left beside it');
+
+  /* A marker that has stopped matching is the same answer: the file moved
+     under us, so it is not the file we checked. */
+  writeFileSync(file, 'SHRUNK-SINCE');
+  const third = await downloadMedia([it], { root, fetcher });
+  eq(hits.length, 3, 'a file that no longer weighs what it was verified at is not trusted either');
+  eq(read(third.video as string, 'utf8'), 'WHOLE-VIDEO-BYTES', 'and it is replaced by the whole bytes again');
+
+  /* And a whole, marked entry is still a cache — the fix must not have turned
+     the folder into a download-every-time. */
+  const before = hits.length;
+  await downloadMedia([it], { root, fetcher });
+  eq(hits.length, before, 'a verified entry is served from disk, which is the whole reason this folder exists');
+}
+
+/* The marker belongs to its file and leaves with it — no orphans, and never
+   counted as media the folder has to keep. */
+{
+  const root = fresh();
+  const { fetcher } = counting({});
+  const local = await downloadMedia([item()], { root, fetcher });
+  const file = local.images[0];
+  const old = new Date(Date.now() - MAX_AGE_MS - 60_000);
+  utimesSync(file, old, old);
+  eq(pruneMediaCache({ root }).removed, 1, 'an expired picture is one removal, not two');
+  eq(readdirSync(root), [], 'and its marker goes with it rather than lingering as an orphan');
+
+  /* A marker left on its own — a crash between the two writes — is swept. */
+  writeFileSync(path.join(root, 'ghost.jpg.whole'), '123');
+  eq(pruneMediaCache({ root }).removed, 1, 'a marker whose picture is already gone is cleared');
+  eq(readdirSync(root), [], 'leaving the folder empty');
 }
 
 /*
@@ -209,7 +337,7 @@ async function main() {
   }
   is(hits.length <= 20, 'twenty parallel jobs never cost more than twenty downloads');
   eq(readdirSync(root).filter((f) => f.includes('.part-')).length, 0, 'and no half-written file is left lying in the folder');
-  eq(readdirSync(root).length, 1, 'one picture is one file, however many jobs raced for it');
+  eq(cached(root).length, 1, 'one picture is one file, however many jobs raced for it');
 }
 
 /* ====================================== 3. the folder does not grow for ever */

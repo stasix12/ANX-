@@ -22,19 +22,16 @@
  *   3  does the CARD draw the figures it is handed — and, where there is no
  *      figure, does it say so instead of printing a zero?
  *
- * §3 renders the real component through renderToStaticMarkup. The dashboard
+ * §3 is gone with the card it was about — see the note where it stood. The
  * passes it two props and both are reachable without a click, so what is
  * measured here is the call site and not a composition around it.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 
-import { LifetimeCard } from '../../src/components/social/LifetimeCard';
 import type { LifetimeStats } from '../../src/lib/social/client';
 
-const NAME = 'lifetime card';
+const NAME = 'lifetime read';
 let checks = 0;
 const is = (cond: unknown, what: string) => {
   checks += 1;
@@ -49,8 +46,6 @@ const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 
 /* Comments stripped, so no negative assertion can be satisfied by prose — the
    fault nav-more.test.ts hit on its own gravestone comment. */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-const html = (stats: LifetimeStats | null, error = false) =>
-  renderToStaticMarkup(createElement(LifetimeCard, { stats, error }));
 
 /* ══════════ 1. THE READ ADDS BOTH SOURCES ════════════════════════════ */
 
@@ -104,7 +99,10 @@ const html = (stats: LifetimeStats | null, error = false) =>
 
 {
   const dash = code(src('src/app/social/page.tsx'));
-  is(/<LifetimeCard stats=\{lifetime\} error=\{lifetimeFailed\} \/>/.test(dash), 'the dashboard renders the card, with both props');
+  /* The card is gone (18.12.2026). What the screen must still do is HAND
+     the figure to something — an unread total is the same as no total. */
+  is(!/LifetimeCard/.test(dash), 'the deleted card is not referenced by the dashboard any more');
+  is(/<LifetimeStrip stats=\{lifetime\} today=\{data\.today\} \/>/.test(dash), 'the strip is what the read is drawn into now');
 
   /*
    * NOT IN THE WAVE. The dashboard's Promise.all re-runs every thirty
@@ -131,93 +129,40 @@ const html = (stats: LifetimeStats | null, error = false) =>
   is(/\}, \[finishedToday\]\);/.test(dash), 'and that is the effect’s only dependency, so a quiet hour costs nothing');
   is(/if \(finishedToday < 0\) return;/.test(dash), 'with -1 ("nothing read yet") held apart from a real count of zero');
 
-  /* A counter that cannot be read must not take the dashboard down with it. */
-  is(/setLifetimeFailed\(true\)/.test(dash), 'a failed read is caught and reported by the card');
+  /*
+   * A counter that cannot be read must not take the dashboard down with it.
+   * It used to be reported by the card's own sentence; the card is gone
+   * (18.12.2026) and the strip has no error state to be told about, so what
+   * is asserted now is the rejection HANDLER — the half that always
+   * mattered. A promise whose rejection nothing catches is an unhandled
+   * rejection, and in this screen that is a dashboard that stops polling.
+   */
+  is(/lifetimeStats\(\)\.then\(/.test(dash), 'the read is taken with a rejection handler, not a bare await');
+  is(!/setLifetimeFailed/.test(dash), 'and the flag the deleted card used is gone with it, not left as dead wiring');
   is(!/setLifetime\(null\)/.test(dash), 'and it does NOT discard the last good figure — a stale number beats a blank');
 }
 
-/* ══════════ 3. WHAT THE CARD REALLY DRAWS ════════════════════════════ */
-
-/* The owner's own account, 13.12.2026, off the database. */
-const OWNER: LifetimeStats = {
-  published: 10861,
-  failed: 1240,
-  successRate: (10861 / (10861 + 1240)) * 100,
-  firstAt: '2026-09-18T11:40:00.000Z',
-  recovered: 990,
-};
-
-{
-  const out = html(OWNER);
-  is(out.includes('10,861'), 'the headline is the lifetime total, with its thousands separator');
-  is(out.includes('1,240'), 'the failures are beside it');
-  is(out.includes('89.8%'), 'and the rate to one decimal');
-  is(out.includes('18.09.2026'), 'and the first publication on record, as a date in Asia/Jerusalem');
-  is(out.includes('מתחילת השימוש'), 'the card says which period it is about');
-  is(out.includes('פרסומים לקבוצות'), 'and what the big number counts');
-
-  /*
-   * ─── WHERE PART OF THE TOTAL CAME FROM, SAID OUT LOUD ─────────────────
-   *
-   *   "יש לפרט את מקורות הנתונים ששימשו לשחזור"
-   *
-   * The figure above is larger than the queue, so a person who counts the
-   * history screen's rows will find fewer. Without this line that gap is the
-   * card looking wrong.
-   */
-  is(out.includes('990'), 'the recovered count is disclosed');
-  is(/מתוכם[^<]*שוחזרו מיומן הפעילות/.test(out.replace(/<!--[\s\S]*?-->/g, '')), 'in one sentence that says where they came from');
-
-  /* The headline is the largest thing on the card — it is the request. */
-  const head = /text-\[clamp\(34px,11vw,46px\)\][^>]*>([^<]*)</.exec(out);
-  is(head !== null && head[1].includes('10,861'), 'and it is the figure in the largest type on the card');
-}
-
-{
-  /* A BRAND-NEW ACCOUNT. The case that must not invent anything. */
-  const out = html({ published: 0, failed: 0, successRate: null, firstAt: null, recovered: 0 });
-  is(out.includes('>0<'), 'a fresh account shows a real zero for what it has published');
-  is(!out.includes('0%') && !out.includes('0.0%'), 'but NOT a 0% success rate, which would read as a catastrophe');
-  is((out.match(/—/g) ?? []).length === 2, 'the rate and the first date are both em dashes — the honest answer to "there is none"');
-  is(!/\d{2}\.\d{2}\.\d{4}/.test(out), 'and no date is printed at all, invented or otherwise');
-  is(out.includes('המונה יתחיל לספור מהפרסום הראשון'), 'with one sentence saying the counter has not started yet');
-  is(!/שוחזרו מיומן הפעילות/.test(out), 'and nothing about recovery, because nothing was recovered');
-}
-
-{
-  /* RECOVERED = 0 ON A BUSY ACCOUNT: the disclosure line is conditional, not
-     decorative. A second tenant on the same installation really is in this
-     state. */
-  const out = html({ published: 8565, failed: 3089, successRate: 73.5, firstAt: '2026-10-01T01:29:00.000Z', recovered: 0 });
-  is(out.includes('8,565'), 'the total is drawn');
-  is(!/שוחזרו מיומן הפעילות/.test(out), 'and the recovery line is absent when there is nothing to disclose');
-}
-
-{
-  /* THE READ IN FLIGHT. A skeleton, and not the failure sentence. */
-  const out = html(null);
-  is(out.includes('skeleton-shimmer'), 'before the read lands the card holds its height with its own skeleton');
-  is(!out.includes('לא הצלחנו לקרוא את המונה'), 'and says nothing about a failure that has not happened');
-  is(out.includes('מתחילת השימוש'), 'the title is already there, so the card does not appear from nowhere');
-}
-
-{
-  /*
-   * THE READ FAILED. One sentence. A skeleton that will never resolve is the
-   * screen claiming to load something it has given up on.
-   */
-  const out = html(null, true);
-  is(out.includes('לא הצלחנו לקרוא את המונה'), 'a failed read says so');
-  is(!out.includes('skeleton-shimmer'), 'and stops pretending to load');
-}
-
-{
-  /* A FAILURE WITH A FIGURE ALREADY IN HAND keeps drawing the figure: the
-     dashboard holds the last good value on purpose. */
-  const out = html(OWNER, true);
-  is(out.includes('10,861'), 'a figure already read survives a later failure');
-  is(!out.includes('לא הצלחנו לקרוא את המונה'), 'and the card does not replace a real number with an apology');
-}
+/* ══════════ 3. THE CARD THAT USED TO BE HERE ════════════════════════ *
+ *
+ * "את זה תמחק" — 18.12.2026, pointing at the card.
+ *
+ * §3 rendered LifetimeCard and asserted what it drew: the headline, the
+ * three supporting figures, the recovered-rows line, the sentence shown to
+ * an account that has never published, and the one shown when the read
+ * failed. The component is deleted, so the section is deleted with it — a
+ * test kept alive against a file that no longer exists is how a suite starts
+ * lying about what it covers.
+ *
+ * WHAT TOOK ITS PLACE: worker/test/lifetime-strip.test.ts, which asks the
+ * same question of the component that now carries the figure, against the
+ * brief that specified it.
+ *
+ * WHAT DID NOT MOVE: §1, §2 and §4 below. They are about the READ, about
+ * what the screen pays for it, and about the predicate that scopes both
+ * tables to one account — none of which was ever the card's claim, and all
+ * of which are as true today as yesterday. That is also why this file was
+ * renamed from lifetime-card to lifetime-read.
+ */
 
 /* ══════════ 4. ONE PREDICATE, ON BOTH TABLES ═════════════════════════ */
 

@@ -10,7 +10,6 @@ import { SetupChecklist } from '@/components/social/SetupChecklist';
 import { QuickCommentsCard } from '@/components/social/QuickCommentsCard';
 import { CommentTimeline } from '@/components/social/CommentTimeline';
 import { CampaignCommentSheet, runLabelOf, useLastRunScope } from '@/components/social/CampaignCommentSheet';
-import { LifetimeCard } from '@/components/social/LifetimeCard';
 import { LifetimeStrip } from '@/components/social/LifetimeStrip';
 import { SocialShell } from '@/components/social/SocialShell';
 import { AlertBar, Button, ButtonLink, Card, ErrorState, Skeleton, StatStrip, useConfirm, useToast } from '@/components/social/ui';
@@ -399,7 +398,6 @@ export default function SocialDashboard() {
    * not by anything this component could get wrong.
    */
   const [lifetime, setLifetime] = useState<LifetimeStats | null>(null);
-  const [lifetimeFailed, setLifetimeFailed] = useState(false);
   const finishedToday = data ? data.today + data.failedToday : -1;
   useEffect(() => {
     /* -1 is "this screen has not read anything yet", which is not a count. */
@@ -409,14 +407,19 @@ export default function SocialDashboard() {
       (s) => {
         if (!alive) return;
         setLifetime(s);
-        setLifetimeFailed(false);
       },
       () => {
-        /* A counter that cannot be read must not take the dashboard down with
-           it: the card says so itself and everything else on the screen is
-           unaffected. The LAST GOOD VALUE IS KEPT — a figure read thirty
-           seconds ago is truer than a blank. */
-        if (alive) setLifetimeFailed(true);
+        /*
+         * A counter that cannot be read must not take the dashboard down with
+         * it, and the LAST GOOD VALUE IS KEPT — a figure read thirty seconds
+         * ago is truer than a blank.
+         *
+         * NOTHING IS SET HERE ON PURPOSE. The card that used to carry an
+         * error sentence is gone (18.12.2026); the strip that replaced it
+         * draws a figure or draws its own frame, and has no third state to be
+         * told about. Writing a flag no one reads would be the kind of dead
+         * wiring that outlives the component it was for.
+         */
       },
     );
     return () => {
@@ -2466,20 +2469,22 @@ export default function SocialDashboard() {
           {/*
             ─── 13.12.2026 · כמה יצא מתחילת השימוש ─────────────────────────
 
-            WHY IT IS HERE AND NOT UNDER THE TILES. The order of this screen is
-            argued at the top of the render: what is running right now, then
-            what is about to happen, and only then the numbers. A cumulative
-            total is the furthest thing on the screen from something you can
-            act on — it is the one figure that is the same whether the worker
-            is online or dead — so it sits below the runs and above the comment
-            rails, in the place a report belongs.
+            AND IT IS GONE — "את זה תמחק", 18.12.2026, pointing at the card.
 
-            THE TILES ABOVE IT ARE TODAY'S AND THIS IS EVERY DAY'S, which is
-            the one thing a reader must not have to work out: hence a titled
-            card rather than a fifth column in the strip, and hence the strip's
-            own figure treatment inside it so the two read as one family.
+            It was a report: the total, what failed, the success rate, the
+            date it all started. Reports earn their height when nothing else
+            carries the number, and from 18.12 something does — LifetimeStrip,
+            48px of it, at the top of the screen where the day's tiles have
+            just said what happened today. Two places for one figure is one
+            place too many, and the owner picked which.
+
+            WHAT LEFT WITH IT, so nothing is quietly orphaned:
+            src/components/social/LifetimeCard.tsx, its render harness, and
+            its entries in the two Russian suites. What did NOT: the read
+            itself — lifetimeStats() still adds the queue to the archive, and
+            worker/test/lifetime-read.test.ts still proves it does, because
+            that was never the card's claim to make.
           */}
-          <LifetimeCard stats={lifetime} error={lifetimeFailed} />
 
           {/*
             ─── 13.12.2026 · "פעילות אחרונה למחוק מהמסך הראשי" ─────────────

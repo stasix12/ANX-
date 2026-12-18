@@ -88,7 +88,6 @@ const SNAPSHOTS = [
   'render-setup-checklist',
   'render-content-card',
   'render-group-card',
-  'render-lifetime-card',
 ];
 
 /*

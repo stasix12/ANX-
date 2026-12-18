@@ -115,7 +115,6 @@ const SNAPSHOTS = [
   { r: 'render-content-card', what: 'the content card' },
   { r: 'render-group-card', what: 'the group tile' },
   /* 13.12.2026 — "מתחילת השימוש": the headline is the largest figure in the product. */
-  { r: 'render-lifetime-card', what: 'the lifetime counter' },
 ] as const;
 
 /* The widths the rest of this repo measures at — a small phone through a desk. */

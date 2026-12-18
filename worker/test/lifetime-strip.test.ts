@@ -42,6 +42,11 @@ const eq = (a: unknown, b: unknown, msg: string) => {
 const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const STRIP = src('src/components/social/LifetimeStrip.tsx');
 const PAGE = src('src/app/social/page.tsx');
+/* The page WITHOUT its comments. page.tsx explains the card's removal in
+   prose, and prose that names a deleted component must not fail the rule
+   that the component is not RENDERED — the note is the opposite of a
+   regression, it is the record of one being avoided. */
+const PAGE_CODE = PAGE.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The file with every /* … *\/ and // comment removed — so a hex colour or a
     digit QUOTED IN PROSE never fails a rule that is about code. */
@@ -177,6 +182,9 @@ is(/const finishedToday = data \? data\.today \+ data\.failedToday : -1;/.test(P
 is(/\}, \[finishedToday\]\);/.test(PAGE), 'so every finished publication re-reads the total');
 
 /* The card lower down is untouched — "אין לשנות שום רכיב אחר בלוח הבקרה". */
-is(/<LifetimeCard stats=\{lifetime\} error=\{lifetimeFailed\} \/>/.test(PAGE), 'the existing card is still rendered, unchanged');
+/* "את זה תמחק" — 18.12.2026. The big card is deleted, and the strip is the
+   only place the lifetime figure is drawn. Pinned so a revert that brings
+   the card back without a word is caught here rather than on a screenshot. */
+is(!/LifetimeCard/.test(PAGE_CODE), 'the dashboard no longer renders the old card — one figure, one place');
 
 console.log(`lifetime strip OK — ${checks} assertions over the brief's own list`);

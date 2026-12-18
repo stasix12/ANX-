@@ -1,14 +1,17 @@
-# Window + click frame for Big Mamba v70 (Anaconda system)
+# Window + frame for Big Mamba v70 - v73 (Anaconda-style pocket)
 
 | File | What |
 |---|---|
-| `ANX3D_BigMamba_window_FRAME_click-v10_2-fits.3mf` | **Frame v10 (current test)**. User: v9 No. 3 (wide end free) fits, but then the opposite (narrow, handle) end stays up. Simulation (`hook.py`): the two slanted-side bumps 15 mm from the narrow end block any hook-in path, and the short narrow end is too stiff to snap past its bump from above. **No. 4** = No. 3 + no catch at those two bumps: narrow end hooks under its bump first (tilt ~2 deg, slide in), then the sides snap; held by the narrow-end bump + 6 side bumps. **No. 5** = also no catch at the narrow end: drops straight in, held by the 6 side bumps only. Tags + grooves as in v9 (`window_frame_v10_marked.png`). Built with `FREE=5,7` / `FREE=5,6,7` in `build_frame8.py`. |
-| `ANX3D_BigMamba_window_FRAME_click-v9_3-fits.3mf` | **Frame v9**. Printed grip-down (head up), the catch faces of the two wide-end bumps are flat ceilings (86 deg below horizontal) printed in mid-air: they sag and stop the frame from seating there, so v7 lifted at the wide end and v8 (more preload there, removed) lifted more. v9 gives room under those two bumps instead: No. 1 = 0.30 mm, No. 2 = 0.45 mm, No. 3 = frame does not touch them at all. Marking: snap-off tag inside the frame with the number cut through (16 x 20 mm, 1 mm thick, lies on the window) + 1 / 2 / 3 wide grooves across the border at the wide end (`mark_frames.py`, picture `window_frame_v9_marked.png`). The other nine bumps (all print clean, 4-32 deg) press 0.10 mm, with the catch edge following the wall each bump sits on. Head unchanged. `build_frame8.py` (PW = wide-end preload, negative = room), `perbump.py`. |
-| `ANX3D_BigMamba_window+click-frame_PRINT.3mf` | **Ready set** for Big Mamba v70 / v72: the 2 mm window (clear filament) + one click frame v7, medium fit (P 0.1), no marking dots. Two objects, flat. Picture `BigMamba_window+click-frame.png` (window in, frame on top, cut through a bump). |
-| `ANX3D_BigMamba_v70_window_PRINT_3-frames+window.3mf` | One plate: click frame v7 in 3 fits (1 / 2 / 3 dots at the wide end) + the 2 mm window (clear filament). Print flat as placed. |
-| `ANX3D_window_wide-113mm_v70_perspex-2mm.dxf` / `.svg` / `_TEMPLATE_A4_1to1.pdf` | Perspex 2 mm, **87.4 x 98.6 mm** (0.95 mm in from the wall = 0.15 mm clear of the bumps). The v69 perspex (0.3 mm in) is too big for v70: it hits the bumps. |
-| `BigMamba_v70_anaconda-window.png` | v69 vs v70 pocket, assembly, cut through a bump with the Anaconda outline on top. |
+| `ANX3D_BigMamba_window_FRAME_v11_final.3mf` | **Frame v11 (final).** Print as placed; install with the smooth bed side UP. It is test frame No. 3 of v9 used upside down - the way it sat well on the user's printed handle - cleaned up: no tag, grooves or dots, 0.4 mm chamfer on the visible inner edge. |
+| `ANX3D_BigMamba_window+frame_PRINT.3mf` | The 2 mm window (clear filament) + frame v11 on one plate. |
+| `ANX3D_window_wide-113mm_v70_perspex-2mm.dxf` / `.svg` / `_TEMPLATE_A4_1to1.pdf` | Perspex 2 mm, 87.4 x 98.6 mm (0.95 mm in from the wall = 0.15 mm clear of the bumps). |
+| `ANX3D_BigMamba_window_FRAME_click-v9_3-fits.3mf`, `window_frame_v9_marked.png` | The v9 test set (No. 1-3) the final came from. |
+| `BigMamba_v70_anaconda-window.png` | v69 vs v70 pocket and the original click idea (frame v7). |
 
-Frame v7: sits on the window (2.0 mm), top 0.03 mm under the rim (flush), border 2.5 mm, notch over each bump; its outer edge turns in at 45 deg under the bump's 45 deg catch, so the bumps press it down onto the window. P = how much: 1 dot 0.0 mm, 2 dots 0.1 mm, 3 dots 0.2 mm. Pry notch in the middle of the wide end.
+## How v11 holds
+Turned over, the frame's 45 deg edge sits on top of the upper ramps of nine bumps (not under them): a press fit. In CAD it is free 0.3 mm above its seat and overlaps the bumps by 14.9 mm3 when fully down (1.5-1.9 mm3 per bump); at the two wide-end bumps it has full clearance. No overlap with the window.
 
-Checked on both v70 heads (one-piece and screw-on): window drops in past the bumps with no contact and rests on 480 mm2 of ledge; frame / window overlap 0; seated catch overlap 0.8 / 7.8 / 17.3 mm3; pushing in peaks at 58-69 mm3 (needs a firm press, like the v6 test frames).
+## What did not work (frames v7, v8, v10 - removed)
+The click-under design never seated on the printed handle: the frame is a stiff closed ring and cannot bow in 0.75 mm to pass the bumps, least of all at the short narrow end; and printed grip-down the catch faces of the two wide-end bumps are flat ceilings that sag. v8 (more preload at the wide end) lifted more. v9 No. 3 (wide end free) still did not seat the right way up, but sat well turned over.
+
+Scripts: `head_rebuild/anaconda_v70/` (`build_frame8.py`, `final11.py`, `perbump.py`, `hook.py`, `mark_frames.py`, `export70.py`).

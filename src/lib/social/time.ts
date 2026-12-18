@@ -291,3 +291,54 @@ export function relativeHe(iso: string): string {
           : counted(days, 'יום', 'ימים', 'יומיים');
   return diff >= 0 ? `בעוד ${label}` : `לפני ${label}`;
 }
+
+/**
+ * ─── 18.12.2026 · קריאה שנתקעת, לא קריאה שנכשלת ────────────────────────────
+ *
+ *   "התוכנה לא עולה לי… עכשיו שרשמתי לך הוא חזר אבל זה קורה המון בזמן
+ *    האחרון."
+ *
+ * THE DASHBOARD HAD A try/catch AND IT WAS NOT ENOUGH. Its opening read is
+ * twenty-seven requests in one Promise.all; supabase-js calls fetch; fetch has
+ * no timeout. A request that FAILS lands in the catch and draws ErrorState
+ * with a retry button. A request that simply never answers lands nowhere: the
+ * catch never runs, the screen's `data` stays null, and `!data && !error`
+ * renders the skeleton for as long as anybody is willing to look at it. Three
+ * grey rectangles, in a photograph, with no way out but killing the app.
+ *
+ * Promise.all makes that twenty-seven times likelier than one request would:
+ * any single stalled socket holds every other answer hostage.
+ *
+ * SO A STALL BECOMES A REJECTION, which the screen already knows how to draw.
+ * The work is not cancelled — fetch cannot be, from here — so the caller must
+ * also ignore a late answer; see waveRef in the dashboard for that half.
+ *
+ * IT LIVES HERE RATHER THAN IN THE COMPONENT so it can be tested as the
+ * mechanism it is: worker/test/load-timeout.test.ts drives the four cases
+ * against a fake clock, which a regular expression over a .tsx file cannot.
+ */
+export const TIMED_OUT = 'TIMEOUT';
+
+export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    /*
+     * THE TIMER IS ALWAYS CLEARED, on both arms. A pending setTimeout keeps a
+     * Node process alive and, in a browser, keeps a closure's whole scope
+     * reachable — on a screen that polls every thirty seconds that is a leak
+     * measured in megabytes by the afternoon.
+     */
+    const timer = setTimeout(() => reject(new Error(TIMED_OUT)), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        /* A REAL FAILURE PASSES THROUGH UNCHANGED. The caller retries a stall
+           and must not retry a refusal — so the two cannot look alike. */
+        reject(err);
+      },
+    );
+  });
+}

@@ -67,7 +67,7 @@ import { accountGapLabel, clampCommentDelay } from '@/lib/social/rules';
 import { OVERDUE_AFTER_SECONDS } from '@/lib/social/countdown';
 import { AUTOMATIC_WAITING_STATUSES, EMPTY_QUEUE_SUMMARY, IN_FLIGHT_STATUSES, TERMINAL_STATUSES, type QueueSummary } from '@/lib/social/status';
 import { SNAPSHOT, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
-import { addDaysISO, agree, counted, formatTimeHe, ltr, startOfZonedDay, startOfZonedWeek, zonedDateISO, zonedToUtc } from '@/lib/social/time';
+import { addDaysISO, agree, counted, formatTimeHe, ltr, startOfZonedDay, startOfZonedWeek, TIMED_OUT, withTimeout, zonedDateISO, zonedToUtc } from '@/lib/social/time';
 import { projectQueue, spacingFrom } from '@/lib/social/projection';
 import { scheduleReadout } from '@/lib/social/schedule-readout';
 import { stampText } from '@/components/social/DateTime';
@@ -435,7 +435,59 @@ export default function SocialDashboard() {
      rest of the session and the read behind it is not worth making again. */
   const setupDone = useRef(false);
 
+  /*
+   * ─── 18.12.2026 · "התוכנה לא עולה לי… זה קורה המון בזמן האחרון" ─────────
+   *
+   * He sent a photograph of three grey rectangles. The shell was there, the
+   * bottom bar was there, and the screen had been loading for as long as he
+   * cared to wait. A minute later, without anything being fixed: "הוא חזר".
+   *
+   * WHAT IT WAS. This screen opens with twenty-seven reads in one
+   * Promise.all. The whole thing is inside a try/catch that sets `error` and
+   * draws ErrorState with a retry button — which is the right shape for a
+   * read that FAILS, and no shape at all for one that simply never answers.
+   * supabase-js calls fetch, fetch has no timeout, and a request that stalls
+   * on a mobile network stalls for ever: the catch never runs, `data` stays
+   * null, and the render below is `!data && !error` — the skeleton. There was
+   * no path out of that state except killing the app, which is exactly what
+   * he had been doing, "המון בזמן האחרון".
+   *
+   * Promise.all makes it twenty-seven times likelier than one request: ANY
+   * one of them stalling holds all the others, however fast they answered.
+   *
+   * SO THE WAVE GETS A CLOCK, AND IT HEALS ITSELF ONCE BEFORE IT COMPLAINS.
+   * A stall is almost always a single unlucky socket, and a second wave takes
+   * a fresh one — so the first timeout retries silently and he never learns
+   * it happened. Only when that one stalls too does the screen say so, and
+   * then it says it with the retry button that was always there and could
+   * never be reached.
+   *
+   * THE TIMEOUT IS GENEROUS ON PURPOSE. Twenty seconds is far longer than
+   * this wave has ever legitimately taken — the database is in Tokyo and the
+   * phone is on an Israeli mobile plan, and it still answers in under three —
+   * because the cost of the two sides is not equal: a timeout that fires
+   * early turns a slow morning into a false alarm, while one that fires late
+   * costs him seconds he was going to spend staring anyway.
+   */
+  const LOAD_TIMEOUT_MS = 20_000;
+  /*
+   * AND THE STALLED WAVE MAY NOT COME BACK TO WRITE.
+   *
+   * fetch cannot be cancelled here, so the abandoned reads are still in
+   * flight and will resolve eventually. Without this, that late wave would
+   * call setData with figures that are already a minute stale and overwrite
+   * the fresh ones the retry just drew. A ticket per wave, and only the
+   * newest may write.
+   */
+  const waveRef = useRef(0);
+  /* Whether the wave before this one timed out — one free retry, not a loop. */
+  const stalled = useRef(false);
+
   const load = useCallback(async () => {
+    const wave = (waveRef.current += 1);
+    const mine = () => waveRef.current === wave;
+    /** The wave, or a rejection once the clock runs out — see time.ts. */
+    const inTime = <T,>(work: Promise<T>): Promise<T> => withTimeout(work, LOAD_TIMEOUT_MS);
     try {
       const now = new Date();
       /*
@@ -467,7 +519,7 @@ export default function SocialDashboard() {
        * IS on screen, it still reads every tick.
        */
       const needTargets = !setupDone.current;
-      const [campaigns, states, queue, today, failures, weekPublished, weekComments, limits, control, targets, manual, upcoming, inFlightRows, doneToday, workers, comments, commentsWaiting, totals, commentsToday, commentsDone, commentsAttention, commentsArming, commentsAutoSince, browser, lastPublished, waitingToday, needsHumanToday] = await Promise.all([
+      const [campaigns, states, queue, today, failures, weekPublished, weekComments, limits, control, targets, manual, upcoming, inFlightRows, doneToday, workers, comments, commentsWaiting, totals, commentsToday, commentsDone, commentsAttention, commentsArming, commentsAutoSince, browser, lastPublished, waitingToday, needsHumanToday] = await inTime(Promise.all([
         campaignsPromise,
         statesPromise,
         queueSummary(),
@@ -556,9 +608,12 @@ export default function SocialDashboard() {
          * פותח יהיו אותה קבוצה.
          */
         countNeedsHumanSince(startOfZonedDay(now).toISOString()),
-      ]);
+      ]));
+      /* A wave that was abandoned mid-flight must not overwrite the one that
+         replaced it — see waveRef. */
+      if (!mine()) return;
       if (queue.summary.total > 0) setupDone.current = true;
-            const next: DashboardData = {
+      const next: DashboardData = {
         counts: queue.counts,
         summary: queue.summary,
         today,
@@ -622,10 +677,35 @@ export default function SocialDashboard() {
       writeSnapshot<DashboardData>(SNAPSHOT.dashboard, next);
       setUpdatedAt(new Date());
       setError(null);
+      stalled.current = false;
     } catch (err) {
-      setError(friendlyMessage(err, 'טעינה נכשלה.'));
+      /* An abandoned wave's failure is not news either. */
+      if (!mine()) return;
+      /*
+       * ONE SILENT RETRY, AND ONLY FOR A STALL.
+       *
+       * A stall is one unlucky socket; a second wave opens a new one and
+       * almost always answers, which is why he saw it come back by itself
+       * after closing the app. Doing that for him is the whole fix. A real
+       * error — a refused read, a broken token — is NOT retried: it would
+       * fail identically and only delay the sentence that explains it.
+       */
+      if (err instanceof Error && err.message === TIMED_OUT && !stalled.current) {
+        stalled.current = true;
+        void loadRef.current?.();
+        return;
+      }
+      stalled.current = false;
+      setError(
+        err instanceof Error && err.message === TIMED_OUT
+          ? 'הטעינה לא הסתיימה. ייתכן שהחיבור איטי — נסו שוב.'
+          : friendlyMessage(err, 'טעינה נכשלה.'),
+      );
     }
   }, []);
+  /* load() retries itself once, and a useCallback cannot name itself. */
+  const loadRef = useRef<(() => Promise<void>) | null>(null);
+  loadRef.current = load;
 
   /*
    * The 30-second refresh, with the two guards every poller in this module

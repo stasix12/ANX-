@@ -69,6 +69,32 @@ export interface WorkerReport {
    * "no" this is instead of leaving the screen to guess.
    */
   resumable?: boolean;
+  /**
+   * DOES THIS "NO" HOLD THE GROUPS? — 18.12.2026.
+   *
+   *   "כל פעם שאני מפרסם פוסט זה שולח לי את ההתראה הירוקה למרות שהפוסט
+   *    יוצא."
+   *
+   * `resumable` answers "would a button help", which is the right question
+   * for the remedy and the wrong one for the HEADLINE. Two of the four
+   * declines do not touch the groups at all — this route never publishes to
+   * them (SERVER_CHANNELS is page + manual), and the engine on the owner's PC
+   * plans and publishes every sixty seconds whatever this one decided. The
+   * launch screen could not tell those apart from the two that DO hold the
+   * queue, so it printed the same anxious sentence for all four, with the
+   * route's internal reason inside it, over a round that was already on its
+   * way out.
+   *
+   * So the route says which kind it is, and the screen stops guessing:
+   *
+   *   multi-tenant / run lock  — holdsGroups is absent. The round is saved
+   *                              and the PC is already publishing it.
+   *   paused / rate limited    — holdsGroups true. Nothing goes out until the
+   *                              owner resumes or Meta lifts it, and saying
+   *                              otherwise would be the fabricated success
+   *                              this product does not ship.
+   */
+  holdsGroups?: boolean;
   planned: number;
   processed: number;
   published: number;
@@ -198,10 +224,16 @@ async function runWorkerLocked(db: any, trigger: 'cron' | 'manual', report: Work
     report.reason = 'התורים מושהים';
     /* THE ONE REASON A BUTTON FIXES. */
     report.resumable = true;
+    /* And it really does stop the groups: control.paused is one settings row
+       for the whole account, read by the PC engine on every tick too. */
+    report.holdsGroups = true;
     return report;
   }
   if (control.rateLimitedUntil && new Date(control.rateLimitedUntil) > new Date()) {
     report.reason = `המתנה להסרת הגבלת קצב של Meta (עד ${control.rateLimitedUntil})`;
+    /* Same row, same reach — the freeze is account-wide and the PC honours
+       it. Nothing is going out, and the screen must not imply it is. */
+    report.holdsGroups = true;
     return report;
   }
   if (control.rateLimitedUntil) await setSetting('control', { ...control, rateLimitedUntil: null });

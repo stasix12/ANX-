@@ -628,7 +628,7 @@ export function PostEditor({ postId }: { postId?: string }) {
       setStarted(true);
       setReviewOpen(false);
       if (schedule.mode === 'now' || schedule.mode === 'drip') {
-        const r = await callSocialApi<{ ran: boolean; planned: number; reason?: string; resumable?: boolean; published: number; manual: number; skipped: number; failed: number; deferred: number }>('/api/social/run');
+        const r = await callSocialApi<{ ran: boolean; planned: number; reason?: string; resumable?: boolean; holdsGroups?: boolean; published: number; manual: number; skipped: number; failed: number; deferred: number }>('/api/social/run');
         if (r.ran) {
           toast('הסבב התחיל. עקבו אחרי ההתקדמות למטה.');
           setMessage({
@@ -659,11 +659,48 @@ export function PostEditor({ postId }: { postId?: string }) {
            * tell that his round was saved and about to go out.
            */
           const queued = r.planned ? `${counted(r.planned, 'פרסום אחד נכנס', 'פרסומים נכנסו', 'שני פרסומים נכנסו')} לתור. ` : '';
-          const remedy = r.resumable
-            ? 'לחצו "המשך" בראש הדף כדי לשחרר את התור.'
-            : 'הסבב נשמר. הקבוצות נכנסות לתור מהתוכנה שעל המחשב שלכם תוך דקה — אין צורך לעשות דבר.';
-          toast(`${queued}${r.resumable ? 'הפרסום מושהה' : 'הסבב נשמר'}: ${r.reason}`, r.resumable ? 'info' : 'success');
-          setMessage({ tone: 'info', text: `${queued}${r.reason} ${remedy}` });
+          if (!r.holdsGroups) {
+            /*
+             * ─── 18.12.2026 · "למרות שהפוסט יוצא" ───────────────────────
+             *
+             *   "כל פעם שאני מפרסם פוסט זה שולח לי את ההתראה הירוקה למרות
+             *    שהפוסט יוצא — תשנה לפורסם בהצלחה."
+             *
+             * He was right about the experience and the old text was right
+             * about the facts, which is the worst combination a message can
+             * have. It printed the ROUTE'S OWN REASON — "יש יותר מעסק אחד
+             * במערכת, והמסלול הזה עדיין לא יודע בשם מי הוא פועל" — to a
+             * business owner, over a round that was saved and already going
+             * out from his PC. True, unactionable, and shaped like a fault.
+             *
+             * WHY IT DOES NOT SAY "פורסם בהצלחה", WHICH IS WHAT HE ASKED FOR.
+             * At this instant nothing has been published: createSchedule()
+             * wrote the round a few lines above and the engine picks it up
+             * within the minute. A screen that announces a publication that
+             * has not happened is the one thing this product does not do —
+             * and it would be the same sentence whether the groups later went
+             * out or failed. So it says the strongest TRUE thing instead, in
+             * the words of the branch above it, and the progress he actually
+             * watches is a tile away.
+             *
+             * The reason is dropped from both the toast and the panel. It is
+             * still on the WorkerReport for whoever is debugging the route.
+             */
+            toast('הסבב יצא לדרך. הקבוצות מתפרסמות מהמחשב.', 'success');
+            setMessage({
+              tone: 'success',
+              text: `${queued}הקבוצות מתפרסמות דרך התוכנה שעל המחשב שלכם — ההתקדמות בלוח הבקרה.`,
+            });
+          } else {
+            /* The two that really do hold the queue: paused, and Meta's rate
+               limit. Here the reason IS the message — it names what stopped
+               it and, for the pause, the button that releases it. */
+            const remedy = r.resumable
+              ? 'לחצו "המשך" בראש הדף כדי לשחרר את התור.'
+              : 'הפרסום יחזור אוטומטית כשההגבלה תוסר — אין צורך לעשות דבר.';
+            toast(`${queued}${r.resumable ? 'הפרסום מושהה' : 'הפרסום מוקפא'}: ${r.reason}`, 'info');
+            setMessage({ tone: 'info', text: `${queued}${r.reason} ${remedy}` });
+          }
         }
       } else {
         toast('התזמון נשמר.');

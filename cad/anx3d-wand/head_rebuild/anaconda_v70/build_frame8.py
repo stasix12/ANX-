@@ -32,8 +32,10 @@ rL=ring_of(WL); NOTCH=0.92
 # v8: the catch edge follows the same wall the bump was built on (WL below 4.30, WU above), so every bump presses alike;
 # the wide-end wall leans 0.14 mm and with the v7 edge its two bumps only touched.
 cut=None
-for s0,bxy in zip(D['bump_s'],D['bump_xy']):
+import os; FREE=set(int(v) for v in os.environ.get('FREE','').split(',') if v)
+for bi,(s0,bxy) in enumerate(zip(D['bump_s'],D['bump_xy'])):
     st=strip(rL,s0,D['BL']+0.8); Pb=PW if bxy[1]>np.array(D['bump_xy'])[:,1].max()-1.0 else P
+    if bi in FREE: Pb=-0.62                      # no catch at this bump: the frame edge is cut back from the bottom
     for z in np.arange(Z0,Z1+0.05,0.05):
         ii=min(NOTCH,max(0.0,z+0.025-(hb[0]+Pb)))
         if ii<=0.005: continue

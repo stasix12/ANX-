@@ -593,7 +593,37 @@ console.log('unit tests OK');
     /r\.resumable\s*\?\s*'לחצו "המשך" בראש הדף/.test(editor),
     'and that one copy is on the resumable arm',
   );
-  assert.ok(/הסבב נשמר\. הקבוצות נכנסות לתור מהתוכנה שעל המחשב שלכם/.test(editor), 'the other reasons say what is actually true: the round is saved and the PC takes it from here');
+  /*
+   * ─── 18.12.2026 · THE SAME CLAIM, ON A SHARPER SPLIT ────────────────
+   *
+   *   "כל פעם שאני מפרסם פוסט זה שולח לי את ההתראה הירוקה למרות שהפוסט
+   *    יוצא."
+   *
+   * The sentence this used to pin — "הסבב נשמר. הקבוצות נכנסות לתור…" —
+   * was true and it was shaped like a fault, because it was printed with
+   * the ROUTE'S OWN REASON beside it over a round already on its way out.
+   * `resumable` was the wrong flag to branch the HEADLINE on: it answers
+   * "would a button help", and two of the three non-resumable reasons do
+   * not hold the groups at all.
+   *
+   * So the split moved to holdsGroups, and the claim moved with it. It is
+   * the same claim: where the PC is still publishing, the screen says so
+   * and does not print the route's internals; where it is NOT — paused, or
+   * Meta's freeze — the reason is still the message.
+   */
+  assert.ok(/if \(!r\.holdsGroups\)/.test(editor), 'the launch screen branches its HEADLINE on whether the groups are actually held');
+  assert.ok(
+    /הסבב יצא לדרך\. הקבוצות מתפרסמות מהמחשב\./.test(editor),
+    'the reasons that do not hold the groups say what is actually true: the round is on its way and the PC takes it from here',
+  );
+  assert.ok(
+    !/'success'[\s\S]{0,120}r\.reason/.test(editor),
+    'and the route\u2019s internal reason is NOT printed on that arm \u2014 it is unactionable to an owner and reads as a fault',
+  );
+  assert.ok(
+    !/פורסם בהצלחה/.test(editor),
+    'nor does it claim a publication: at this moment createSchedule has written the round and nothing has gone out yet',
+  );
 
   // 2. The planner takes its client, so the process that is actually running
   //    (the owner's PC worker) can do the planning. GitHub registers a

@@ -167,8 +167,20 @@ const code = (rel: string) =>
     /campaignStates\(cs\.filter\(\(c\) => c\.status !== 'archived'\)\.map\(\(c\) => c\.id\)\)/.test(load),
     'THE ROLLUP IS STILL SCOPED TO LIVE CAMPAIGNS — same filter, same ids, same result',
   );
-  /* Both are still awaited together, so nothing downstream sees a promise. */
-  is(/await Promise\.all\(\[\s*campaignsPromise,\s*statesPromise,/.test(load), 'and both are awaited in the same batch as everything else');
+  /*
+   * Both are still awaited together, so nothing downstream sees a promise.
+   *
+   * The wave is wrapped in inTime() since 18.12.2026 — a stalled fetch used
+   * to leave this screen on its skeleton for ever, see
+   * worker/test/load-timeout.test.ts. The wrapper is deliberately allowed
+   * for here and no wider: what this assertion is about is that the two
+   * promises are still in the SAME batch, which is the cost claim, and that
+   * is unchanged by putting a clock around it.
+   */
+  is(
+    /await (?:inTime\()?Promise\.all\(\[\s*campaignsPromise,\s*statesPromise,/.test(load),
+    'and both are awaited in the same batch as everything else',
+  );
 }
 
 /* ------------------------------------------------------------------ *

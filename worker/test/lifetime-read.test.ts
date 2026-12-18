@@ -111,9 +111,21 @@ const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\
    * publication finishes — the exact cost this file has twice been trimmed
    * for. The wave runs from `await Promise.all([` to the `]);` that closes it.
    */
-  const waveFrom = dash.indexOf('await Promise.all([');
+  /*
+   * ANCHORED ON Promise.all AND NOT ON THE await BESIDE IT. Since
+   * 18.12.2026 the wave is wrapped in inTime(), because a stalled fetch
+   * used to leave this screen on its skeleton for ever — see
+   * worker/test/load-timeout.test.ts. The claim below is about what is
+   * INSIDE the batch, which no wrapper changes, so the slice stops caring
+   * what is around it and closes on either spelling.
+   */
+  const waveFrom = dash.indexOf('Promise.all([');
   is(waveFrom > 0, "the dashboard's read wave is where it was");
-  const wave = dash.slice(waveFrom, dash.indexOf('\n      ]);', waveFrom));
+  const closes = ['\n      ]));', '\n      ]);']
+    .map((end) => dash.indexOf(end, waveFrom))
+    .filter((at) => at > 0);
+  is(closes.length > 0, 'and it closes where this file can find it');
+  const wave = dash.slice(waveFrom, Math.min(...closes));
   is(!/lifetimeStats\(/.test(wave), 'and lifetimeStats() is NOT in it');
 
   /*

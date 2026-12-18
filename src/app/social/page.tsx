@@ -11,6 +11,7 @@ import { QuickCommentsCard } from '@/components/social/QuickCommentsCard';
 import { CommentTimeline } from '@/components/social/CommentTimeline';
 import { CampaignCommentSheet, runLabelOf, useLastRunScope } from '@/components/social/CampaignCommentSheet';
 import { LifetimeCard } from '@/components/social/LifetimeCard';
+import { LifetimeStrip } from '@/components/social/LifetimeStrip';
 import { SocialShell } from '@/components/social/SocialShell';
 import { AlertBar, Button, ButtonLink, Card, ErrorState, Skeleton, StatStrip, useConfirm, useToast } from '@/components/social/ui';
 import {
@@ -2266,6 +2267,20 @@ export default function SocialDashboard() {
               ]}
             />
           </section>
+
+          {/*
+            ─── 18.12.2026 · הרצועה בין אריחי היום לבאנר ────────────────────
+
+            "מתחת לכרטיסי הסטטיסטיקה היומית ומעל הבאנר של הרובוט" — and the
+            position is the whole argument, not a preference: the four tiles
+            above have just said what happened TODAY, and this is the one line
+            that says what has happened ever. Anywhere else on the screen the
+            two figures stop being read against each other.
+
+            It takes the same `lifetime` the card lower down takes, so there
+            is no second read and the two can never disagree.
+          */}
+          <LifetimeStrip stats={lifetime} today={data.today} />
 
           {/* 2 — IS IT WORKING, when is the next one and to which group.
               Unconditional: it used to be the else-branch of a ternary, so on

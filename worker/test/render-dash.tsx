@@ -27,6 +27,12 @@ import { IdentityBar } from '@/components/social/SocialShell';
 import { LiveQueueHero } from '@/components/social/LiveCampaignHero';
 import type { FlowRow } from '@/components/social/LiveFlow';
 import { Button, ButtonLink, StatStrip, type StatStripItem } from '@/components/social/ui';
+import { LifetimeStrip } from '@/components/social/LifetimeStrip';
+import type { LifetimeStats } from '@/lib/social/client';
+
+/* Fixture, like every other number in this file. The strip's own test proves
+   it draws whatever it is handed; this one only has to occupy the height. */
+const lifetime: LifetimeStats = { published: 12847, failed: 518, successRate: 96.1, firstAt: '2026-05-02T08:00:00Z', recovered: 992 };
 
 const ic = { className: 'h-[18px] w-[18px]', 'aria-hidden': true } as const;
 
@@ -183,7 +189,20 @@ const page = createElement(
     'main',
     { 'data-main': true, className: MAIN },
     createElement('h1', { className: 'sr-only' }, 'לוח בקרה'),
-    createElement('div', { 'data-column': true, className: COLUMN }, actions, createElement('section', null, createElement(StatStrip, { items: stats })), hero),
+    createElement(
+      'div',
+      { 'data-column': true, className: COLUMN },
+      actions,
+      createElement('section', null, createElement(StatStrip, { items: stats })),
+      /*
+       * 18.12.2026 — the achievement strip sits between the day's tiles and
+       * the hero on the real page, so it sits there here too. It is in this
+       * fixture for one reason: it is 48px of new column, and the ceiling in
+       * dashboard-size.test.ts only protects what it can see.
+       */
+      createElement(LifetimeStrip, { stats: lifetime, today: 107 }),
+      hero,
+    ),
   ),
 );
 

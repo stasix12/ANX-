@@ -2664,4 +2664,4 @@ export const WORKER_VERSION = '4.96.0';
  * ולא נגעתי במנגנון הפרסום: אין שינוי ב-rules.ts, בתורים, במרווחים,
  * בתקרות, בהשהיות או בניסיונות החוזרים — הקריאה החדשה היא SELECT בלבד.
  */
-export const WORKER_FINGERPRINT = '81f1e05b244a9829';
+export const WORKER_FINGERPRINT = '6ad002803f3bd8d5';

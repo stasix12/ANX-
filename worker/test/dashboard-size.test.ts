@@ -144,7 +144,25 @@ async function main(): Promise<void> {
    * produced which number — a ceiling tuned to pass on one machine is how this
    * file came to be red on another.
    */
-  const CEILING: Record<number, number> = { 360: 784, 390: 798, 430: 810 };
+  /*
+   * ─── RE-BASED 18.12.2026 · +60px, AND EVERY ONE OF THEM WAS ASKED FOR ────
+   *
+   *   "יש להוסיף ללוח הבקרה רכיב קומפקטי… מתחת לכרטיסי הסטטיסטיקה היומית
+   *    ומעל הבאנר של הרובוט… גובה קומפקטי של 44–48 פיקסלים בלבד."
+   *
+   * LifetimeStrip is 48px by its own class (h-12, fixed, overflow-hidden — it
+   * cannot grow with content) and the column's space-y-3 adds the 12px gap
+   * above it. 60px, measured in this browser at all three widths before the
+   * numbers below were touched: 814 / 828 / 840 against the old 784 / 798 /
+   * 810. The ~4% head room this file is built on is unchanged, because the
+   * ceiling moved by exactly the element and not by a pixel more.
+   *
+   * THIS IS THE ONE RE-BASE THAT IS NOT A LOOSENING BY ARGUMENT: the strip is
+   * in render-dash.tsx, so the ceiling is still measuring everything on the
+   * screen. A re-base that had left the fixture alone would have bought the
+   * headroom by hiding the thing that spent it.
+   */
+  const CEILING: Record<number, number> = { 360: 844, 390: 858, 430: 870 };
 
   for (const width of [360, 390, 430]) {
     const view = await browser.newPage({ viewport: { width, height: 1800 }, deviceScaleFactor: 1 });

@@ -106,7 +106,8 @@ async function main() {
     await view.waitForSelector('.anxt-tile');
     await view.waitForTimeout(400);
 
-    /* Fixture 3 carries three covers — see coversFor() in mount-tile.tsx. */
+    /* Fixture 3 carries its own cover plus three behind it — see coverFor()
+       and coversFor() in mount-tile.tsx. */
     const tile = view.locator('.anxt-tile').nth(3);
     const face = tile.locator('.anxt-face');
 
@@ -133,8 +134,12 @@ async function main() {
       scrollW: el.scrollWidth,
       slides: el.querySelectorAll('.anxt-slide').length,
       slideW: Math.round((el.querySelector('.anxt-slide') as Element).getBoundingClientRect().width),
+      /* The dots are the promise the strip makes about itself; a strip with
+         four pictures and three dots would strand the fourth. */
+      dots: (el.parentElement as Element).querySelectorAll('.anxt-dots i').length,
     }));
-    eq(geo.slides, 3, 'the run with three covers draws three slides');
+    eq(geo.slides, 4, 'the run draws a slide per picture — its own cover plus the three behind it');
+    eq(geo.dots, geo.slides, 'and exactly one dot per slide, so nothing is unreachable');
     is(geo.scrollW > geo.clientW + 1, `the strip overflows its window (${geo.scrollW} > ${geo.clientW}), so there is something to swipe`);
     is(Math.abs(geo.slideW - geo.clientW) <= 1, 'and each cover is exactly one view wide — a thumb lands on a whole picture, never on two halves');
 
@@ -162,13 +167,15 @@ async function main() {
      * the writing direction and not to the slide.
      */
     const active = async () => tile.locator('.anxt-dots i').evaluateAll((els) => els.findIndex((e) => e.hasAttribute('data-on')));
-    eq(await tile.locator('.anxt-dots i').count(), 3, 'a dot per cover');
-    for (const n of [0, 1, 2, 1, 0]) {
+    eq(await tile.locator('.anxt-dots i').count(), 4, 'a dot per picture');
+    /* Out to the last one and back: a dot that lights on the way out but not
+       on the way back is a handler that counts rather than reads. */
+    for (const n of [0, 1, 2, 3, 2, 1, 0]) {
       await face.evaluate((el, i) => {
         el.scrollLeft = -i * el.clientWidth;
       }, n);
       await view.waitForTimeout(220);
-      eq(await active(), n, `at cover ${n + 1} the ${n + 1}${'st'} dot is the lit one`);
+      eq(await active(), n, `at picture ${n + 1} the ${n + 1} dot of 4 is the lit one`);
     }
 
     /* ═════════ 5. AND A RUN WITH ONE COVER IS NOT A SWIPER ═════════════ */

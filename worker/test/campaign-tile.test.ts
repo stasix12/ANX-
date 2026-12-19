@@ -425,6 +425,8 @@ async function main(): Promise<void> {
           if (e.scrollWidth > e.clientWidth + 1) clipped += 1;
         }
         let escaped = 0;
+        let facesOut = 0;
+        let slideOut = 0;
         const bars: { pct: number; chip: string }[] = [];
         const pills: string[] = [];
         const heights: number[] = [];
@@ -432,8 +434,31 @@ async function main(): Promise<void> {
           const tb = t.getBoundingClientRect();
           heights.push(Math.round(tb.height));
           for (const e of Array.prototype.slice.call(t.querySelectorAll('a, button, select'))) {
+            /*
+             * ─── 19.12.2026 · שקופית מחוץ לשדה אינה דליפה ──────────────────
+             *
+             * מאז ההחלקה כל כריכה ברצועה היא <button>, והרצועה נגללת לרוחב:
+             * השקופית השנייה יושבת, לפי עיצוב, רוחב-שדה שלם מחוץ לשדה הנראה
+             * ולכן גם מחוץ לכרטיס. זה המנגנון, לא תקלה — overflow:hidden על
+             * .anxt-face חותך אותה, ואצבע מביאה אותה פנימה.
+             *
+             * אז היא יוצאת מהספירה הזו, ובמקומה נמדדות שתי טענות שכן שומרות
+             * על מה שהטענה המקורית שמרה עליו: שהשדה עצמו בתוך הכרטיס, ושמה
+             * שנראה בו ממלא אותו בדיוק. בלי זה די היה בשדה שגלש מהכרטיס כדי
+             * שהבדיקה תשתוק.
+             */
+            if (e.closest('.anxt-face')) continue;
             const b = e.getBoundingClientRect();
             if (b.width > 0 && (b.left < tb.left - 1 || b.right > tb.right + 1 || b.top < tb.top - 1 || b.bottom > tb.bottom + 1)) escaped += 1;
+          }
+          for (const f of Array.prototype.slice.call(t.querySelectorAll('.anxt-face'))) {
+            const fb = f.getBoundingClientRect();
+            if (fb.left < tb.left - 1 || fb.right > tb.right + 1 || fb.top < tb.top - 1 || fb.bottom > tb.bottom + 1) facesOut += 1;
+            const first = f.querySelector('.anxt-slide');
+            if (first) {
+              const sb = first.getBoundingClientRect();
+              if (Math.abs(sb.left - fb.left) > 1 || Math.abs(sb.right - fb.right) > 1) slideOut += 1;
+            }
           }
           const track = t.querySelector('.anxt-track');
           const bar = t.querySelector('.anxt-bar');
@@ -518,6 +543,8 @@ async function main(): Promise<void> {
           targets: controls.length,
           clipped,
           escaped,
+          facesOut,
+          slideOut,
           back: document.querySelectorAll('.anxt-back').length,
           bars,
           pills,
@@ -555,11 +582,25 @@ async function main(): Promise<void> {
       /* One fixture carries a real mp4 and one a real image — see coverFor()
          in mount-tile.tsx. Before 03.12.2026 every fixture passed media={null}
          and this whole branch of the component was unmeasured. */
-      eq(seen.videos, 1, `${w}: the video cover is drawn`);
-      eq(seen.videoSrcHasFrame, 1, `${w}: and asks for a frame (#t=), without which iOS paints an empty box`);
-      eq(seen.videoPainted, 1, `${w}: and the browser really has a frame for it — 0 here is the white square he reported`);
-      eq(seen.plays, 1, `${w}: with a play mark over it, and only over it`);
-      eq(seen.images, 1, `${w}: and the image cover is drawn as an image`);
+      /*
+       * ─── 19.12.2026 · הערימה נפתחה לרצועה, והמניין הפסיק להיות אחד ────
+       *
+       * עד ההחלקה, הכריכות שמאחורי הפנים היו דפים ריקים: הווידאו היחיד
+       * בעמוד היה זה של media, ולכן ארבע הטענות האלה נכתבו על המספר 1.
+       * מרגע שכל כריכה היא שקופית אמיתית, גם כריכת וידאו של פוסט אחר
+       * נצבעת — וזה בדיוק מה שצריך לקרות; הרי בקמפיין אמיתי יכולים לשבת
+       * כמה סרטונים.
+       *
+       * אז הטענה לא נשארת "אחד" ולא מקובעת למה שה-fixtures מצהירים היום:
+       * כל וידאו בעמוד, כמה שיהיו, חייב לבקש פריים, להיצבע באמת, ולשאת
+       * סימן נגינה. זו טענה חזקה מהקודמת, לא ויתור עליה — היא תופסת גם
+       * כריכה חמישית שתישבר, במקום לספור את הראשונה בלבד.
+       */
+      is(seen.videos >= 1, `${w}: the video cover is drawn — got ${seen.videos}`);
+      eq(seen.videoSrcHasFrame, seen.videos, `${w}: and EVERY video asks for a frame (#t=), without which iOS paints an empty box`);
+      eq(seen.videoPainted, seen.videos, `${w}: and the browser really has a frame for each one — 0 here is the white square he reported`);
+      eq(seen.plays, seen.videos, `${w}: with a play mark over each video, and only over videos`);
+      is(seen.images >= 1, `${w}: and the image cover is drawn as an image — got ${seen.images}`);
       /*
        * ─── 19.12.2026 · תצוגת הפוסטים ─────────────────────────────────
        *
@@ -592,6 +633,8 @@ async function main(): Promise<void> {
       is(seen.targets >= 20, `${w}: the measurement found the controls (${seen.targets})`);
       eq(seen.clipped, 0, `${w}: a figure or label is cut off`);
       eq(seen.escaped, 0, `${w}: a control left its own tile`);
+      eq(seen.facesOut, 0, `${w}: the swipe strip stays inside its tile`);
+      eq(seen.slideOut, 0, `${w}: and the slide in view fills the strip exactly — one picture at a time, not a sliver of the next`);
       eq(seen.rtl, 'rtl', `${w}: the tile is not laid out right-to-left`);
       /* ZERO since 03.12.2026 — the band is gone and the switch is the way
          back. Kept as a measurement rather than deleted: it is what would

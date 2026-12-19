@@ -173,8 +173,16 @@ const IMAGE_URL =
 /** The cover each fixture carries: a video, an image, and nothing. */
 function coverFor(i: number): { url: string; kind: 'image' | 'video' } | null {
   if (i === 0) return { url: VIDEO_URL, kind: 'video' };
-  if (i === 1) return { url: IMAGE_URL, kind: 'image' };
-  return null;
+  /*
+   * ─── 19.12.2026 · פנים לכל אריח שיש לו תמונות ──────────────────────────
+   *
+   * עד כאן הוחזר null מ-i=2 ומעלה, וזה תיאר מצב שהמסך האמיתי לא יכול
+   * לייצר: campaigns/page.tsx בוחר את הפנים ב-posts.find(p => p.media?.length),
+   * כלומר לפוסט הראשי תמיד יש תמונה כשיש תמונה לאיזשהו פוסט. אריח עם שתי
+   * כריכות ובלי פנים היה סופר שתי שקופיות לקמפיין של שלושה פוסטים, והפיל
+   * את "נקודת ניווט לכל פוסט" על ה-fixture ולא על הרכיב.
+   */
+  return { url: IMAGE_URL, kind: 'image' };
 }
 
 /*

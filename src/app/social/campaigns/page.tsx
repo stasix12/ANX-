@@ -1633,7 +1633,10 @@ export default function CampaignsPage() {
                     .filter((p) => p.id !== face?.id && p.media?.length)
                     .map((p) => coverOf(p.media))
                     .flatMap((c) => (c ? [{ url: c.url, kind: c.kind }] : []))
-                    .slice(0, 2)}
+                    /* Up to five: the thumb can reach all of them now
+                       (19.12.2026), and past five the dots stop being
+                       countable and the strip stops being a glance. */
+                    .slice(0, 5)}
                   /* The groups this round really writes to — the distinct
                      targets of its own queue, which is the number the card
                      beside it has always printed. */

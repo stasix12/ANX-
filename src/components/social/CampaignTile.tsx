@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { t, keep } from '@/lib/social/i18n';
 import { campaignIdentity } from '@/components/social/CampaignCard';
 import { OverflowMenu, type MenuAction } from '@/components/social/ui';
@@ -328,10 +329,24 @@ export function CampaignTile({
    * that failed to load. PostCover's own note says the same — "never a stock
    * image standing in for the owner's video".
    */
-  const cover =
-    media?.kind === 'video' ? (
+  /*
+   * ONE PICTURE, ANY COVER. It was written for `media` alone; since the face
+   * became a strip of every cover in the run (19.12.2026) each slide needs
+   * the same treatment, so the box, the play mark and the empty state are a
+   * function of the cover rather than of the one the tile started with.
+   */
+  const coverNode = (c: { url: string; kind: 'image' | 'video' } | null) =>
+    c?.kind === 'video' ? (
       <>
-        <video aria-hidden src={`${media.url}#t=0.1`} muted playsInline preload="metadata" />
+        {/*
+         * `#t=0.1` AND A PLAY MARK — "שיניתי פוסט בפרסומת רוסים למה הריבוע
+         * צבוע בלבן ולא בתמונה של סרטון שמתפרסם", 03.12.2026.
+         * preload="metadata" fetches the header only; without a time fragment
+         * iOS Safari has no frame to show and paints the box EMPTY. The mark
+         * stays whatever happens, so a video that will not paint still reads
+         * as a video rather than as a picture that failed.
+         */}
+        <video aria-hidden src={`${c.url}#t=0.1`} muted playsInline preload="metadata" />
         <span aria-hidden className="anxt-play">
           <span>
             <svg viewBox="0 0 24 24" fill="currentColor">
@@ -340,9 +355,9 @@ export function CampaignTile({
           </span>
         </span>
       </>
-    ) : media ? (
+    ) : c ? (
       // eslint-disable-next-line @next/next/no-img-element
-      <img aria-hidden src={media.url} alt="" loading="lazy" />
+      <img aria-hidden src={c.url} alt="" loading="lazy" />
     ) : (
       <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
         <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -363,39 +378,71 @@ export function CampaignTile({
    * face costs and show nothing. The poster frame is what the eye reads
    * there, and where there is none the tinted box behind is honest about it.
    */
-  const behind = covers.slice(0, 2);
-  const sheets = behind.length
-    ? behind
-        .map((c, i) => (
-          <span key={`${c.url}-${i}`} aria-hidden className="anxt-sheet" data-depth={behind.length - i}>
-            {c.kind === 'image' ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img aria-hidden src={c.url} alt="" loading="lazy" />
-            ) : null}
-          </span>
-        ))
-        .reverse()
+  /*
+   * ─── 19.12.2026 · להחליק על התמונה ולראות מה יש בסבב ────────────────────
+   *
+   *   "שיהיה אופציה לעשות swipe איפה שהתמונה של הפוסט ולראות איזה פוסטים
+   *    פעילים יש מבלי להכנס לקמפיין עצמו."
+   *
+   * EVERY COVER THE RUN HAS, as slides inside the face. The stack stays what
+   * it was — paper behind the picture — and the picture itself becomes a
+   * window the thumb can move.
+   *
+   * NATIVE SCROLL, NOT A GESTURE. CardSwiper already settled this for the run
+   * strip: scroll-snap gives momentum, rubber-banding, a trackpad, a keyboard
+   * and a screen reader for free, and a hand-written touch handler gives none
+   * of them and fights the browser for the ones it tries to copy.
+   */
+  const slides = [...(media ? [media] : []), ...covers];
+
+  /*
+   * THE SHEETS NOW STAND FOR WHAT IS NOT ON SCREEN, which is why they count
+   * from slides and not from `covers`: on a run with one post there is no
+   * paper behind the picture, and on a run with five there are two sheets
+   * whichever of the five the thumb has stopped on.
+   */
+  const behind = Math.min(Math.max(slides.length - 1, 0), 2);
+  const sheets = behind
+    ? Array.from({ length: behind }, (_, i) => (
+        <span key={`sheet-${i}`} aria-hidden className="anxt-sheet" data-depth={behind - i} />
+      )).reverse()
     : null;
 
   /*
-   * ─── AND THE DOTS SAY HOW MANY, NOT HOW DEEP ─────────────────────────
+   * ─── WHERE THE THUMB IS ──────────────────────────────────────────────
    *
-   *   "להציג נקודות ניווט בהתאם לכמות הפוסטים בפועל."
+   * Read off the scroll position rather than tracked by a handler: the strip
+   * can also be moved by a trackpad, a keyboard, a screen reader or the
+   * browser restoring a position, and only the element itself knows about
+   * all of them. Rounded by half a slide so a finger resting between two
+   * never leaves both dots dark.
+   */
+  const [slide, setSlide] = useState(0);
+  const onStripScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const w = el.clientWidth || 1;
+    /* Math.abs: in RTL the browser reports scrollLeft as zero or negative
+       depending on the engine, and the sign is not the slide's business. */
+    const at = Math.round(Math.abs(el.scrollLeft) / w);
+    setSlide((prev) => (prev === at ? prev : Math.min(Math.max(at, 0), Math.max(slides.length - 1, 0))));
+  };
+
+  /*
+   * ─── AND THE DOTS FOLLOW IT ──────────────────────────────────────────
    *
-   * So they count POSTS and not sheets: a run with four posts draws four
-   * dots over a stack three deep, because the dots are the inventory and the
-   * stack is only the picture of it. Capped at four — past that they stop
-   * being countable at a glance and become a texture, and the card below
-   * prints the exact figure anyway.
+   * They count the covers the thumb can actually reach, and light the one it
+   * is on. A post with no picture of its own has no slide to stop at, so the
+   * exact figure stays where it has always been — on the card below, which
+   * prints the run's real post count whether or not every post has a face.
    *
-   * NONE AT ONE POST. There is nothing to navigate, and a single dot under a
+   * NONE AT ONE. There is nothing to navigate, and a single dot under a
    * single picture reads as a mark on the photograph.
    */
   const dots =
-    postCount > 1 ? (
+    slides.length > 1 ? (
       <span aria-hidden className="anxt-dots">
-        {Array.from({ length: Math.min(postCount, 4) }, (_, i) => (
-          <i key={i} data-on={i === 0 ? '' : undefined} />
+        {slides.map((c, i) => (
+          <i key={`${c.url}-${i}`} data-on={i === slide ? '' : undefined} />
         ))}
       </span>
     ) : null;
@@ -666,25 +713,60 @@ export function CampaignTile({
           * הכרטיס" is answered by the layout rather than by a measurement.
           */}
         <div className="anxt-side">
-          {onPosts ? (
-            <button
-              type="button"
-              className="anxt-pic anxt-picbtn"
-              onClick={onPosts}
-              disabled={busy}
-              aria-label={`פוסטי הפרסום של הקמפיין "${keep(campaign.name)}"`}
+          {/*
+            THE FACE IS A STRIP NOW, AND THE WRAPPER STOPPED BEING A BUTTON.
+            A scroll container inside a <button> is a control a thumb cannot
+            drag without the browser deciding it was pressed; each slide
+            carries the press instead, which is also what lets a screen reader
+            say which of the covers it is on.
+          */}
+          <div className="anxt-pic">
+            {sheets}
+            <div
+              className="anxt-face"
+              onScroll={slides.length > 1 ? onStripScroll : undefined}
+              role={slides.length > 1 ? 'group' : undefined}
+              aria-label={slides.length > 1 ? `${t('פוסטי הקמפיין')} ${keep(campaign.name)}` : undefined}
             >
-              {sheets}
-              <span className="anxt-face">{cover}</span>
-              {dots}
-            </button>
-          ) : (
-            <span className="anxt-pic" aria-hidden>
-              {sheets}
-              <span className="anxt-face">{cover}</span>
-              {dots}
-            </span>
-          )}
+              {slides.length ? (
+                slides.map((c, i) =>
+                  onPosts ? (
+                    <button
+                      key={`${c.url}-${i}`}
+                      type="button"
+                      className="anxt-slide"
+                      onClick={onPosts}
+                      disabled={busy}
+                      aria-label={`פוסטי הפרסום של הקמפיין "${keep(campaign.name)}"`}
+                    >
+                      {coverNode(c)}
+                    </button>
+                  ) : (
+                    <span key={`${c.url}-${i}`} className="anxt-slide" aria-hidden>
+                      {coverNode(c)}
+                    </span>
+                  ),
+                )
+              ) : onPosts ? (
+                /* No cover anywhere in the run: the placeholder keeps the box
+                   and the way in, so an empty picture is still a door. */
+                <button
+                  type="button"
+                  className="anxt-slide"
+                  onClick={onPosts}
+                  disabled={busy}
+                  aria-label={`פוסטי הפרסום של הקמפיין "${keep(campaign.name)}"`}
+                >
+                  {coverNode(null)}
+                </button>
+              ) : (
+                <span className="anxt-slide" aria-hidden>
+                  {coverNode(null)}
+                </span>
+              )}
+            </div>
+            {dots}
+          </div>
 
           {/*
             THE COUNT, IN WORDS, UNDER THE PICTURE.

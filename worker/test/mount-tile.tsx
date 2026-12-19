@@ -202,7 +202,9 @@ function coversFor(i: number): { url: string; kind: 'image' | 'video' }[] {
   if (i === 0) return [];
   if (i === 1) return [{ url: BLUE, kind: 'image' }];
   if (i === 2) return [{ url: BLUE, kind: 'image' }, { url: AMBER, kind: 'image' }];
-  return [{ url: AMBER, kind: 'image' }, { url: VIDEO_URL, kind: 'video' }];
+  /* Four covers from i=3 up, so the swipe has something to swipe through and
+     the dots have a fourth to light — the strip is only a strip past two. */
+  return [{ url: AMBER, kind: 'image' }, { url: VIDEO_URL, kind: 'video' }, { url: BLUE, kind: 'image' }];
 }
 
 const root = createRoot(document.getElementById('root') as HTMLElement);

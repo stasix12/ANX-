@@ -4399,20 +4399,52 @@ button.anxf-row {
 }
 .anxt-face {
   z-index: 3;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  place-items: center;
+  /* ─── 19.12.2026 · "swipe איפה שהתמונה" ─────────────────────────────
+     The face became a strip: one slide per cover, snapped, scrolled by the
+     thumb itself. Native scroll rather than a gesture handler — momentum,
+     rubber-banding, a trackpad, a keyboard and a screen reader come with it
+     and a hand-written version gets none of them. The scrollbar is hidden
+     because this is a phone gesture and a grey bar across a photograph reads
+     as a fault; the dots are what says there is more. */
+  display: flex;
+  scroll-snap-type: x mandatory;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* A swipe past the last cover must not reach the browser as a back
+     gesture, and must not drag the page sideways. */
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
   color: var(--color-mist-500);
   /* Depth, and only this much of it: a hairline of lift so the face reads as
      the top sheet. "הצללות עדינות ליצירת עומק" — not a drop shadow. */
   box-shadow: 0 2px 6px color-mix(in srgb, var(--color-shadow) 28%, transparent);
 }
-.anxt-face img, .anxt-face video, .anxt-sheet img {
+.anxt-face::-webkit-scrollbar { display: none; }
+/* One slide per view: it takes the whole window and refuses to be squeezed,
+   so the next cover begins exactly one picture along. */
+.anxt-slide {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+button.anxt-slide { cursor: pointer; }
+button.anxt-slide:disabled { cursor: default; }
+.anxt-slide img, .anxt-slide video, .anxt-sheet img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.anxt-face svg { width: 26px; height: 26px; }
+.anxt-slide svg { width: 26px; height: 26px; }
 /* The lean. Small angles on purpose — "בהסטה קלה ובזווית עדינה" — and the
    scale keeps the far sheet inside the column so a tile at the edge of the
    list cannot push its own row wider. */

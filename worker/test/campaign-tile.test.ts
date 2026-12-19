@@ -383,6 +383,30 @@ async function main(): Promise<void> {
       page.on('pageerror', (e) => crashes.push(String(e)));
       await page.goto(`file://${path.join(dir, 'index.html')}`);
       await page.waitForSelector('.anxt-tile');
+      /*
+       * ─── EVERY VIDEO HAS ITS FRAME BEFORE ANYTHING IS MEASURED ───────────
+       *
+       * videoWidth is 0 until the element has metadata, so "is it painted?"
+       * asked too early answers "no" about a video that is perfectly fine.
+       * With one video on the page that never showed: it had decoded by the
+       * time the first tile rendered. With five — the swipe strip carries a
+       * cover video per run — the CI runner measured four of them mid-decode
+       * and the suite failed on a frame that arrived 200ms later.
+       *
+       * The answer is to WAIT for the thing being asserted, not to soften the
+       * assertion: a cover that really never paints is the white square he
+       * reported, and that has to stay caught. readyState >= 1 is
+       * HAVE_METADATA, which is exactly the point at which videoWidth becomes
+       * meaningful. Bounded, so a video that never arrives fails the
+       * assertion below rather than hanging the suite.
+       */
+      await page
+        .waitForFunction(
+          () => Array.prototype.every.call(document.querySelectorAll('video'), (v) => (v as HTMLVideoElement).readyState >= 1),
+          undefined,
+          { timeout: 15_000 },
+        )
+        .catch(() => undefined);
 
       /*
        * NO NAMED ARROW INSIDE evaluate(). tsx transpiles this file with

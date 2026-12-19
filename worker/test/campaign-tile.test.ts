@@ -544,6 +544,16 @@ async function main(): Promise<void> {
           ),
           videos: vids.length,
           videoPainted: vids.filter((v) => v.videoWidth > 0).length,
+          /* WHAT THIS BROWSER CAN DECODE AT ALL. Three CI cycles were spent
+             on "0 here is the white square he reported" before anybody asked
+             whether the runner's chromium — the open-source build, which
+             carries no H.264 — could read the fixture in the first place. An
+             empty string here means the next failure is about the codec and
+             not about the tile, and says so on the line itself. */
+          canPlay: (() => {
+            const probe = document.createElement('video');
+            return probe.canPlayType('video/webm; codecs="vp8"');
+          })(),
           videoSrcHasFrame: vids.filter((v) => v.getAttribute('src')!.indexOf('#t=') > -1).length,
           plays: document.querySelectorAll('.anxt-play').length,
           /* THE FACE, not the stack. Since 19.12.2026 the sheets behind the
@@ -620,6 +630,10 @@ async function main(): Promise<void> {
        * סימן נגינה. זו טענה חזקה מהקודמת, לא ויתור עליה — היא תופסת גם
        * כריכה חמישית שתישבר, במקום לספור את הראשונה בלבד.
        */
+      is(
+        seen.canPlay !== '',
+        `${w}: this browser can decode the fixture's codec at all (canPlayType said "${seen.canPlay}") — until that is true, "no frame" says nothing about the tile`,
+      );
       is(seen.videos >= 1, `${w}: the video cover is drawn — got ${seen.videos}`);
       eq(seen.videoSrcHasFrame, seen.videos, `${w}: and EVERY video asks for a frame (#t=), without which iOS paints an empty box`);
       eq(seen.videoPainted, seen.videos, `${w}: and the browser really has a frame for each one — 0 here is the white square he reported`);

@@ -1619,6 +1619,21 @@ export default function CampaignsPage() {
                      whose first item is a video drew a <video> here and its
                      picture everywhere else. */
                   media={coverOf(face?.media)}
+                  /*
+                   * ─── 19.12.2026 · הערימה מאחורי התמונה ─────────────────
+                   *
+                   * The OTHER posts' own faces, in the same order the sheet
+                   * behind the picture lists them, with the one already on
+                   * the front taken out so a two-post run does not lean its
+                   * own cover behind itself. coverOf for every one of them,
+                   * for the reason the line above gives: a post whose first
+                   * item is a video must not draw a <video> here.
+                   */
+                  covers={mine
+                    .filter((p) => p.id !== face?.id && p.media?.length)
+                    .map((p) => coverOf(p.media))
+                    .flatMap((c) => (c ? [{ url: c.url, kind: c.kind }] : []))
+                    .slice(0, 2)}
                   /* The groups this round really writes to — the distinct
                      targets of its own queue, which is the number the card
                      beside it has always printed. */

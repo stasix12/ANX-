@@ -121,8 +121,24 @@ export interface CampaignTileProps {
    * loses nothing and gains no control that cannot act.
    */
   onPosts?: () => void;
-  /** How many posts this run holds — PRINTED on the cover from two up. */
+  /** How many posts this run holds — the figure the card under the cover prints. */
   postCount?: number;
+  /**
+   * ─── 19.12.2026 · הערימה מאחורי התמונה ────────────────────────────────
+   *
+   *   "ליצור אפקט של ערימת כרטיסים, כאשר התמונה הראשית נמצאת בחזית ותמונות
+   *    הפוסטים הנוספים מופיעות מאחור בהסטה קלה ובזווית עדינה."
+   *
+   * The covers of the OTHER posts in this run, front-most first, for the
+   * sheets behind `media`. At most two are drawn: a third adds no depth at
+   * 96px and costs a third <img> on a list that can hold fifty tiles.
+   *
+   * It is a separate prop rather than an array that includes the face because
+   * `media` is what the whole card already draws from — the play mark, the
+   * empty state, the measured suites — and folding the two would have made a
+   * picture-less run with three other posts draw a stack with a hole in it.
+   */
+  covers?: { url: string; kind: 'image' | 'video' }[];
   /** Non-empty while a write for THIS campaign is in flight. */
   busy?: boolean;
   /** The whole account is paused — a tile may not claim to be running. */
@@ -286,6 +302,7 @@ export function CampaignTile({
   onHours,
   onPosts,
   postCount = 0,
+  covers = [],
   busy,
   globalPaused,
 }: CampaignTileProps) {
@@ -332,6 +349,56 @@ export function CampaignTile({
         <path d="m6 16 3.5-4 3 3L16 11l2 2.5" />
       </svg>
     );
+
+  /*
+   * ─── THE SHEETS BEHIND IT ────────────────────────────────────────────
+   *
+   * Two at most, the furthest drawn first so the DOM order is the stacking
+   * order and no z-index has to be invented. Each is the real cover of a real
+   * post, cropped by the same object-fit as the face — "לשמור על פרופורציות
+   * התמונות ללא מתיחה או עיוות" is one declaration in the CSS, shared.
+   *
+   * A VIDEO BEHIND IS A STILL, not a second <video>. A sheet is 4px of paper
+   * at the edge of a 96px box; decoding a video for it would cost what the
+   * face costs and show nothing. The poster frame is what the eye reads
+   * there, and where there is none the tinted box behind is honest about it.
+   */
+  const behind = covers.slice(0, 2);
+  const sheets = behind.length
+    ? behind
+        .map((c, i) => (
+          <span key={`${c.url}-${i}`} aria-hidden className="anxt-sheet" data-depth={behind.length - i}>
+            {c.kind === 'image' ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img aria-hidden src={c.url} alt="" loading="lazy" />
+            ) : null}
+          </span>
+        ))
+        .reverse()
+    : null;
+
+  /*
+   * ─── AND THE DOTS SAY HOW MANY, NOT HOW DEEP ─────────────────────────
+   *
+   *   "להציג נקודות ניווט בהתאם לכמות הפוסטים בפועל."
+   *
+   * So they count POSTS and not sheets: a run with four posts draws four
+   * dots over a stack three deep, because the dots are the inventory and the
+   * stack is only the picture of it. Capped at four — past that they stop
+   * being countable at a glance and become a texture, and the card below
+   * prints the exact figure anyway.
+   *
+   * NONE AT ONE POST. There is nothing to navigate, and a single dot under a
+   * single picture reads as a mark on the photograph.
+   */
+  const dots =
+    postCount > 1 ? (
+      <span aria-hidden className="anxt-dots">
+        {Array.from({ length: Math.min(postCount, 4) }, (_, i) => (
+          <i key={i} data-on={i === 0 ? '' : undefined} />
+        ))}
+      </span>
+    ) : null;
   /*
    * ─── 12.12.2026 · המונה סופר קבוצות, לא שורות תור ──────────────
    *
@@ -578,37 +645,86 @@ export function CampaignTile({
           </div>
         </div>
 
-        {/* THE COVER, down the left of the card. Decorative: the campaign is
-            already named in words beside it, so a screen reader gains nothing
-            from a second mention and the picture carries no alt text. */}
-        {onPosts ? (
-          <button
-            type="button"
-            className="anxt-pic anxt-picbtn"
-            onClick={onPosts}
-            disabled={busy}
-            aria-label={`פוסטי הפרסום של הקמפיין "${keep(campaign.name)}"`}
-          >
-            {cover}
-            {/* THE AFFORDANCE, and it says how many there are to choose from.
-                A pencil over the picture would read as "edit the picture";
-                stacked sheets with a number read as "there are more of these",
-                which is what the sheet behind it actually offers. The number
-                appears from two up — on a run with one post there is nothing
-                to count and the glyph alone invites the add. */}
-            <span aria-hidden className="anxt-picmark">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="8" y="3.5" width="12.5" height="12.5" rx="2.5" />
-                <path d="M15.5 20.5H6A2.5 2.5 0 0 1 3.5 18V8.5" />
-              </svg>
-              {postCount > 1 && <b>{postCount}</b>}
+        {/*
+          ─── 19.12.2026 · תצוגת הפוסטים: ערימה, נקודות, וכרטיס מתחת ───────
+          *
+          * THE SHEETS ARE DRAWN FROM THE POSTS THAT EXIST, not from a count.
+          * `covers` holds the other posts' own faces, so a run with four
+          * posts shows four different pictures leaning behind each other and
+          * a run with one shows one flat picture — "כאשר קיים פוסט אחד בלבד,
+          * אין להציג שכבות נוספות", and it falls out of the data rather than
+          * out of a condition anyone has to remember.
+          *
+          * AT MOST TWO BEHIND. A third sheet at 96px wide is two pixels of
+          * paper nobody can see, and a third <img> on a screen that can hold
+          * fifty tiles is fifty images nobody can see.
+          *
+          * THE COLUMN STRETCHES AND THE PICTURE GIVES WAY. The card's height
+          * is set by the words beside it; the stack is `flex: 1` inside this
+          * column, so the dots and the card below take their room from the
+          * PICTURE and not from the tile — "אין להגדיל משמעותית את גובה
+          * הכרטיס" is answered by the layout rather than by a measurement.
+          */}
+        <div className="anxt-side">
+          {onPosts ? (
+            <button
+              type="button"
+              className="anxt-pic anxt-picbtn"
+              onClick={onPosts}
+              disabled={busy}
+              aria-label={`פוסטי הפרסום של הקמפיין "${keep(campaign.name)}"`}
+            >
+              {sheets}
+              <span className="anxt-face">{cover}</span>
+              {dots}
+            </button>
+          ) : (
+            <span className="anxt-pic" aria-hidden>
+              {sheets}
+              <span className="anxt-face">{cover}</span>
+              {dots}
             </span>
-          </button>
-        ) : (
-          <span className="anxt-pic" aria-hidden>
-            {cover}
-          </span>
-        )}
+          )}
+
+          {/*
+            THE COUNT, IN WORDS, UNDER THE PICTURE.
+            *
+            * It replaces the little stacked-sheets badge that used to sit ON
+            * the cover with a number beside it. The badge said "there are
+            * more of these" to somebody who already knew; this says how many
+            * and what pressing it does, which is what the brief asked for and
+            * what a person reads without being told.
+            *
+            * Only where there is something to open: without onPosts the tile
+            * is the decorative one and a card promising a view nothing can
+            * show would be a dead control.
+          */}
+          {onPosts && postCount > 0 && (
+            <button type="button" className="anxt-posts" onClick={onPosts} disabled={busy}>
+              <span className="anxt-postsline">
+                <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m12 3 9 4.6-9 4.6-9-4.6z" />
+                  <path d="m3 12.4 9 4.6 9-4.6" />
+                  <path d="m3 16.9 9 4.6 9-4.6" />
+                </svg>
+                {/*
+                  ONE PATTERN, NOT A NUMBER GLUED TO A WORD. Hebrew needs two
+                  forms and Russian needs three — "2 постов" is what a fixed
+                  plural produced, and russian-rendered.test.ts caught it. The
+                  count goes INTO the sentence so i18n can pick the form the
+                  number asks for in either language.
+                */}
+                <b dir="auto">{t(`${postCount} פוסטים בקמפיין`)}</b>
+              </span>
+              <span className="anxt-postsmore" dir="auto">
+                {t('צפייה בכל הפוסטים')}
+                <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m14 6-6 6 6 6" />
+                </svg>
+              </span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ── ONE ACTION ROW: edit · days and hour · speed · on/off · stats ──

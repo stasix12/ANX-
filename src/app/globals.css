@@ -4325,6 +4325,191 @@ button.anxf-row {
   color: var(--color-mist-500);
 }
 .anxt-pic img, .anxt-pic video { width: 100%; height: 100%; object-fit: cover; }
+
+/* ─── 19.12.2026 · תצוגת הפוסטים: ערימה, נקודות וכרטיס מתחת ─────────────
+   "ליצור אפקט של ערימת כרטיסים… להציג נקודות ניווט בהתאם לכמות הפוסטים
+    בפועל… מתחת לתמונה לשלב כרטיס קומפקטי."
+
+   THE COLUMN, AND WHY THE CARD DOES NOT GROW. .anxt-side stretches to the
+   height the WORDS beside it set, and the stack inside it is the only thing
+   that flexes. So the dots and the card below take their room from the
+   picture, not from the tile — "אין להגדיל משמעותית את גובה הכרטיס" is
+   answered by the layout and not by a number anybody has to re-measure.
+
+   EVERY COLOUR IS A TOKEN: ink-700 for the hairlines, ink-800 for the
+   grounds, brand-400 for the live dot and the link. No glow, no neon, no
+   gradient — "ללא אפקטי ניאון, זוהר, צבעים סגולים או גרדיאנטים אגרסיביים". */
+.anxt-side {
+  flex: none;
+  align-self: stretch;
+  /* 32% and a 108px floor, both measured rather than chosen: at 360px the
+     count line needed 14px more than 30%/96px gave it, and a cut label is a
+     missing label. The reference's own picture is 32% of its card. */
+  width: 32%;
+  max-width: 190px;
+  min-width: 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* The stack's box. The picture itself is .anxt-face inside it, so the sheets
+   can lean OUT of the frame the face keeps — overflow stays visible here and
+   is clipped on each layer instead. */
+.anxt-side > .anxt-pic {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  flex: 1 1 auto;
+  /* A floor, so a long campaign name can never squeeze the stack into a
+     sliver: below this the face stops being a picture. */
+  min-height: 92px;
+  align-self: auto;
+  overflow: visible;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  position: relative;
+  display: block;
+}
+/* The face: the frame everything else is measured against. The radius, the
+   hairline and the object-fit live here and on the sheets alike, which is
+   what keeps a leaning sheet the same shape as the picture in front of it. */
+.anxt-face,
+.anxt-sheet {
+  position: absolute;
+  /*
+   * THE FACE SITS INSIDE THE BOX, NOT ON IT — and that is what lets the
+   * sheets lean without escaping the card.
+   *
+   * The first draft put face and sheets at inset:0 and leaned the sheets out
+   * of the box; at 360px the far one crossed the tile's 9px padding and hung
+   * over its border, which the measurement caught. Reserving the 7px above
+   * and the 9px to the right INSIDE the stack means the lean has somewhere
+   * to go that belongs to this column, so the same visible offset costs the
+   * card nothing.
+   */
+  top: 7px;
+  right: 9px;
+  bottom: 0;
+  left: 0;
+  border-radius: 14px;
+  border: 1px solid var(--color-ink-700);
+  background: var(--color-ink-800);
+  overflow: hidden;
+}
+.anxt-face {
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  color: var(--color-mist-500);
+  /* Depth, and only this much of it: a hairline of lift so the face reads as
+     the top sheet. "הצללות עדינות ליצירת עומק" — not a drop shadow. */
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--color-shadow) 28%, transparent);
+}
+.anxt-face img, .anxt-face video, .anxt-sheet img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.anxt-face svg { width: 26px; height: 26px; }
+/* The lean. Small angles on purpose — "בהסטה קלה ובזווית עדינה" — and the
+   scale keeps the far sheet inside the column so a tile at the edge of the
+   list cannot push its own row wider. */
+.anxt-sheet[data-depth="1"] {
+  z-index: 2;
+  /* NO SCALE. The first draft shrank each sheet to 0.965 and the whole stack
+     vanished: a sheet smaller than the face hides INSIDE it and only its
+     rotated corner escapes, which read as a smudge rather than as paper.
+     Same size, moved and turned — that is what a pile of cards does. */
+  transform: rotate(3deg) translate(5px, -4px);
+  opacity: 0.75;
+}
+.anxt-sheet[data-depth="2"] {
+  z-index: 1;
+  /* The far sheet leans twice as far and no further: the tile's padding is
+     9px and the gap to the words is 10px, so 7px up and 9px across stays
+     inside the card and only grazes the gutter, which is where depth is
+     supposed to live. */
+  transform: rotate(6deg) translate(9px, -7px);
+  opacity: 0.5;
+}
+/* A sheet with no picture is still paper: the tinted box says there is
+   another post there without pretending to show it. */
+.anxt-sheet:empty { background: var(--color-ink-700); }
+
+/* The dots, over the foot of the picture. */
+.anxt-dots {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 0;
+  bottom: 6px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.anxt-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-mist-100) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-shadow) 45%, transparent);
+}
+.anxt-dots i[data-on] { width: 11px; background: var(--color-brand-400); }
+
+/* The card under the picture. Two lines, the brief's own two. */
+.anxt-posts {
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  /* 40px, because it is a CONTROL. The first draft drew it at 32 and
+     campaign-tile.test.ts failed it on the tap-target floor this product
+     holds every control to — correctly: a two-line card you press with a
+     thumb is not a caption. The height comes out of the picture above it, so
+     the tile is the same height it was. */
+  min-height: 40px;
+  padding: 5px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--color-ink-700);
+  background: var(--color-ink-800);
+  text-align: start;
+  cursor: pointer;
+  min-width: 0;
+}
+.anxt-posts:disabled { cursor: default; opacity: 0.6; }
+.anxt-postsline { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.anxt-postsline svg { flex: none; width: 12px; height: 12px; color: var(--color-brand-400); }
+.anxt-postsline b {
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--color-mist-100);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.anxt-postsmore {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-brand-400);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.anxt-postsmore svg { flex: none; width: 10px; height: 10px; }
+
 .anxt-pic svg { width: 26px; height: 26px; }
 
 /* ─── THE COVER AS A CONTROL: פוסטי הפרסום של הסבב ──────────────

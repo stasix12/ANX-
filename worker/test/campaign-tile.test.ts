@@ -497,7 +497,20 @@ async function main(): Promise<void> {
           videoPainted: vids.filter((v) => v.videoWidth > 0).length,
           videoSrcHasFrame: vids.filter((v) => v.getAttribute('src')!.indexOf('#t=') > -1).length,
           plays: document.querySelectorAll('.anxt-play').length,
-          images: document.querySelectorAll('.anxt-pic img').length,
+          /* THE FACE, not the stack. Since 19.12.2026 the sheets behind the
+             cover are <img> too, and counting '.anxt-pic img' counted them
+             — eight where the claim is about the one picture in front. */
+          images: document.querySelectorAll('.anxt-face img').length,
+          /* ─── 19.12.2026 · הערימה ─────────────────────────────────
+             Two at most behind any one face, never more than the posts
+             they stand for, and never on a run with a single post. The
+             counts are per tile so a stack drawn on the wrong card is a
+             failure and not an average. */
+          stacks: Array.from(document.querySelectorAll('.anxt-tile')).map((el) => ({
+            sheets: el.querySelectorAll('.anxt-sheet').length,
+            dots: el.querySelectorAll('.anxt-dots i').length,
+            posts: (el.querySelector('.anxt-postsline b')?.textContent ?? '').trim(),
+          })),
           count: tiles.length,
           rows: Object.keys(tops).map((k) => tops[k]),
           over: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -547,6 +560,33 @@ async function main(): Promise<void> {
       eq(seen.videoPainted, 1, `${w}: and the browser really has a frame for it — 0 here is the white square he reported`);
       eq(seen.plays, 1, `${w}: with a play mark over it, and only over it`);
       eq(seen.images, 1, `${w}: and the image cover is drawn as an image`);
+      /*
+       * ─── 19.12.2026 · תצוגת הפוסטים ─────────────────────────────────
+       *
+       *   "ליצור אפקט של ערימת כרטיסים… להציג נקודות ניווט בהתאם לכמות
+       *    הפוסטים בפועל… כאשר קיים פוסט אחד בלבד, אין להציג שכבות נוספות."
+       *
+       * mount-tile.tsx gives tile i exactly i+1 posts and min(i,2) sheets,
+       * so the three rules are readable off the fixture rather than
+       * asserted in the abstract.
+       */
+      eq(seen.stacks[0].sheets, 0, `${w}: a run with one post draws NO sheets behind its cover`);
+      eq(seen.stacks[0].dots, 0, `${w}: and no dots — there is nothing to navigate`);
+      eq(seen.stacks[1].sheets, 1, `${w}: two posts, one sheet behind`);
+      eq(seen.stacks[1].dots, 2, `${w}: and a dot per post`);
+      eq(seen.stacks[2].dots, 3, `${w}: three posts, three dots`);
+      is(
+        seen.stacks.every((s) => s.sheets <= 2),
+        `${w}: never more than two sheets — a third is invisible at this size and costs a third image on every tile`,
+      );
+      is(
+        seen.stacks.every((s) => s.dots <= 4),
+        `${w}: the dots stop at four — past that they stop being countable and become a texture`,
+      );
+      is(
+        seen.stacks.slice(0, 4).every((s, i) => s.posts.startsWith(String(i + 1))),
+        `${w}: the card under the cover prints the real count — got ${seen.stacks.slice(0, 4).map((s) => s.posts).join(' | ')}`,
+      );
       eq(seen.over, false, `${w}: the grid widened the page`);
       eq(seen.small, 0, `${w}: a control under the 40px floor`);
       is(seen.targets >= 20, `${w}: the measurement found the controls (${seen.targets})`);

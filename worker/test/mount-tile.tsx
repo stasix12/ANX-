@@ -177,6 +177,34 @@ function coverFor(i: number): { url: string; kind: 'image' | 'video' } | null {
   return null;
 }
 
+/*
+ * ─── 19.12.2026 · הערימה, בכל מצב שהיא יכולה להיות בו ──────────────────
+ *
+ * The sheets behind the face, per fixture, so the measured suite sees every
+ * shape the brief names and not only the full one:
+ *
+ *   i=0  two sheets  — the deepest stack the component draws
+ *   i=1  one sheet   — a run with exactly two posts
+ *   i=2  none        — "כאשר קיים פוסט אחד בלבד, אין להציג שכבות נוספות"
+ *   i=3  one sheet with no picture of its own — paper, not a hole
+ */
+const BLUE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" fill="#1d4ed8"/></svg>');
+const AMBER =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" fill="#b45309"/></svg>');
+
+function coversFor(i: number): { url: string; kind: 'image' | 'video' }[] {
+  /* postCount is i+1 in the grid below, so the sheets never outnumber the
+     posts they stand for — a fixture that lied about that would have hidden
+     the one-post case the brief singles out. */
+  if (i === 0) return [];
+  if (i === 1) return [{ url: BLUE, kind: 'image' }];
+  if (i === 2) return [{ url: BLUE, kind: 'image' }, { url: AMBER, kind: 'image' }];
+  return [{ url: AMBER, kind: 'image' }, { url: VIDEO_URL, kind: 'video' }];
+}
+
 const root = createRoot(document.getElementById('root') as HTMLElement);
 
 if (new URLSearchParams(location.search).get('s') === 'sheet') {
@@ -198,6 +226,7 @@ if (new URLSearchParams(location.search).get('s') === 'sheet') {
           ordinal={f.ordinal}
           state={f.st}
           media={coverFor(i)}
+          covers={coversFor(i)}
           groups={f.st.targetCount}
           schedule={{ enabled: !(f as { off?: boolean }).off, days: f.days, start: '08:00', gapSeconds: 90 } as never}
           pace="medium"

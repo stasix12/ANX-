@@ -640,8 +640,22 @@ async function readData() {
       .limit(400),
     db
       .from('social_activity_log')
-      .select('id, level, event, message, created_at, meta')
-      .order('created_at', { ascending: false })
+      /*
+       * ─── 19.12.2026 · `at`, NOT `created_at` ─────────────────────────────
+       *
+       * social_activity_log is the one table in this schema whose timestamp
+       * is not called created_at (social-schema.sql:231, and its index is
+       * built on it). This window asked for created_at anyway, so PostgREST
+       * answered 42703 — "column does not exist" — and went on answering it
+       * SIX TIMES A MINUTE, every minute, for at least sixteen hours before
+       * anybody looked: 360 failed requests an hour, burning database CPU to
+       * produce nothing, with the activity list on the window simply empty.
+       *
+       * plan.ts:50 carries a comment about this exact trap, from the last
+       * time it was paid for. Two readers of one table, one of them right.
+       */
+      .select('id, at, level, event, message, meta')
+      .order('at', { ascending: false })
       .limit(60),
     db
       .from('social_workers')
@@ -650,6 +664,20 @@ async function readData() {
   ]);
 
   if (queue.error) return { error: queue.error.message };
+  /*
+   * AND A READ THAT FAILS IS NOT ALLOWED TO FAIL IN SILENCE.
+   *
+   * The queue decides whether this window can draw at all, so its error ends
+   * the function. The other two are not worth a blank window — an empty
+   * activity list is survivable where no queue is not. But "survivable" was
+   * read as "ignorable": `activity.error` was never looked at once, which is
+   * the only reason a column name that has been wrong since the file was
+   * written took sixteen hours of 42703 to notice. Now it reaches the log the
+   * owner can actually send on.
+   */
+  for (const [what, res] of [['activity', activity], ['workers', workers]] as const) {
+    if (res.error) console.error(`[window] ${what} read failed: ${res.error.message}`);
+  }
 
   type Row = {
     id: string; status: QueueStatus; step: string; error: string;
@@ -689,13 +717,13 @@ async function readData() {
       scheduledAt: r.scheduled_at,
       publishedAt: r.published_at,
     })),
-    activity: ((activity.data ?? []) as { id: string; level: string; event: string; message: string; created_at: string }[]).map((a) => ({
+    activity: ((activity.data ?? []) as { id: string; level: string; event: string; message: string; at: string }[]).map((a) => ({
       id: a.id,
       kind: activityKind({ event: a.event, level: a.level as 'info' | 'warn' | 'error' }),
       level: a.level,
       event: a.event,
       message: a.message,
-      at: a.created_at,
+      at: a.at,
     })),
     machine: (workers.data ?? [])[0] ?? null,
   };

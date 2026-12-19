@@ -490,8 +490,8 @@ import { translate } from '../../src/lib/social/i18n';
    * הוא פקד שאגודל לא יכול לגרור בלי שהדפדפן יחליט שנלחץ. הטענה לא
    * השתנתה — התמונה היא הדלת כשיש מי שיפתח — רק מי נושא אותה.
    */
-  is(/<button\n\s+key=\{`\$\{c\.url\}-\$\{i\}`\}/.test(tile), 'כל כריכה ברצועה היא פקד בפני עצמה');
-  is(/className="anxt-slide"\n\s+onClick=\{onPosts\}/.test(tile), 'ולחיצה עליה פותחת את חלונית הפוסטים');
+  is(/<button\s+key=\{`\$\{c\.url\}-\$\{i\}`\}/.test(tile), 'כל כריכה ברצועה היא פקד בפני עצמה');
+  is(/className="anxt-slide"\s+onClick=\{onPosts\}/.test(tile), 'ולחיצה עליה פותחת את חלונית הפוסטים');
   is(!/className="anxt-pic anxt-picbtn"/.test(tile), 'והעטיפה כבר אינה כפתור — גליל בתוך כפתור אי אפשר לגרור');
   is(/<span key=\{`\$\{c\.url\}-\$\{i\}`\} className="anxt-slide" aria-hidden>/.test(tile), 'ובלי handler הכריכות הן התמונה הדקורטיבית שהייתה — אריח שמצויר במקום בלי חלונית לא מאבד דבר');
   /*

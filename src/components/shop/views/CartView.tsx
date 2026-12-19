@@ -127,7 +127,7 @@ export function CartView() {
                 המשך לתשלום
               </Link>
               {blocked && <p className="mt-2 text-center text-[13px] font-semibold text-x-red">יש לעדכן את הפריטים המסומנים לפני התשלום</p>}
-              <p className="mt-3 text-center text-[12px] text-x-faint">עוסק פטור — המחירים סופיים, ללא מע&quot;מ · משלוח מחושב לפי שיטת המשלוח בתשלום</p>
+              <p className="mt-3 text-center text-[12px] text-x-faint">המחירים באתר הם המחירים הסופיים לתשלום · משלוח מחושב לפי שיטת המשלוח בתשלום</p>
             </div>
           </div>
         )}

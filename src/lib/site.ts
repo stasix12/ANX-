@@ -2,9 +2,9 @@
 
 export const site = {
   name: 'ANX3D',
-  tagline: 'Professional Cleaning Equipment',
+  tagline: 'הדור הבא של ציוד הניקוי המקצועי',
   description:
-    'ANX3D מייצרת ידיות שאיבה, צינורות ומתאמים למכונות Sabrina — ציוד שפותח עבור אנשי מקצוע בתחום ניקוי הספות והריפודים. משלוחים לכל הארץ.',
+    'אביזרים חדשניים לניקוי ספות ושטיחים — ידיות, צינורות ומתאמים לאנשי מקצוע, מיוצרים בישראל בהדפסת תלת־ממד. משלוח אקספרס עד הבית.',
   url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://anx3d.co.il',
   /** Display form, used in visible text. */
   phoneDisplay: '053-5257250',

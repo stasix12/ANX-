@@ -19,6 +19,8 @@ export const metadata: Metadata = {
     siteName: 'ANX3D',
     title: 'ANX3D — הדור הבא של ציוד הניקוי המקצועי',
     description: 'אביזרים חדשניים לניקוי ספות ושטיחים, המיוצרים בטכנולוגיית הדפסת תלת־ממד.',
+    // Same preview card as the home page (src/app/opengraph-image.jpg).
+    images: [{ url: '/opengraph-image.jpg', width: 1200, height: 630, alt: 'ANX3D — הדור הבא של ציוד הניקוי המקצועי' }],
   },
 };
 

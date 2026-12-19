@@ -15,7 +15,7 @@ import { DEFAULT_BROWSER, DEFAULT_LIMITS, type AdminPresence, type BrowserSettin
 import { accountGapLabel, accountGapSeconds } from '@/lib/social/rules';
 import { SmartPaceCard } from '@/components/social/SmartPaceCard';
 import { CycleCard } from '@/components/social/CycleCard';
-import { startOfZonedDay } from '@/lib/social/time';
+import { loadOrStall, startOfZonedDay } from '@/lib/social/time';
 import type { PublishCycle } from '@/lib/social/publish-cycle';
 import { friendlyMessage } from '@/lib/social/errors';
 
@@ -117,7 +117,7 @@ export default function SettingsPage() {
   const [cycleBusy, setCycleBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([
+    loadOrStall(() => Promise.all([
       getLimits(),
       getControl(),
       getBrowserSettings(),
@@ -127,7 +127,7 @@ export default function SettingsPage() {
          staying away, which is the same thing the gate does — so the tab
          simply does not appear and nothing on this screen is wrong. */
       loadAdminPresence().catch(() => null),
-    ])
+    ]))
       .then(([l, c, br, pres]) => {
         setPresence(pres);
         setLimits(l);
@@ -179,7 +179,7 @@ export default function SettingsPage() {
      starts a rest. */
   useEffect(() => {
     if (tab !== 'limits' || cycleLoaded) return;
-    void Promise.all([readPublishCycle(), countPublishedSince(startOfZonedDay(new Date()).toISOString())])
+    void loadOrStall(() => Promise.all([readPublishCycle(), countPublishedSince(startOfZonedDay(new Date()).toISOString())]))
       .then(([c, n]) => {
         setCycle(c);
         setCycleToday(n);
@@ -341,7 +341,7 @@ export default function SettingsPage() {
        * changed in two rows — so without this the screen would state the old
        * gap under a freshly lit card. One read each, on a tap, not on a poll.
        */
-      const [freshLimits, freshBrowser] = await Promise.all([getLimits(), getBrowserSettings()]);
+      const [freshLimits, freshBrowser] = await loadOrStall(() => Promise.all([getLimits(), getBrowserSettings()]));
       setLimits(freshLimits);
       setBrowser(freshBrowser);
       /* THE SUM is what the engine compares against — minGap plus the group
@@ -753,7 +753,7 @@ export default function SettingsPage() {
                            a rest that may be running. Both are decided by the
                            database, so what the card draws next comes from
                            there and not from the switch's own optimism. */
-                        .then(() => Promise.all([readPublishCycle(), countPublishedSince(startOfZonedDay(new Date()).toISOString())]))
+                        .then(() => loadOrStall(() => Promise.all([readPublishCycle(), countPublishedSince(startOfZonedDay(new Date()).toISOString())])))
                         .then(([c, n]) => {
                           setCycle(c);
                           setCycleToday(n);

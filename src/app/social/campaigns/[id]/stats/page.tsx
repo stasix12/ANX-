@@ -24,7 +24,7 @@ import { campaignOrdinals } from '@/components/social/CampaignCard';
 import { getCampaign, listCampaigns, listPostsForCampaign, readCampaignPerformance, type CampaignPerformance } from '@/lib/social/client';
 import { friendlyMessage } from '@/lib/social/errors';
 import { t } from '@/lib/social/i18n';
-import { zonedDateISO, zonedToUtc } from '@/lib/social/time';
+import { loadOrStall, zonedDateISO, zonedToUtc } from '@/lib/social/time';
 import type { Campaign } from '@/lib/social/types';
 
 /**
@@ -69,7 +69,7 @@ export default function CampaignStatsPage() {
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [one, posts, numbers, all] = await Promise.all([
+      const [one, posts, numbers, all] = await loadOrStall(() => Promise.all([
         getCampaign(id),
         listPostsForCampaign(id),
         readCampaignPerformance(id, zonedToUtc(from, '00:00').toISOString(), zonedToUtc(to, '00:00').toISOString()),
@@ -77,7 +77,7 @@ export default function CampaignStatsPage() {
            position in the account's own list rather than a column — the same
            helper every other campaign surface uses. */
         listCampaigns(),
-      ]);
+      ]));
       setCampaign(one);
       setOrdinal(campaignOrdinals(all)[id] ?? 1);
       const face = posts.find((p) => p.media?.length);

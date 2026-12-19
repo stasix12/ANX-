@@ -10,6 +10,7 @@ import { Badge, Button, Card, EmptyState, Field, Loading, Notice, ProgressBar, i
 import { cancelQueueItem, getPost, getQueueItem, manualQueue, markManualPublished, type QueueRow } from '@/lib/social/client';
 import type { MediaItem, Post } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
+import { loadOrStall } from '@/lib/social/time';
 
 /**
  * Assisted publishing: the path for a target with no official publishing API
@@ -40,7 +41,7 @@ export default function ManualKitPage() {
     setOpened(false);
     setPermalink('');
     setLoaded(false);
-    Promise.all([getQueueItem(id), manualQueue()])
+    loadOrStall(() => Promise.all([getQueueItem(id), manualQueue()]))
       .then(async ([q, all]) => {
         setItem(q);
         setQueue(all);

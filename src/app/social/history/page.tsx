@@ -32,7 +32,7 @@ import {
   type QueueRow,
 } from '@/lib/social/client';
 import { projectQueue } from '@/lib/social/projection';
-import { counted, startOfZonedDay, zonedToUtc } from '@/lib/social/time';
+import { counted, loadOrStall, startOfZonedDay, zonedToUtc } from '@/lib/social/time';
 import { AUTOMATIC_WAITING_STATUSES, IN_FLIGHT_STATUSES, NEEDS_HUMAN_STATUSES } from '@/lib/social/status';
 import { type QueueStatus } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
@@ -227,14 +227,16 @@ function HistoryScreen() {
       } else if (days !== null && days !== undefined) {
         fromISO = new Date(Date.now() - Math.max(days, 1) * 86_400_000).toISOString();
       }
-      const page = await listQueue({
-        status: statuses.length ? statuses : undefined,
-        campaignId: onlyCampaign || undefined,
-        since: fromISO,
-        until: toISO,
-        limit: 500,
-        withText: true,
-      });
+      const page = await loadOrStall(() =>
+        listQueue({
+          status: statuses.length ? statuses : undefined,
+          campaignId: onlyCampaign || undefined,
+          since: fromISO,
+          until: toISO,
+          limit: 500,
+          withText: true,
+        }),
+      );
       setRows(page);
       /*
        * ───────── AND WHEN EACH WAITING ROW WILL ACTUALLY GO OUT ─────────

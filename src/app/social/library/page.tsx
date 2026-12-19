@@ -40,6 +40,7 @@ import {
 } from '@/lib/social/library';
 import { friendlyMessage } from '@/lib/social/errors';
 import { SNAPSHOT, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
+import { loadOrStall } from '@/lib/social/time';
 
 type MediaFilter = '' | 'image' | 'video' | 'text';
 type PublishedFilter = '' | 'yes' | 'no';
@@ -121,7 +122,7 @@ export default function LibraryPage() {
 
   const load = useCallback(async () => {
     try {
-      const [rows, cats, business] = await Promise.all([
+      const [rows, cats, business] = await loadOrStall(() => Promise.all([
         listLibraryWithStats(),
         /*
          * Categories are the one piece that needs a migration the owner may
@@ -133,7 +134,7 @@ export default function LibraryPage() {
           return { items: [] as ContentCategory[], schemaMissing: false };
         }),
         getBusiness(),
-      ]);
+      ]));
       setItems(rows.items);
       setCategories(cats.items);
       setCategorySchemaMissing(cats.schemaMissing);

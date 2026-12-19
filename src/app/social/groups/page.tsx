@@ -69,7 +69,7 @@ import {
   requestGroupRefresh,
   updateTarget,
 } from '@/lib/social/client';
-import { counted, formatDayMonthHe } from '@/lib/social/time';
+import { counted, formatDayMonthHe, loadOrStall } from '@/lib/social/time';
 import { projectQueue, spacingFrom } from '@/lib/social/projection';
 import { readSchedule, type CampaignSchedule } from '@/lib/social/campaign-schedule';
 import { KNOWN_CITIES, detectCity, sortCities } from '@/lib/social/cities';
@@ -221,7 +221,7 @@ export default function GroupsPage() {
   const confirm = useConfirm();
 
   const load = useCallback(async () => {
-    const [t, w, queued, campaigns, limits, browser, lastPublished, mineOnFb, facts, pics] = await Promise.all([
+    const [t, w, queued, campaigns, limits, browser, lastPublished, mineOnFb, facts, pics] = await loadOrStall(() => Promise.all([
       listTargets(),
       listWorkers().catch(() => []),
       /*
@@ -253,7 +253,7 @@ export default function GroupsPage() {
       listJoined().catch(() => []),
       listTargetFacts().catch(() => ({ inList: new Set<string>(), refused: new Set<string>() })),
       listTargetPictures().catch(() => new Map<string, string>()),
-    ]);
+    ]));
     const mine = t.filter((x) => x.channel === 'facebook_group' || x.channel === 'facebook_group_manual');
     const online = w.some((x) => x.online);
     /*
@@ -376,7 +376,7 @@ export default function GroupsPage() {
     try {
       const { id } = await startJoinedScan(workerId);
       const done = await waitForWorkerCommand(id, JOINED_SCAN_WAIT_MS);
-      const [mineOnFb, facts, pics] = await Promise.all([listJoined(), listTargetFacts(), listTargetPictures()]);
+      const [mineOnFb, facts, pics] = await loadOrStall(() => Promise.all([listJoined(), listTargetFacts(), listTargetPictures()]));
       /* NOT READ BACK UNTIL THE MACHINE HAS WRITTEN. A scan that is still
          running must not repaint the card with what was there before it
          started — the owner would read the old numbers as the new answer. */

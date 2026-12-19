@@ -22,7 +22,7 @@ import {
 } from '@/components/social/ui';
 import { callSocialApi, listTargets, updateTarget } from '@/lib/social/client';
 import { Stamp } from '@/components/social/DateTime';
-import { counted } from '@/lib/social/time';
+import { counted, loadOrStall } from '@/lib/social/time';
 import { PERMISSION_LABEL, REQUIRED_SCOPES, type SocialAccount, type SocialTarget } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
 import { TagIcon } from '@/components/icons';
@@ -73,7 +73,7 @@ function TargetsScreen() {
   const confirm = useConfirm();
 
   const load = useCallback(async () => {
-    const [t, s] = await Promise.all([listTargets(), callSocialApi<Status>('/api/social/status', { method: 'GET' })]);
+    const [t, s] = await loadOrStall(() => Promise.all([listTargets(), callSocialApi<Status>('/api/social/status', { method: 'GET' })]));
     setTargets(t);
     setStatus(s);
   }, []);

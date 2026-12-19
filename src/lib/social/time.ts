@@ -342,3 +342,47 @@ export function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
     );
   });
 }
+
+/**
+ * How long any screen waits for its opening read before it calls the silence a
+ * stall. Twenty seconds is far past a slow 3G round-trip on the largest screen
+ * (groups reads ten tables) and far short of the minutes an owner will actually
+ * sit in front of a skeleton before deciding the app is broken.
+ */
+export const LOAD_TIMEOUT_MS = 20_000;
+
+/**
+ * Runs a screen's opening read under a clock, and retries a stall ONCE.
+ *
+ * THE BUG THIS EXISTS FOR. Every screen opens with one `Promise.all` of its
+ * reads and renders skeletons until that settles. `fetch` has no timeout of its
+ * own: a request that is answered by nobody — a socket the phone dropped on a
+ * network handover, a tab resumed after the radio slept — never resolves and
+ * never rejects. So `Promise.all` never settles, the catch never runs, no error
+ * is ever shown, and the screen sits on skeletons for ever. Reloading fixes it,
+ * which is exactly why it reads as "the app is stuck" rather than as a failure.
+ *
+ * The dashboard got this clock first and the other seven screens did not, so
+ * the same stall simply moved: the owner hit it again on the campaigns screen.
+ *
+ * ONE SILENT RETRY, because a dropped socket is a dropped socket — a second
+ * attempt opens a fresh one and almost always lands, and showing an error for
+ * something that fixes itself in a second trains the owner to ignore errors.
+ * A second stall is reported: `TIMED_OUT` reaches friendlyMessage, which
+ * already answers it with "השרת לא הגיב בזמן. נסו שוב בעוד רגע."
+ *
+ * A REAL FAILURE IS NEVER RETRIED. withTimeout rejects a refusal unchanged, so
+ * a 403 or a missing column surfaces on the first attempt, at once, with its
+ * own sentence — we do not double every genuine error.
+ *
+ * `work` is a FUNCTION, not a promise: the retry has to start a new read, and a
+ * promise handed in already would just be awaited twice to the same dead end.
+ */
+export async function loadOrStall<T>(work: () => Promise<T>, ms = LOAD_TIMEOUT_MS): Promise<T> {
+  try {
+    return await withTimeout(work(), ms);
+  } catch (err) {
+    if (err instanceof Error && err.message === TIMED_OUT) return withTimeout(work(), ms);
+    throw err;
+  }
+}

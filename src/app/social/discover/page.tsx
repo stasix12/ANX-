@@ -60,7 +60,7 @@ import {
   type JoinProgress,
 } from '@/lib/social/join-run';
 import { friendlyMessage } from '@/lib/social/errors';
-import { relativeHe } from '@/lib/social/time';
+import { loadOrStall, relativeHe } from '@/lib/social/time';
 import type { DiscoveredGroupRow, DiscoverySearchRow, WorkerCommand } from '@/lib/social/types';
 import { CloseIcon, EyeIcon, SearchIcon, UsersIcon } from '@/components/icons';
 
@@ -251,13 +251,13 @@ export default function DiscoverPage() {
   );
 
   const load = useCallback(async (phrase: string) => {
-    const [found, saved, targets, workers, pics] = await Promise.all([
+    const [found, saved, targets, workers, pics] = await loadOrStall(() => Promise.all([
       phrase ? listDiscovered(phrase) : Promise.resolve([]),
       listSearches(),
       listTargetFacts(),
       listWorkers(),
       listTargetPictures(),
-    ]);
+    ]));
     setRows(found);
     setSearches(saved);
     setInSystem(targets.inList);
@@ -274,13 +274,13 @@ export default function DiscoverPage() {
     let alive = true;
     (async () => {
       try {
-        const [saved, targets, workers, mine, pics] = await Promise.all([
+        const [saved, targets, workers, mine, pics] = await loadOrStall(() => Promise.all([
           listSearches(),
           listTargetFacts(),
           listWorkers(),
           listJoined(),
           listTargetPictures(),
-        ]);
+        ]));
         if (!alive) return;
         setSearches(saved);
         setInSystem(targets.inList);
@@ -296,7 +296,7 @@ export default function DiscoverPage() {
         if (last) {
           setActive(last.query);
           setText(last.query);
-          const found = await listDiscovered(last.query);
+          const found = await loadOrStall(() => listDiscovered(last.query));
           if (alive) setRows(found);
         } else {
           setRows([]);
@@ -549,12 +549,12 @@ export default function DiscoverPage() {
        * below this card — still showing "הוסף לרשימה" on a group the machine
        * has just established he is not in.
        */
-      const [mine, targets, found, pics] = await Promise.all([
+      const [mine, targets, found, pics] = await loadOrStall(() => Promise.all([
         listJoined(),
         listTargetFacts(),
         active ? listDiscovered(active) : Promise.resolve(null),
         listTargetPictures(),
-      ]);
+      ]));
       /* Same rule as the search above: nothing is read back until the machine
          has written, so a slow scan cannot repaint the screen with what was
          there before it started. */
@@ -731,10 +731,10 @@ export default function DiscoverPage() {
       let last: WorkerCommand | null = null;
       while (Date.now() < until) {
         await new Promise((done) => setTimeout(done, 4_000));
-        const [row, outcomes] = await Promise.all([
+        const [row, outcomes] = await loadOrStall(() => Promise.all([
           readJoinRun(id).catch(() => null),
           listJoinOutcomes(at).catch(() => [] as Awaited<ReturnType<typeof listJoinOutcomes>>),
-        ]);
+        ]));
         const byUrl: Record<string, string> = {};
         for (const e of outcomes) {
           const url = typeof e.meta?.url === 'string' ? e.meta.url : '';
@@ -773,7 +773,7 @@ export default function DiscoverPage() {
       setBusyId('join');
       try {
         await watchRun(remembered.id, remembered.at, remembered.total);
-        const [found, mine] = await Promise.all([active ? listDiscovered(active) : Promise.resolve(null), listJoined()]);
+        const [found, mine] = await loadOrStall(() => Promise.all([active ? listDiscovered(active) : Promise.resolve(null), listJoined()]));
         if (gone) return;
         if (found) setRows(found);
         setJoined(mine);
@@ -823,7 +823,7 @@ export default function DiscoverPage() {
       rememberRun({ id, at: startedAt, total: joinOrder.length });
       setJoinRun({ id, at: startedAt, total: joinOrder.length, byUrl: {}, progress: null });
       const done = await watchRun(id, startedAt, joinOrder.length);
-      const [found, mine] = await Promise.all([active ? listDiscovered(active) : Promise.resolve(null), listJoined()]);
+      const [found, mine] = await loadOrStall(() => Promise.all([active ? listDiscovered(active) : Promise.resolve(null), listJoined()]));
       if (found) setRows(found);
       setJoined(mine);
       setPicked(new Set());

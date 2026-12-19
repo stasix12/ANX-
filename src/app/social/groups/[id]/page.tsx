@@ -43,6 +43,7 @@ import { Stamp } from '@/components/social/DateTime';
 import { CHANNEL_LABEL, type Campaign, type SocialTarget } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
 import { ClockIcon, SearchIcon } from '@/components/icons';
+import { loadOrStall } from '@/lib/social/time';
 
 /**
  * One group's whole story: how it is configured, how many times we published
@@ -69,7 +70,7 @@ export default function GroupProfilePage() {
 
   const load = useCallback(async () => {
     try {
-      const [t, q, c] = await Promise.all([getTarget(id), targetQueue(id), listCampaigns()]);
+      const [t, q, c] = await loadOrStall(() => Promise.all([getTarget(id), targetQueue(id), listCampaigns()]));
       setGroup(t);
       setRows(q);
       setCampaigns(c);

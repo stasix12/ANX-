@@ -11,6 +11,7 @@ import { PairWorkerCard } from '@/components/social/PairWorkerCard';
 import { listRecentCommands, listWorkers, screenshotUrl, sendWorkerCommand } from '@/lib/social/client';
 import type { SocialWorker, WorkerCommand, WorkerCommandName } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
+import { loadOrStall } from '@/lib/social/time';
 
 /**
  * WHICH Facebook account publishes, and how to make it a different one.
@@ -103,7 +104,7 @@ export default function AccountPage() {
 
   const load = useCallback(async () => {
     try {
-      const [w, c] = await Promise.all([listWorkers(), listRecentCommands(3)]);
+      const [w, c] = await loadOrStall(() => Promise.all([listWorkers(), listRecentCommands(3)]));
       setWorkers(w);
       setCommands(c);
       setError(null);

@@ -61,7 +61,7 @@ import {
 } from '@/lib/social/campaign';
 import { checkCampaignInvariants, takeUnreported } from '@/lib/social/invariants';
 import { logClientActivity } from '@/lib/social/client';
-import { agree, formatDateTimeHe, formatTimeHe, relativeHe, zonedDateISO } from '@/lib/social/time';
+import { agree, formatDateTimeHe, formatTimeHe, loadOrStall, relativeHe, zonedDateISO } from '@/lib/social/time';
 import { projectOne, projectQueue, spacingFrom, type AccountSpacing } from '@/lib/social/projection';
 import { readRepeat, readSchedule } from '@/lib/social/campaign-schedule';
 import { ltr } from '@/components/social/DateTime';
@@ -142,7 +142,7 @@ export default function CampaignControlCenter() {
 
   const load = useCallback(async () => {
     try {
-      const [c, q, p, ctrl, workers, lastPublished, counts] = await Promise.all([
+      const [c, q, p, ctrl, workers, lastPublished, counts] = await loadOrStall(() => Promise.all([
         getCampaign(id),
         campaignQueueWithStats(id),
         listPostsForCampaign(id),
@@ -168,7 +168,7 @@ export default function CampaignControlCenter() {
          * counted as before and `truncated` says the numbers are partial.
          */
         campaignCounts([id]).catch((): CountsRead => ({ kind: 'read-failed' })),
-      ]);
+      ]));
       setCampaign(c);
       setRows(q.rows);
       setPosts(p);
@@ -234,7 +234,7 @@ export default function CampaignControlCenter() {
     let alive = true;
     void (async () => {
       try {
-        const [limits, browser] = await Promise.all([getLimits(), getBrowserSettings()]);
+        const [limits, browser] = await loadOrStall(() => Promise.all([getLimits(), getBrowserSettings()]));
         if (alive) setSpacing(spacingFrom(limits, browser, null));
       } catch {
         /* Left null on purpose — see above. */

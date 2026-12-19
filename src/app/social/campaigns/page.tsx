@@ -56,7 +56,7 @@ import { campaignFinished, campaignState, cancellableRows, type CampaignState } 
 import { SNAPSHOT, readSnapshot, writeSnapshot } from '@/lib/social/snapshot';
 import { MIN_REPEAT_HOURS, readRepeat, postOfDay, readSchedule, repeatColumns, repeatFloorFrom, scheduleColumns, type CampaignRepeat, type CampaignSchedule, readRounds, roundsColumn, roundsSavedMessage, type CampaignRound,} from '@/lib/social/campaign-schedule';
 import { accountGapLabel } from '@/lib/social/rules';
-import { counted, startOfZonedDay } from '@/lib/social/time';
+import { counted, loadOrStall, startOfZonedDay } from '@/lib/social/time';
 import { scheduleReadout, type AccountSpacing } from '@/lib/social/schedule-readout';
 import type { Campaign, ControlSettings, PaceId } from '@/lib/social/types';
 import { friendlyMessage } from '@/lib/social/errors';
@@ -271,7 +271,7 @@ export default function CampaignsPage() {
        * had exactly this bug and listPostsForCampaign() was written for it;
        * this is the list screen's version of the same fix.
        */
-      const [c, p, st, ctrl, workers, lim, brw, lastPub, todayCount] = await Promise.all([
+      const [c, p, st, ctrl, workers, lim, brw, lastPub, todayCount] = await loadOrStall(() => Promise.all([
         listCampaigns(),
         listCampaignPosts(),
         campaignStates(),
@@ -290,7 +290,7 @@ export default function CampaignsPage() {
            already makes rather than becoming a second one. A failed read is
            null, and the strip then prints a dash rather than a zero. */
         countPublishedSince(startOfZonedDay(new Date()).toISOString()).catch(() => null),
-      ]);
+      ]));
       /* Overtaken while this one was in flight — drop it rather than paint
          it. The newer read is already on its way to the same setStates. */
       if (seq !== loadSeq.current) return;

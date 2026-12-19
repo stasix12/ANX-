@@ -15,7 +15,7 @@ import {
   getLimits,
   getPost,
   hasPendingQueue,
-  listPosts,
+  listLibraryShelf,
   listQueue,
   listTargets,
   listVariants,
@@ -292,10 +292,15 @@ function toLibraryPost(post: Post, usage: PostUsage | undefined): LibraryPost {
  * The whole library, with its real numbers, in TWO round trips — the posts and
  * one aggregate over the queue — however many posts there are.
  *
- * listPosts() is reused rather than re-queried, which also settles the archive
- * question: it already excludes archived posts (client.ts), so the library shows
- * exactly what the editor's list shows and there is no archive filter that could
- * only ever come back empty.
+ * listLibraryShelf() carries both of the shelf's rules, in the database rather
+ * than here: archived posts are out, and so are posts that belong to a run —
+ * "ברגע שאני מפעיל קמפיין חדש שלא יעביר לי את התוכן שלו לספרייה", 19.12.2026.
+ * A campaign's post is reachable from that campaign's own card; what is left
+ * here is the content that has not been spoken for, which is what a library is.
+ *
+ * It replaced listPosts() on 19.12.2026. The screen never filtered by campaign
+ * itself and must not start: narrowing on the client would fetch every run's
+ * base_text and media across the wire only to drop them.
  *
  * `filter` is applied here for callers that want one call; the screen loads once
  * and re-filters locally with filterLibrary() below, which is how every sibling
@@ -311,7 +316,10 @@ export async function listLibrary(filter?: LibraryFilter): Promise<LibraryPost[]
  * presents a ceiling as a total.
  */
 export async function listLibraryWithStats(filter?: LibraryFilter): Promise<{ items: LibraryPost[]; truncated: boolean }> {
-  const [posts, usage] = await Promise.all([listPosts(), postUsage()]);
+  /* listLibraryShelf, NOT listPosts: the shelf holds the content that is not
+     yet spoken for. A post that belongs to a run lives on that run's card.
+     See the long note above listLibraryShelf() in client.ts. */
+  const [posts, usage] = await Promise.all([listLibraryShelf(), postUsage()]);
   const items = posts.map((p) => toLibraryPost(p, usage.byPost[p.id]));
   return { items: filter ? filterLibrary(items, filter) : items, truncated: usage.truncated };
 }

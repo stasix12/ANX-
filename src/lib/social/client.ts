@@ -1783,6 +1783,49 @@ export async function listPosts(): Promise<Post[]> {
 }
 
 /**
+ * ─── 19.12.2026 · מה שספריית התוכן מראה, ומה שהיא מפסיקה להראות ───────────
+ *
+ *   "ברגע שאני מפעיל קמפיין חדש שלא יעביר לי את התוכן שלו לספרייה."
+ *
+ * NOTHING EVER MOVED ANYTHING. There is no copy, no sync and no mechanism
+ * between a campaign and the library — the library was `listPosts()`, every
+ * non-archived post in the account, and a campaign's post IS a post. So the
+ * moment he wrote content for a run it appeared on the shelf beside the
+ * content that was waiting to be used, and the two became indistinguishable.
+ *
+ * Measured on his account on 19.12.2026, which is what settles that this was
+ * not a feeling: ten live posts, NINE of them attached to a campaign — and
+ * forty-nine archived in the preceding twenty-four hours, the last of them
+ * nine minutes after he photographed the screen. He had been clearing the
+ * shelf by hand.
+ *
+ * SO THE SHELF HOLDS WHAT IS NOT YET SPOKEN FOR. A post that belongs to a
+ * run lives on that run's card — "צפייה בכל הפוסטים", built the same day —
+ * and the library goes back to being what its name says: the content you
+ * pick FROM, not a log of everything that has ever been written.
+ *
+ * NARROWED IN THE DATABASE AND NOT ON THE SCREEN. A client-side filter would
+ * have fetched every campaign's `base_text` and media to drop them a
+ * millisecond later, on a phone, from Tokyo. `campaign_id is null` is an
+ * index-friendly predicate and the rows never leave the server.
+ *
+ * NOTHING IS HIDDEN FOR GOOD, and that is the line this must not cross: the
+ * posts are not archived, not deleted and not unreachable — they are on
+ * their campaign. Archiving to tidy a screen is what the owner was doing by
+ * hand, and it is exactly what this change exists to stop.
+ */
+export async function listLibraryShelf(): Promise<Post[]> {
+  return unwrap<Post[]>(
+    await db()
+      .from('social_posts')
+      .select('*')
+      .neq('status', 'archived')
+      .is('campaign_id', null)
+      .order('updated_at', { ascending: false }),
+  );
+}
+
+/**
  * WHAT THE CAMPAIGNS LIST NEEDS TO KNOW ABOUT POSTS, and not a byte more.
  *
  * That screen draws, per campaign: a cover, how many posts the run has, and

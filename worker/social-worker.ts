@@ -1010,6 +1010,8 @@ async function sessionReady(state: WorkerState, headless: boolean): Promise<bool
 }
 
 async function tick(state: WorkerState): Promise<void> {
+  /* A new tick asks the database again — see the note on settingsThisTick. */
+  settingsThisTick = new Map();
   const db = await workerDb();
   const browser = await browserSettings();
   const control = await getSetting<ControlSettings>('control', { paused: false, rateLimitedUntil: null });
@@ -1175,7 +1177,7 @@ async function tick(state: WorkerState): Promise<void> {
    * unchanged; only the one-second race does not.
    */
   if (!control.rateLimitedUntil && state.freezeHold) {
-    const fresh = await getSetting<ControlSettings>('control', { paused: false, rateLimitedUntil: null });
+    const fresh = await getSettingFresh<ControlSettings>('control', { paused: false, rateLimitedUntil: null });
     const landed = fresh.rateLimitedUntil ? new Date(fresh.rateLimitedUntil) : null;
     if (landed && Number.isFinite(landed.getTime()) && landed.getTime() > Date.now()) {
       /* The freeze landed between the two reads, so this tick holds — here
@@ -2297,7 +2299,7 @@ async function coveragePass(): Promise<void> {
    * is lost if both write at once. The Set also stops a replayed step from
    * appending the same key twice.
    */
-  const fresh = await getSetting<CoverageSettings>(COVERAGE_SETTING, {});
+  const fresh = await getSettingFresh<CoverageSettings>(COVERAGE_SETTING, {});
   if (!fresh.on) {
     coverageReadAfter = nowMs + COVERAGE_RECHECK_MS;
     return;
@@ -2685,6 +2687,10 @@ async function saveWorkerSetting(key: string, value: unknown): Promise<void> {
     'key',
   );
   if (res.error) console.error(`[worker] ✗ שמירת ההגדרה "${key}" נכשלה:`, res.error.message);
+  /* WHETHER OR NOT IT SAVED. On success the cached copy is behind the row; on
+     failure it may be behind a PARTIAL write, and either way the honest answer
+     for the rest of this tick is "go and look". */
+  settingsThisTick?.delete(key);
 }
 
 /* ------------------------------------------------------ group profiles */
@@ -4199,7 +4205,7 @@ async function runJobInner(state: WorkerState, item: QueueItem, jobEnv: JobEnv):
        */
       if (confirmed) {
         const until = new Date(Date.now() + RATE_LIMIT_FREEZE_MS);
-        const control = await getSetting<ControlSettings>('control', { paused: false, rateLimitedUntil: null });
+        const control = await getSettingFresh<ControlSettings>('control', { paused: false, rateLimitedUntil: null });
         await saveWorkerSetting('control', { ...control, rateLimitedUntil: until.toISOString() });
         state.attention = `פייסבוק הגבילה את קצב הפרסום של החשבון. הפרסום מוקפא ל-${RATE_LIMIT_FREEZE_HOURS} שעות ויחזור אוטומטית ב-${hhmmOf(until)}, בלי שתצטרכו לעשות דבר.`;
         state.freezeHold = true;
@@ -7202,7 +7208,57 @@ async function heartbeat(state: WorkerState, status: 'online' | 'needs_attention
  */
 const defaultedSettings = new Set<string>();
 
+/*
+ * ─── ONE READ PER KEY PER TICK ────────────────────────────────────────────
+ *
+ *   "עוד פעם התוכנה תקועה ולא עולה"                           — 19-20.12.2026
+ *
+ * The database collapsed twice in a day, and the slow-query log named the
+ * culprit without ambiguity: every entry in it was SUPABASE'S OWN monitoring
+ * — `select sum(calls) from pg_stat_statements` — taking 10 to 17 SECONDS for
+ * a plan costed at 13.81. Not one application query appeared. A trivial
+ * aggregate taking seventeen seconds is a machine starved of CPU, and what
+ * starves it is volume: 13,000-16,500 requests an hour, round the clock.
+ *
+ * Measured over two hours, the worker is the bulk of it, and `maintenance`
+ * alone was read 1,769 times against 589 for every other key — because
+ * `getSetting` opened a fresh round trip on every call and four separate
+ * chores each ask for `maintenance` inside the SAME tick (the nightly sweep's
+ * stamp, the catalog sync's, the city pass's, and the sync's again).
+ *
+ * So the reads inside one tick are answered once. This changes no decision,
+ * no cadence, no limit and no delay: within a tick the four reads were
+ * milliseconds apart and returned the same row anyway — the only thing that
+ * is gone is asking four times for one answer.
+ *
+ * TWO THINGS MAKE IT SAFE, and neither is optional:
+ *   · `saveWorkerSetting` drops the key, so a read after a write in the same
+ *     tick sees the write and not the value from before it;
+ *   · `getSettingFresh` exists for the three callers that deliberately want
+ *     the row as it is RIGHT NOW — the freeze-race check at the top of the
+ *     tick, and the two read-modify-writes (coverage `done`, control
+ *     `rateLimitedUntil`). A cached read in any of those would lose a write.
+ *
+ * Outside a tick the map is null and every read goes to the database, which
+ * is what startup and the command handlers want.
+ */
+let settingsThisTick: Map<string, unknown> | null = null;
+
 async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  if (settingsThisTick?.has(key)) return settingsThisTick.get(key) as T;
+  const value = await readSetting(key, fallback);
+  settingsThisTick?.set(key, value);
+  return value;
+}
+
+/** The row as it is now, past the per-tick cache. See the note above. */
+async function getSettingFresh<T>(key: string, fallback: T): Promise<T> {
+  const value = await readSetting(key, fallback);
+  settingsThisTick?.set(key, value);
+  return value;
+}
+
+async function readSetting<T>(key: string, fallback: T): Promise<T> {
   const db = await workerDb();
   const row = unwrap<{ value: Record<string, unknown> } | null>(await db.from('social_settings').select('value').eq('key', key).maybeSingle());
   if (row) return { ...fallback, ...row.value } as T;

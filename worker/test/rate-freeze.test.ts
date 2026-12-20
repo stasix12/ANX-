@@ -472,7 +472,9 @@ function externalClearPass(): void {
     worker.indexOf("if (state.attention) return idle(state,"),
   );
   is(
-    /const fresh = await getSetting<ControlSettings>\('control'/.test(body),
+    /* getSettingFresh — see settings-cache.test.ts: this is one of the three
+       callers the per-tick cache must never answer. */
+    /const fresh = await getSettingFresh<ControlSettings>\('control'/.test(body),
     'the release asks the database again before it declares the freeze over — the top-of-tick read may predate it',
   );
   is(

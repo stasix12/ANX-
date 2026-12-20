@@ -339,7 +339,11 @@ is(pass.indexOf('if (!cfg.on) {') < pass.indexOf('workerDb()'),
  * turned back on by a background write, with the screen still showing OFF.
  * The write now spreads a FRESH read and bails if that read says off.
  */
-is(/const fresh = await getSetting<CoverageSettings>\(COVERAGE_SETTING/.test(pass),
+/* getSettingFresh since 20.12.2026: getSetting is now the per-tick cached
+   door, and a read-modify-write served from the cache would overwrite a step
+   that landed after the tick's first read. The claim is the same, enforced by
+   a name that cannot silently acquire a cache. */
+is(/const fresh = await getSettingFresh<CoverageSettings>\(COVERAGE_SETTING/.test(pass),
   'the write is built from a fresh read, not from the copy the step was chosen from');
 is(/if \(!fresh\.on\) \{/.test(pass), 'and a switch turned off while the step was being chosen stops it');
 is(!/\.\.\.cfg,/.test(pass), 'nothing spreads the stale copy back over the row');
@@ -440,7 +444,7 @@ is(/insert\(\{/.test(pass) && (pass.match(/insert\(/g) ?? []).length === 1, 'and
 is(/let coverageReadAfter = 0;/.test(worker), 'the next read is an instant this process remembers');
 is(/if \(nowMs < coverageReadAfter\) return;/.test(pass),
   'and it is asked from memory before anything crosses the wire');
-is(pass.indexOf('if (nowMs < coverageReadAfter) return;') < pass.indexOf('getSetting<CoverageSettings>'),
+is(pass.indexOf('if (nowMs < coverageReadAfter) return;') < pass.indexOf('getSettingFresh<CoverageSettings>'),
   'before the settings read, not after it — that was the whole bug');
 is(/coverageReadAfter = lastMs \+ gapMs;/.test(pass),
   'while the plan is running the next read is the gap boundary exactly');

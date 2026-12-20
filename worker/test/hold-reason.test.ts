@@ -133,12 +133,26 @@ const gates = [...tick.matchAll(/return idle\(state, ([^;]+)\);/g)].map((m) => m
  * the hour.
  */
 eq(gates.length, 5, 'the five gates at the top of tick() are the only ways the worker holds back');
+/*
+ * ─── 20.12.2026 · getSettingFresh, ולא getSetting ────────────────────
+ *
+ * tick() מחזיק מאז מטמון הגדרות לכל tick — ארבעה chores ביקשו את
+ * maintenance באותו tick, 1,769 קריאות בשעתיים מול 589 לכל מפתח אחר,
+ * על מסד שכבר נחנק. השורה הזו היא בדיוק אחד משלושת המקומות שאסור להם
+ * לקבל תשובה מהמטמון: ההערה מעליה אומרת "a read taken now cannot miss
+ * it", וקריאה מהמטמון דווקא כן יכולה לפספס.
+ *
+ * אז הטענה לא רק עודכנה לשם החדש — היא התחזקה: קודם היא דרשה
+ * getSetting, שמותר לו מחר להיות ממומש עם מטמון בלי שהבדיקה תרגיש.
+ * getSettingFresh הוא דלת שלא מתייעצת עם המטמון בהגדרתה, ו-
+ * settings-cache.test.ts נועל גם את זה.
+ */
 ok(
-  /const fresh = await getSetting<ControlSettings>\('control'/.test(tick),
-  'the release asks the database again before it declares a freeze over',
+  /const fresh = await getSettingFresh<ControlSettings>\('control'/.test(tick),
+  'the release asks the database again — past the per-tick cache — before it declares a freeze over',
 );
 ok(
-  tick.indexOf('const fresh = await getSetting<ControlSettings>(\'control\'') > tick.indexOf('if (!control.rateLimitedUntil && state.freezeHold) {'),
+  tick.indexOf('const fresh = await getSettingFresh<ControlSettings>(\'control\'') > tick.indexOf('if (!control.rateLimitedUntil && state.freezeHold) {'),
   'and it asks INSIDE the release, not at the top where the stale read came from',
 );
 ok(
@@ -234,7 +248,10 @@ ok(/state\.attention \? 'needs_attention' : 'online'/.test(code), 'and the calle
  * settings" and "the system is broken" were the same screen: online worker,
  * green Facebook light, rows due, nothing coming out.
  */
-const settings = body('getSetting');
+/* readSetting, not getSetting: since 20.12.2026 getSetting is the cached
+   front door and readSetting is the one that actually opens the row — so the
+   warning lives where the absence is discovered. The claim is unchanged. */
+const settings = body('readSetting');
 ok(/'settings_defaulted'/.test(settings), 'a settings row that is absent says so — the defaults stop the queue, so arriving at them silently is a stopped queue with no explanation');
 ok(/defaultedSettings\.has\(key\)/.test(settings), 'once per key per process: the ticks are five seconds apart, and a fact about configuration is not an event');
 ok(/defaultedSettings\.add\(key\)/.test(code), 'and the key is remembered before the write, so a failed write cannot repeat it every tick');

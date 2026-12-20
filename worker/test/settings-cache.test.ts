@@ -82,8 +82,20 @@ is((code.match(/await getSettingFresh</g) ?? []).length === 3, `exactly three ca
 
 /* ═════════════ 4. NOTHING ELSE READS THE RAW ROW ══════════════════════ */
 is((code.match(/await readSetting\(/g) ?? []).length === 2, 'only the two front doors call the raw reader');
+/*
+ * readSetting's OWN query is cut out before the check, and by lines rather
+ * than by a regex: a pattern ending in a bare newline never matches on the
+ * Windows runner that builds the installer, where the file has CRLF —
+ * package.test.ts refuses one, and it is right to.
+ */
+const lines = code.split('\n');
+const readerFrom = lines.findIndex((l) => l.startsWith('async function readSetting'));
+let readerTo = readerFrom;
+while (readerTo < lines.length && lines[readerTo].replace(/\r$/, '') !== '}') readerTo += 1;
+is(readerFrom !== -1 && readerTo < lines.length, 'the raw reader is found, so the exclusion below really excludes something');
+const withoutReader = [...lines.slice(0, readerFrom), ...lines.slice(readerTo + 1)].join('\n');
 is(
-  !/from\('social_settings'\)\s*\.select/.test(code.replace(/async function readSetting[\s\S]*?\n\}\n/, '')),
+  !/from\('social_settings'\)\s*\.select/.test(withoutReader),
   'and no other place in the worker reads social_settings directly, which would bypass both doors',
 );
 

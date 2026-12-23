@@ -13,14 +13,15 @@ hit=lambda o,v: (lambda loc: None if len(loc)==0 else loc[np.argmin(np.linalg.no
 hl=hit([0,yc+0.8,-4.0],[0,0,1.0])[2]; C=np.array([0,yc,hl])
 sf=np.linalg.norm(hit(C-0.4*d,-d)-C)
 print('%s: print-up in the seat frame %s | ledge edge y %.2f h %.2f, straight for x %.1f..%.1f | nozzle floor tip %.2f mm below it along print-up'%(TAG,d.round(3),yc,hl,xs_edge.min(),xs_edge.max(),sf))
-TH,GAP,PITCH,PEGW,TOOTH,EMB,NECK,CH,CAPW,CAPH=0.6,0.2,3.1,0.8,2.0,0.35,0.6,0.4,0.8,0.5   # as on the Anaconda: 0.8 x 0.6 pegs with a straight neck, then teeth up to 2.0
+TH,GAP,PITCH,PEGW,TOOTH,EMB,NECK,BEADW,BEADUP,CAPW,CAPH=0.6,0.2,3.1,0.8,2.0,0.35,0.6,0.84,0.85,0.84,0.5   # as on the Anaconda: 0.8 x 0.6 pegs with a straight neck, then teeth up to 2.0
 XE=min(-xs_edge.min(),xs_edge.max())-0.05; XW=np.floor((XE-0.8)*2)/2
 n=int(np.floor((2*XW-PEGW)/PITCH)); x0=-n*PITCH/2
-# put the landing exactly on a 0.2 mm layer boundary of the print, so the slicer leaves one empty layer between wall and frame
+# The landing is a bead on the frame's lower inner edge, as on the Anaconda (there: 0.84 wide, its flat face 0.09 below the edge,
+# 0.85 up into the ledge). Its face goes on a 0.2 mm layer boundary of the print just below the edge.
 zc=(Ti@np.r_[C,1.0])[2]; zc=ZTOP-zc if ZTOP is not None else zc
-zface=np.ceil((zc+CH-1e-6)/0.2)*0.2; CH=zface-zc
-print('  in the print: ledge edge at z=%.2f mm -> frame landing at z=%.2f, wall top at z=%.2f (0.2 mm layers) | landing cut %.2f mm high'%(zc,zface,zface-GAP,CH))
-TOP=GAP-CH                                              # the wall top: GAP under the new flat face of the frame
+zface=np.floor((zc-0.05)/0.2+1e-9)*0.2; DROP=zc-zface
+print('  in the print: frame edge at z=%.2f mm -> bead face at z=%.2f (%.2f below the edge), wall top at z=%.2f (0.2 mm layers)'%(zc,zface,DROP,zface-GAP))
+TOP=DROP+GAP                                            # the wall top: GAP under the bead's flat face
 pts=[(-XW,TOP),(XW,TOP)]                                   # top edge, then the saw-tooth bottom from +x to -x (s grows downward)
 bot=[]
 for k in range(n,-1,-1):
@@ -30,20 +31,20 @@ for k in range(n,-1,-1):
 bot=[(XW,sf-TOOTH)]+bot+[(-XW,sf-TOOTH)]
 poly=np.array(pts+bot); area=0.5*np.sum(poly[:,0]*np.roll(poly[:,1],-1)-np.roll(poly[:,0],-1)*poly[:,1])
 cs=mf.CrossSection([poly if area>0 else poly[::-1]])
-R0=0.05                                                # centre of the frame landing across the wall
+R0=0.0                                                 # centred on the frame edge
 slab=cs.extrude(TH).translate([0,0,R0-TH/2])           # coords (x, s, r)
 A=np.c_[e1,-d,w,C]; 
 if np.linalg.det(A[:,:3])<0: slab=slab.mirror([0,0,1]); 
 cap=mf.Manifold.cube([2*XW,CAPH,CAPW]).translate([-XW,TOP,R0-CAPW/2])            # the top 0.5 mm of the wall is 0.8 wide, like the landing above it
-cut=mf.Manifold.cube([2*XE,CH+0.3,2.4]).translate([-XE,-CH,-1.2])               # flat landing on the frame: its lowest 0.4 mm (a sharp edge) is cut square to print-up
-if np.linalg.det(A[:,:3])<0: cap=cap.mirror([0,0,1]); cut=cut.mirror([0,0,1])
-wall=(slab+cap).transform(A); cut=cut.transform(A)
-H0=H; H=H-cut; H=max(H.decompose(),key=lambda q:q.volume()); t=TM(H)
-print('  frame landing: %.2f mm3 cut from the ledge edge'%(H0.volume()-H.volume()))
+bead=mf.Manifold.cube([2*XE,BEADUP+DROP,BEADW]).translate([-XE,-BEADUP,-BEADW/2])   # (x, s, r): from BEADUP above the edge to DROP below it
+if np.linalg.det(A[:,:3])<0: cap=cap.mirror([0,0,1]); bead=bead.mirror([0,0,1])
+wall=(slab+cap).transform(A); bead=bead.transform(A)
+H0=H; H=H+bead; H=max(H.decompose(),key=lambda q:q.volume()); t=TM(H)
+bo=np.array((bead-H0).bounding_box()); print('  bead on the frame: %.1f mm3 added (%.1f of it inside the ledge = fused) | sticks into the window opening %.2f mm, below the ledge underside %.2f mm'%((H.volume()-H0.volume()),(bead^H0).volume(),C[1]-bo[1],C[2]-bo[2]))
 ov=(wall^H).volume(); N=H+wall; parts=N.decompose(); N=max(parts,key=lambda q:q.volume())
 tn=TM(N); print('  wall %.1f mm wide, %.1f tall, %.1f thick, %d pegs | wall vol %.1f mm3, of it inside the head (peg roots) %.2f | bodies %d, watertight %s, shells %d'%(2*XW,sf-TOP,TH,n+1,wall.volume(),ov,len(parts),tn.is_watertight,len(tn.split(only_watertight=False))))
 # gap under the ledge and what touches what
-tw=TM(wall); dn=(t.face_normals@d<-0.999)&(np.abs(t.triangles_center[:,0])<XE)&(np.abs((t.triangles_center-C)@d-CH)<0.05); upf=(tw.face_normals@d>0.999)&((tw.triangles_center-C)@d>-1.0)
+tw=TM(wall); dn=(t.face_normals@d<-0.999)&(np.abs(t.triangles_center[:,0])<XE)&(np.abs((t.triangles_center-C)@d+DROP)<0.03); upf=(tw.face_normals@d>0.999)&((tw.triangles_center-C)@d>-1.0)
 print('  frame face straight above the wall (facing down in print): %.1f mm2 = %.2f mm wide over %.1f mm | wall top (facing up): %.2f mm wide over %.1f mm | gap between them %.2f mm'%(t.area_faces[dn].sum(),t.area_faces[dn].sum()/(2*XE),2*XE,tw.area_faces[upf].sum()/(2*XW),2*XW,np.median((t.triangles_center[dn]-C)@d)-np.median((tw.triangles_center[upf]-C)@d)))
 r_f=(t.triangles_center[dn]-C)@w; r_w=(tw.triangles_center[upf]-C)@w; print('  across the wall: frame face spans %.2f..%.2f, wall top spans %.2f..%.2f (0 = the old edge)'%(t.vertices[np.unique(t.faces[dn])].dot(w).min()-C@w,t.vertices[np.unique(t.faces[dn])].dot(w).max()-C@w,tw.vertices[np.unique(tw.faces[upf])].dot(w).min()-C@w,tw.vertices[np.unique(tw.faces[upf])].dot(w).max()-C@w))
-TM(N).export('sup/head_seat_%s.stl'%TAG); TM(wall).export('sup/wall_%s.stl'%TAG); TM(N.transform(Ti[:3,:])).export(HOUT); pickle.dump(dict(C=C,d=d,w=w,sf=sf,XW=XW,XE=XE,CH=CH,TOP=TOP),open('sup/sup_%s.pkl'%TAG,'wb'))
+TM(N).export('sup/head_seat_%s.stl'%TAG); TM(wall).export('sup/wall_%s.stl'%TAG); TM(bead).export('sup/bead_%s.stl'%TAG); TM(N.transform(Ti[:3,:])).export(HOUT); pickle.dump(dict(C=C,d=d,w=w,sf=sf,XW=XW,XE=XE,DROP=DROP,TOP=TOP),open('sup/sup_%s.pkl'%TAG,'wb'))

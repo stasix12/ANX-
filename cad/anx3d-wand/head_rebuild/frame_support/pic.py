@@ -23,9 +23,9 @@ a.set_title('cut through the wide end of the window',fontsize=28)
 # front view of the wall in its own plane
 a=fig.add_subplot(gs[1]); e1=np.array([1.0,0,0]); w=S['w']; M=np.c_[np.vstack([e1,d,w]),-np.vstack([e1,d,w])@C]
 patch(a,H.transform(M).slice(0.0),'#e9a3c9'); patch(a,Wl.transform(M).slice(0.0),'#f2a11a')
-a.set_xlim(-48,48); a.set_ylim(-9,3.5); a.set_aspect('equal'); a.set_xticks([]); a.set_yticks([]); a.set_title('the support wall seen face-on: 26 pegs, saw-tooth between them, 81 mm wide',fontsize=28)
+a.set_xlim(-48,48); a.set_ylim(-9,3.5); a.set_aspect('equal'); a.set_xticks([]); a.set_yticks([]); a.set_title('the support wall seen face-on: 26 pegs 0.8 x 0.6 mm with a straight neck, 81 mm wide',fontsize=28)
 # 3D
 a=fig.add_subplot(gs[2]); crop=mf.Manifold.cube([112,60,34]).translate([-56,8,-24]); th=TM((H^crop)); tw=TM(Wl)
 m=trimesh.util.concatenate([th,tw]); fc=np.vstack([np.tile([1.0,0.62,0.8],(len(th.faces),1)),np.tile([0.95,0.6,0.1],(len(tw.faces),1))])
 a.imshow(render(m,rot(180,-62),W=1200,fc=fc)); a.axis('off'); a.set_title('looking into the window from the handle side:\nsupport wall under the upper frame edge',fontsize=28)
-plt.tight_layout(rect=[0,0,1,0.93]); plt.savefig('sup/BigMamba_v74_frame-support.png',dpi=34,facecolor='white'); print('ok')
+plt.tight_layout(rect=[0,0,1,0.93]); plt.savefig('sup/BigMamba_v75_frame-support.png',dpi=34,facecolor='white'); print('ok')

@@ -13,14 +13,14 @@ hit=lambda o,v: (lambda loc: None if len(loc)==0 else loc[np.argmin(np.linalg.no
 hl=hit([0,yc+0.8,-4.0],[0,0,1.0])[2]; C=np.array([0,yc,hl])
 sf=np.linalg.norm(hit(C-0.4*d,-d)-C)
 print('%s: print-up in the seat frame %s | ledge edge y %.2f h %.2f, straight for x %.1f..%.1f | nozzle floor tip %.2f mm below it along print-up'%(TAG,d.round(3),yc,hl,xs_edge.min(),xs_edge.max(),sf))
-TH,GAP,PITCH,PEGW,TOOTH,EMB=0.6,0.2,3.1,0.8,1.4,0.35
+TH,GAP,PITCH,PEGW,TOOTH,EMB,NECK=0.6,0.2,3.1,0.8,2.0,0.35,0.6   # as on the Anaconda: 0.8 x 0.6 pegs with a straight neck, then teeth up to 2.0
 XW=np.floor((min(-xs_edge.min(),xs_edge.max())-1.0)*2)/2
 n=int(np.floor((2*XW-PEGW)/PITCH)); x0=-n*PITCH/2
 pts=[(-XW,GAP),(XW,GAP)]                                   # top edge, then the saw-tooth bottom from +x to -x (s grows downward)
 bot=[]
 for k in range(n,-1,-1):
     xk=x0+k*PITCH
-    bot+=[(xk+PEGW/2,sf+EMB),(xk-PEGW/2,sf+EMB)]
+    bot+=[(xk+PEGW/2,sf-NECK),(xk+PEGW/2,sf+EMB),(xk-PEGW/2,sf+EMB),(xk-PEGW/2,sf-NECK)]
     if k>0: bot.append((xk-PITCH/2,sf-TOOTH))
 bot=[(XW,sf-TOOTH)]+bot+[(-XW,sf-TOOTH)]
 poly=np.array(pts+bot); area=0.5*np.sum(poly[:,0]*np.roll(poly[:,1],-1)-np.roll(poly[:,0],-1)*poly[:,1])

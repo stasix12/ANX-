@@ -5,7 +5,7 @@
 import sys; sys.path.insert(0,'lib')
 from rnd import *
 import pickle
-TAG,HIN,HOUT=sys.argv[1:4]
+TAG,HIN,HOUT=sys.argv[1:4]; ZTOP=float(sys.argv[4]) if len(sys.argv)>4 else None     # ZTOP: height of the whole wand when it is turned over to print (grip down); omit if the file already stands as printed
 D=pickle.load(open('bm/pocket_%s.pkl'%TAG,'rb')); T=D['T']; Ti=np.linalg.inv(T); H=LM(trimesh.load(HIN)); t=TM(H)
 up=T[:3,:3]@np.array([0,0,1.0]); up=up if up[1]>0 else -up; d=up/np.linalg.norm(up); w=np.array([0,d[2],-d[1]]); e1=np.array([1.0,0,0])
 op=max(D['OPEN'],key=len); yc=op[:,1].max(); xs_edge=op[op[:,1]>yc-0.05][:,0]
@@ -13,10 +13,15 @@ hit=lambda o,v: (lambda loc: None if len(loc)==0 else loc[np.argmin(np.linalg.no
 hl=hit([0,yc+0.8,-4.0],[0,0,1.0])[2]; C=np.array([0,yc,hl])
 sf=np.linalg.norm(hit(C-0.4*d,-d)-C)
 print('%s: print-up in the seat frame %s | ledge edge y %.2f h %.2f, straight for x %.1f..%.1f | nozzle floor tip %.2f mm below it along print-up'%(TAG,d.round(3),yc,hl,xs_edge.min(),xs_edge.max(),sf))
-TH,GAP,PITCH,PEGW,TOOTH,EMB,NECK=0.6,0.2,3.1,0.8,2.0,0.35,0.6   # as on the Anaconda: 0.8 x 0.6 pegs with a straight neck, then teeth up to 2.0
-XW=np.floor((min(-xs_edge.min(),xs_edge.max())-1.0)*2)/2
+TH,GAP,PITCH,PEGW,TOOTH,EMB,NECK,CH,CAPW,CAPH=0.6,0.2,3.1,0.8,2.0,0.35,0.6,0.4,0.8,0.5   # as on the Anaconda: 0.8 x 0.6 pegs with a straight neck, then teeth up to 2.0
+XE=min(-xs_edge.min(),xs_edge.max())-0.05; XW=np.floor((XE-0.8)*2)/2
 n=int(np.floor((2*XW-PEGW)/PITCH)); x0=-n*PITCH/2
-pts=[(-XW,GAP),(XW,GAP)]                                   # top edge, then the saw-tooth bottom from +x to -x (s grows downward)
+# put the landing exactly on a 0.2 mm layer boundary of the print, so the slicer leaves one empty layer between wall and frame
+zc=(Ti@np.r_[C,1.0])[2]; zc=ZTOP-zc if ZTOP is not None else zc
+zface=np.ceil((zc+CH-1e-6)/0.2)*0.2; CH=zface-zc
+print('  in the print: ledge edge at z=%.2f mm -> frame landing at z=%.2f, wall top at z=%.2f (0.2 mm layers) | landing cut %.2f mm high'%(zc,zface,zface-GAP,CH))
+TOP=GAP-CH                                              # the wall top: GAP under the new flat face of the frame
+pts=[(-XW,TOP),(XW,TOP)]                                   # top edge, then the saw-tooth bottom from +x to -x (s grows downward)
 bot=[]
 for k in range(n,-1,-1):
     xk=x0+k*PITCH
@@ -25,12 +30,20 @@ for k in range(n,-1,-1):
 bot=[(XW,sf-TOOTH)]+bot+[(-XW,sf-TOOTH)]
 poly=np.array(pts+bot); area=0.5*np.sum(poly[:,0]*np.roll(poly[:,1],-1)-np.roll(poly[:,0],-1)*poly[:,1])
 cs=mf.CrossSection([poly if area>0 else poly[::-1]])
-slab=cs.extrude(TH).translate([0,0,-TH/2])              # coords (x, s, r)
+R0=0.05                                                # centre of the frame landing across the wall
+slab=cs.extrude(TH).translate([0,0,R0-TH/2])           # coords (x, s, r)
 A=np.c_[e1,-d,w,C]; 
 if np.linalg.det(A[:,:3])<0: slab=slab.mirror([0,0,1]); 
-wall=slab.transform(A)
+cap=mf.Manifold.cube([2*XW,CAPH,CAPW]).translate([-XW,TOP,R0-CAPW/2])            # the top 0.5 mm of the wall is 0.8 wide, like the landing above it
+cut=mf.Manifold.cube([2*XE,CH+0.3,2.4]).translate([-XE,-CH,-1.2])               # flat landing on the frame: its lowest 0.4 mm (a sharp edge) is cut square to print-up
+if np.linalg.det(A[:,:3])<0: cap=cap.mirror([0,0,1]); cut=cut.mirror([0,0,1])
+wall=(slab+cap).transform(A); cut=cut.transform(A)
+H0=H; H=H-cut; H=max(H.decompose(),key=lambda q:q.volume()); t=TM(H)
+print('  frame landing: %.2f mm3 cut from the ledge edge'%(H0.volume()-H.volume()))
 ov=(wall^H).volume(); N=H+wall; parts=N.decompose(); N=max(parts,key=lambda q:q.volume())
-tn=TM(N); print('  wall %.1f mm wide, %.1f tall, %.1f thick, %d pegs | wall vol %.1f mm3, of it inside the head (peg roots) %.2f | bodies %d, watertight %s, shells %d'%(2*XW,sf-GAP,TH,n+1,wall.volume(),ov,len(parts),tn.is_watertight,len(tn.split(only_watertight=False))))
+tn=TM(N); print('  wall %.1f mm wide, %.1f tall, %.1f thick, %d pegs | wall vol %.1f mm3, of it inside the head (peg roots) %.2f | bodies %d, watertight %s, shells %d'%(2*XW,sf-TOP,TH,n+1,wall.volume(),ov,len(parts),tn.is_watertight,len(tn.split(only_watertight=False))))
 # gap under the ledge and what touches what
-top=wall^mf.Manifold.cube([200,200,200]).translate([-100,-100,C[2]-1.2]); print('  wall top to ledge: closest approach %.2f mm (should be the %.1f gap)'%(float(np.min(trimesh.proximity.closest_point(t,TM(top).vertices)[1])),GAP))
-TM(N).export('sup/head_seat_%s.stl'%TAG); TM(wall).export('sup/wall_%s.stl'%TAG); TM(N.transform(Ti[:3,:])).export(HOUT); pickle.dump(dict(C=C,d=d,w=w,sf=sf,XW=XW),open('sup/sup_%s.pkl'%TAG,'wb'))
+tw=TM(wall); dn=(t.face_normals@d<-0.999)&(np.abs(t.triangles_center[:,0])<XE)&(np.abs((t.triangles_center-C)@d-CH)<0.05); upf=(tw.face_normals@d>0.999)&((tw.triangles_center-C)@d>-1.0)
+print('  frame face straight above the wall (facing down in print): %.1f mm2 = %.2f mm wide over %.1f mm | wall top (facing up): %.2f mm wide over %.1f mm | gap between them %.2f mm'%(t.area_faces[dn].sum(),t.area_faces[dn].sum()/(2*XE),2*XE,tw.area_faces[upf].sum()/(2*XW),2*XW,np.median((t.triangles_center[dn]-C)@d)-np.median((tw.triangles_center[upf]-C)@d)))
+r_f=(t.triangles_center[dn]-C)@w; r_w=(tw.triangles_center[upf]-C)@w; print('  across the wall: frame face spans %.2f..%.2f, wall top spans %.2f..%.2f (0 = the old edge)'%(t.vertices[np.unique(t.faces[dn])].dot(w).min()-C@w,t.vertices[np.unique(t.faces[dn])].dot(w).max()-C@w,tw.vertices[np.unique(tw.faces[upf])].dot(w).min()-C@w,tw.vertices[np.unique(tw.faces[upf])].dot(w).max()-C@w))
+TM(N).export('sup/head_seat_%s.stl'%TAG); TM(wall).export('sup/wall_%s.stl'%TAG); TM(N.transform(Ti[:3,:])).export(HOUT); pickle.dump(dict(C=C,d=d,w=w,sf=sf,XW=XW,XE=XE,CH=CH,TOP=TOP),open('sup/sup_%s.pkl'%TAG,'wb'))

@@ -1,4 +1,4 @@
-# Break-away print support under the upper wall of the window frame (v75)
+# Break-away print support under the upper wall of the window frame (v76)
 
 Printed head-up (grip end or thread end on the bed), the wide-end ledge of the window frame starts as an 84 mm bridge in mid-air
 and prints with strings. The user's second Anaconda file solves this with a thin wall under that ledge, standing on small pegs.
@@ -10,14 +10,18 @@ it must be broken out (through the window opening) before the window goes in.
 
 ## Checked against the Anaconda's support (`compare.py`)
 
-| | Anaconda | Big Mamba v75 |
+| | Anaconda | Big Mamba v76 |
 |---|---|---|
 | wall thickness | 0.6 mm | 0.60 mm |
 | pegs | 24 x (0.80 x 0.62 mm) | 26 x (0.80 x 0.60 mm) |
 | section holding the wall at the floor | 11.6 mm2 (0.155 mm2 per mm of width) | 12.5 mm2 (0.154) |
 | ... 1.0 / 1.6 mm higher | 25.1 / 37.3 mm2 | 22.8 / 38.3 mm2 |
-| gap under the frame | 0.18 mm | 0.20 mm |
+| frame face right above the wall (flat, facing down in print) | 0.81 mm wide | 1.03 mm wide |
+| wall top (flat, facing up) | 0.82 mm wide | 0.80 mm wide |
+| gap between the two | 0.20 mm | 0.20 mm |
 | lean of the wall when printed | about 45 deg | 0 (vertical) |
 
 v74 (first version, removed) had teeth that widened right from the floor: 20.7 mm2 at the base, 1.8x the Anaconda's.
 Layer check: the wall ends 0.2 mm under the ledge edge; the first ledge layers are 0.26 mm wide and lie inside the wall's 0.6 mm; the ledge edge is 84 mm long, the wall 81 mm.
+
+v75 (removed) ended 0.2 mm under the sharp lower edge of the ledge: nothing flat for the first frame layers to sit on - the user spotted it in the slicer. v76 cuts the lowest 0.5 mm of that edge square to print-up (22 mm3) to make the landing, widens the wall top to 0.8 mm, and puts both on 0.2 mm layer boundaries (`support.py TAG in out [ZTOP]`; ZTOP = 273.308 for the one-piece printed grip-down).

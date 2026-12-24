@@ -4,6 +4,7 @@
 |---|---|
 | `ANX3D_BigMamba_window_FRAME_v12_final.3mf` | **Frame v12 (final, chosen by the user on the printed handle).** Test frame No. 7 without its number tag: the shape of test frame No. 4 with the border 3.5 mm wide instead of 2.5. Print as placed; install the normal way up (bed side down, on the window). |
 | `ANX3D_BigMamba_window+frame_PRINT.3mf` | The 2 mm window (clear filament) + frame v12 on one plate. |
+| `ANX3D_BigMamba_WINDOW_2mm.3mf` | The 2 mm window alone (clear filament), the same object as in the set. |
 | `ANX3D_window_wide-113mm_v70_perspex-2mm.dxf` / `.svg` / `_TEMPLATE_A4_1to1.pdf` | Perspex 2 mm, 87.4 x 98.6 mm (0.95 mm in from the wall = 0.15 mm clear of the bumps). |
 | `ANX3D_BigMamba_window_FRAME_v12_No4-wider_3-widths.3mf`, `window_frame_v12_wider.png` | The test plate the final came from: No. 4 with the border 3.0 / 3.5 / 4.0 mm (tags 6 / 7 / 8). The user picked 7. |
 | `BigMamba_v70_anaconda-window.png` | v69 vs v70 pocket and the original click idea (frame v7). |

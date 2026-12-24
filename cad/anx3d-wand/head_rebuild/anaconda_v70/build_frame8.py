@@ -10,7 +10,9 @@ D=pickle.load(open('bm/pocket_%s.pkl'%TAG,'rb'))
 CSl=lambda ps: mf.CrossSection([np.asarray(p) for p in ps])
 CSf=lambda p: mf.CrossSection([p if 0.5*np.sum(p[:,0]*np.roll(p[:,1],-1)-np.roll(p[:,0],-1)*p[:,1])>0 else p[::-1]])
 WL,WU=CSl(D['WL']),CSl(D['WU']); W_fr=WL^WU; RAISE=D['RAISE']
-G=0.05; Z0=RAISE+2.0; Z1=5.58; BWI=2.55                 # frame on the 2 mm window, top 0.03 under the rim (5.61)
+import os
+G=0.05; Z0=RAISE+2.0; Z1=5.58; BWI=float(os.environ.get('BWI','2.55'))   # BWI = border width + G (2.55 = the 2.5 mm border of frames v7-v11)
+#                # frame on the 2 mm window, top 0.03 under the rim (5.61)
 hb=np.array(D['prof_h'])+RAISE                          # bump profile heights (wall contact 3.13, apex 3.93-4.13, top 5.18)
 outer=W_fr.offset(-G,mf.JoinType.Round); INNER=W_fr.offset(-BWI,mf.JoinType.Round)
 frame=(outer-INNER).extrude(Z1-Z0).translate([0,0,Z0])

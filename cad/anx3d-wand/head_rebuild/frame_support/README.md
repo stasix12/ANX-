@@ -28,3 +28,13 @@ Layer check: the wall ends 0.2 mm under the ledge edge; the first ledge layers a
 v75 (removed) ended 0.2 mm under the sharp lower edge of the ledge: nothing flat for the first frame layers to sit on - the user spotted it in the slicer. v76 cuts the lowest 0.5 mm of that edge square to print-up (22 mm3) to make the landing, widens the wall top to 0.8 mm, and puts both on 0.2 mm layer boundaries (`support.py TAG in out [ZTOP]`; ZTOP = 273.308 for the one-piece printed grip-down).
 
 v76 (removed) made the landing by cutting 0.5 mm into the ledge edge; the user still saw the wall not reaching the frame. Looking at the Anaconda file again (`touch.py`): its landing is a bead ADDED on the frame edge (body overlapping the ledge ring by 35 mm3), sticking 0.09 mm below it. v77 does the same; the ledge itself is no longer cut.
+
+## v79: touching, and nothing in the air
+
+With the 0.2 mm gap (v75-v78, as on the Anaconda) the first frame layer over the wall still prints one layer up in the air, and the user still got strings.
+`overhang.py FILE Z0 Z1 [GROW]` slices the print file every 0.2 mm and lists everything lying more than GROW (0.45) mm outside the layer below.
+v78: 3 spots (bead over the gap 70 mm2; two bump undersides 10 mm2 each). v79: 0 spots.
+
+- `support.py`: the 0.6 mm wall ends 0.4 mm under the bead; a 0.45 mm ridge continues up and is fused to the bead face over the whole length (83.2 mm). Remove the wall by snapping the pegs, then tearing along the ridge.
+- `remove_bumps.py`: removes the two click bumps on the wide-end wall (their catch faces are flat ceilings when printed head-up; frame v11 has full clearance there) and blends the 0.14 mm step between the leaning wall and the straight band above h=3.45 into one plane (+14 mm3).
+- Order: `remove_bumps.py` -> `support.py` -> `../smooth_pad/fill.py`.

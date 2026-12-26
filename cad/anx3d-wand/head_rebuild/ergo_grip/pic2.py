@@ -7,7 +7,7 @@ def view(az,el):   # screen x = along the grip (head left, hose end right), palm
     a=np.radians(az); Rz=np.array([[np.cos(a),-np.sin(a),0],[np.sin(a),np.cos(a),0],[0,0,1]])
     Bv=np.array([[0,0,1.0],[0,1.0,0],[-1.0,0,0]]); e=np.radians(el); Rx=np.array([[1,0,0],[0,np.cos(e),-np.sin(e)],[0,np.sin(e),np.cos(e)]]); return Rx@Bv@Rz
 def crop(t,z0): return TM(LM(t)^mf.Manifold.cube([300,300,300]).translate([0,0,z0]))
-COL=(0.90,0.90,0.88); oc,nc=crop(old,95.0),crop(new,95.0)
+COL=(0.90,0.90,0.88); oc,nc=crop(old,58.0),crop(new,58.0)
 fig,ax=plt.subplots(2,4,figsize=(72,28),facecolor='white')
 P=(('BEFORE (v79): whole wand, side',old,view(0,0)),('NEW: whole wand, side - one part',new,view(0,0)),('BEFORE: grip, side',oc,view(0,0)),('NEW: grip, side',nc,view(0,0)),
    ('NEW: from above (palm side)',nc,view(0,90)),('NEW: 3/4 from above',nc,view(-25,35)),('NEW: from below (finger side, tube channel)',nc,view(0,-90)),('NEW: 3/4 from below',nc,view(-20,-40)))

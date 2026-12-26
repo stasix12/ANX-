@@ -9,7 +9,7 @@ a.HOLE = 30.1                     # measured in the panel file
 a.R_T = (a.HOLE - 0.6)/2 - a.ECC  # thread max OD 29.5 -> 0.3 radial clearance in the hole
 a.THREAD_L = 15.0                 # 5 mm plate + 8 mm ring + 2 mm spare
 a.DISC_D = 34.0                   # front flange: inside the flat seat around the hole
-a.RING_D = 46.0                   # clamp ring on the flat back
+a.RING_D = 42.0                   # clamp ring on the flat back: 2.5 mm from the box wall behind the panel
 
 if __name__ == '__main__':
     export(a.make_body(), 'qd30_adapter_body.stl')

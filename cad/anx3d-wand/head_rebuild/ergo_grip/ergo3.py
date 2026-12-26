@@ -1,4 +1,4 @@
-# Big Mamba v82, ONE PART: grip and neck sculpted after the user's reference photo (big knuckle behind the head, low straight grip with a waist,
+# Big Mamba v83 (v82 with a more arched knuckle), ONE PART: grip and neck sculpted after the user's reference photo (big knuckle behind the head, low straight grip with a waist,
 # stepped bell at the hose end, finger waves, side pads). The suction-regulation shutter is removed: its track, rails, stop block, detent notches,
 # the four air slots and the stop-screw hole are buried / filled by the knuckle. Only adds material.
 # Untouched: head forward of the knuckle (window pocket, nozzle), bore, hose socket, the open spray-tube channel and its lips, the lug with the d17 hole.
@@ -22,7 +22,7 @@ iN=int(np.searchsorted(zm,ZN+0.3))
 bz=np.where(zm<ZN+0.3,21.0,np.fmin(RM[:,180+128],RM[:,180-128]))                    # nominal old radius: neck cylinder r 21, then collar chamfer, grip 18.5, hose socket 21
 thL=np.full(len(zm),179.5)
 for i in range(len(zm)):
-    if zm[i]<ZN: thL[i]=92.0 if zm[i]<103.0 else 120.0; continue                     # neck: top and sides only (below 120 deg sits the spray-tube housing; the head flares in front of z 103)
+    if zm[i]<ZN: thL[i]=92.0 if zm[i]<103.0 else 133.0; continue                     # neck: top and sides only (below 120 deg sits the spray-tube housing; the head flares in front of z 103)
     for a in range(126,181):
         if abs(RM[i,180+a]-bz[i])>0.25 or abs(RM[i,180-a]-bz[i])>0.25 or np.isnan(RM[i,180+a]): thL[i]=a-3.0; break
 thL=np.minimum(thL,179.5); thLs=np.minimum(gaussian_filter1d(minimum_filter1d(thL,size=17),8.0),thL)
@@ -33,10 +33,10 @@ RMf=np.where(np.isnan(RM),99.0,RM); OLDMIN=RegularGridInterpolator((zm,np.arange
 RB=lambda z: np.interp(z,[0,145.4,146.0,146.5,147.0,147.5,148.0,148.5,149.0,149.3,149.6,150.0,400],[18.0,18.0,17.56,17.06,16.6,16.25,15.98,15.77,15.63,15.57,15.53,15.5,15.5])   # bore radius (measured)
 # ---- the design (radii in mm)
 PL_K,PL_Z=1.15,72.35                                   # the head's slanted back face: r*cos(theta) = 1.15*(z - 72.35); the knuckle is cut by the same plane
-P_top =PchipInterpolator([ZF,97.0,105.0,120.0,134.0,140.0,145.5,150.5,155.5,161.0,168.0,190.0,215.0,228.0,238.0,244.0,264.0,Z1-3.0,Z1-1.0,Z1],
-                         [27.0,27.0,26.3,27.6,29.0,28.6,26.6,22.6,20.2,19.4,19.15,19.0,19.6,20.3,23.5,24.6,24.6,23.6,22.2,21.4])
-P_side=PchipInterpolator([ZF,90.0,100.0,112.0,130.0,141.0,148.0,154.0,160.0,168.0,176.0,200.0,218.0,229.0,239.0,246.0,264.0,Z1-3.0,Z1-1.0,Z1],
-                         [21.3,21.5,24.0,26.0,27.2,26.8,24.6,21.6,20.0,19.5,19.4,19.4,19.9,20.6,23.6,24.4,24.4,23.5,22.1,21.3])
+P_top =PchipInterpolator([ZF,92.0,96.0,102.0,110.0,120.0,130.0,137.0,142.0,147.0,152.0,157.0,162.0,168.0,190.0,215.0,228.0,238.0,244.0,264.0,Z1-3.0,Z1-1.0,Z1],
+                         [22.0,22.6,24.2,26.0,27.8,29.4,30.3,30.6,30.0,27.8,24.0,21.0,19.7,19.2,19.0,19.6,20.3,23.5,24.6,24.6,23.6,22.2,21.4])     # v83: one arch from the head's back face up to the peak and down to the grip
+P_side=PchipInterpolator([ZF,90.0,100.0,112.0,125.0,134.0,142.0,149.0,155.0,161.0,168.0,176.0,200.0,218.0,229.0,239.0,246.0,264.0,Z1-3.0,Z1-1.0,Z1],
+                         [21.3,21.5,24.5,26.6,27.8,28.0,27.0,24.6,21.8,20.1,19.5,19.4,19.4,19.9,20.6,23.6,24.4,24.4,23.5,22.1,21.3])
 RIDGE_Z,RIDGE_W,RIDGE_H=(173.0,193.0,213.0),14.0,3.5          # waves between the four fingers
 RINGS=[('oval',164.5,75.0,10.0,7.0),('oval',187.5,75.0,10.5,7.0),('rect',209.0,82.0,6.5,4.5),('rect',224.0,82.0,6.5,4.5)]; RING_W,RING_H,RECT_RC=0.9,0.5,3.0
 def Rout(thd,z):
@@ -44,7 +44,7 @@ def Rout(thd,z):
     front=sm((z-88.0)/10.0)                                           # the knuckle grows out of the neck from z 88
     up=rt+(rs-rt)*sm((a-25.0)/65.0); up=b+(up-b)*front
     plane=PL_K*(z-PL_Z)/np.maximum(np.cos(np.radians(np.minimum(a,89.0))),1e-3)
-    k=2.5; h=np.clip(0.5+0.5*(plane-up)/k,0,1); upc=plane*(1-h)+up*h-k*h*(1-h)    # smooth minimum: front of the knuckle = the head's back face, rounded corner
+    k=5.0; h=np.clip(0.5+0.5*(plane-up)/k,0,1); upc=plane*(1-h)+up*h-k*h*(1-h)    # smooth minimum: front of the knuckle = the head's back face, rounded corner
     up=np.where(z<120.0,upc,up)
     base=(rs-0.3*sm((a-90.0)/20.0)); base=b+(base-b)*front
     fade=1.0-sm((a-(tl-30.0))/30.0)

@@ -33,7 +33,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PULSE_EVERY_MS, createPulse, type PulseTimers } from '../pulse';
-import { REQUEST_TIMEOUT_MS, wantsCeiling } from '../timed-fetch';
+import { REQUEST_TIMEOUT_MS, STORAGE_TIMEOUT_MS, ceilingFor } from '../timed-fetch';
 import { WORKER_OFFLINE_AFTER_SECONDS } from '@/lib/social/types';
 
 let checks = 0;
@@ -259,8 +259,28 @@ async function run(): Promise<void> {
 
   /* ───────────── 7. a write can always settle: the request ceiling ─────────── */
   {
-    is(wantsCeiling('https://x.supabase.co/rest/v1/social_workers?id=eq.1'), 'an ordinary request must get a ceiling — without one a dead socket holds the pulse in flight for ever and the timer, correct as it is, never writes again');
-    is(!wantsCeiling('https://x.supabase.co/storage/v1/object/social/a.jpg'), "storage must stay exempt — a post's images over a slow uplink honestly take minutes, and cutting an upload to fix a freeze breaks publishing");
+    is(ceilingFor('https://x.supabase.co/rest/v1/social_workers?id=eq.1') === REQUEST_TIMEOUT_MS, 'an ordinary request must get a ceiling — without one a dead socket holds the pulse in flight for ever and the timer, correct as it is, never writes again');
+    /*
+     * ─── 29.12.2026 · STORAGE GETS A BIGGER CEILING, NOT NONE ───────────
+     *
+     * This line used to assert the opposite — that storage is EXEMPT — and
+     * the reasoning was sound as far as it went: cutting a video upload at
+     * sixty seconds breaks publishing to fix a freeze.
+     *
+     * It cost a customer eight and a half days. On 21.12 at 01:34, while the
+     * database was down, a storage request stopped settling; alone among the
+     * product's requests it had no ceiling, so it never aborted, the pulse's
+     * in-flight flag was held for ever, and the process neither heartbeat nor
+     * exited — so the shell, which restarts the engine thirty seconds after
+     * it exits, had nothing to react to. 325 publications sat past due while
+     * the window sat open saying nothing.
+     *
+     * So the claim is no longer "exempt" but "larger, and finite", which
+     * keeps the original intent and closes the hole.
+     */
+    is(STORAGE_TIMEOUT_MS > REQUEST_TIMEOUT_MS * 5, "storage's ceiling is far larger than an ordinary request's — a post's images over a slow uplink honestly take minutes");
+    is(ceilingFor('https://x.supabase.co/storage/v1/object/social/a.jpg') === STORAGE_TIMEOUT_MS, 'and storage really gets that one');
+    is(Number.isFinite(STORAGE_TIMEOUT_MS), 'but it is FINITE — "no ceiling" is the hole that froze a machine for eight and a half days');
     is(REQUEST_TIMEOUT_MS === 60_000, 'the ceiling must match the browser’s, which is the fix this one is the second instance of');
     is(REQUEST_TIMEOUT_MS < WORKER_OFFLINE_AFTER_SECONDS * 1000, 'and it must be shorter than the offline cutoff, or one hung write is still a disconnection on screen');
 

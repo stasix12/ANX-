@@ -108,7 +108,11 @@ export const env = {
     return process.env.SOCIAL_BROWSER_DISABLE_DEV_SHM === '1';
   },
   get pollMs() {
-    return Number(process.env.SOCIAL_WORKER_POLL_MS ?? 5000);
+    /* 15s, not 5: two thirds of the database traffic was this loop and the
+       pulse asking again. A command from the dashboard is noticed within a
+       quarter of a minute instead of five seconds; no queue, limit, delay or
+       schedule is decided by it. See worker/pulse.ts. */
+    return Number(process.env.SOCIAL_WORKER_POLL_MS ?? 15000);
   },
   /*
    * HOW OFTEN THE IDLE WORKER LOOKS FOR AN INSTRUCTION FROM THE PHONE.

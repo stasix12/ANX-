@@ -1019,7 +1019,11 @@ console.log('unit tests OK');
    * walking to the machine, which is the thing this whole mechanism exists to
    * avoid. Pulling on every exit — a crash, a timeout, a reboot — closes it.
    */
-  assert.ok(/timeout \/t 30 >nul[\s\S]{0,900}goto update/.test(launcher), 'a crash restart pulls before it starts again');
+  /* The DELAY itself is not this claim's business — it is asserted a few lines
+     above, against LIVE_WORKER_MS, and it moved to 60s on 30.12.2026 when the
+     pulse slowed. Pinning the number here made an unrelated change look like a
+     broken ordering rule. The order is what matters: wait, THEN pull. */
+  assert.ok(/timeout \/t \d+ >nul[\s\S]{0,900}goto update/.test(launcher), 'a crash restart pulls before it starts again');
   /* But a restart must not pass through :ready, which zeroes the failure
      counter — :giveup could then never be reached and a worker crashing in a
      loop would restart for ever instead of saying what is wrong. */

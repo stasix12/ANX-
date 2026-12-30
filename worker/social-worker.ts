@@ -82,7 +82,10 @@ const PLAN_EVERY_MS = 60_000;
  * longer than this before restarting a crashed one, so a real restart is never
  * mistaken for a double launch.
  */
-const LIVE_WORKER_MS = 20_000;
+/* 50s, not 20: it must stay several beats behind PULSE_EVERY_MS (15s) or a
+   live worker reads as dead and a second copy opens on the same Chrome
+   profile. See the chain in worker/pulse.ts. */
+const LIVE_WORKER_MS = 50_000;
 /** Exit code that tells start-worker.cmd not to restart: nothing is wrong. */
 const EXIT_ALREADY_RUNNING = 3;
 /**

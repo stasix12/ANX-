@@ -421,7 +421,7 @@ function startWorker(): void {
     worker = null;
     send('worker:state', workerState());
     if (quitting || paused) return;
-    setTimeout(() => { if (!quitting && !paused) startWorker(); }, 30_000);
+    setTimeout(() => { if (!quitting && !paused) startWorker(); }, 60_000);
   });
 
   worker.on('exit', (code) => {
@@ -429,7 +429,7 @@ function startWorker(): void {
     send('worker:state', workerState());
     if (quitting || paused) return;
     say(`המנוע נעצר (${code}). מפעיל מחדש בעוד 30 שניות…`, 'sys');
-    setTimeout(() => { if (!quitting && !paused) startWorker(); }, 30_000);
+    setTimeout(() => { if (!quitting && !paused) startWorker(); }, 60_000);
   });
   send('worker:state', workerState());
 }

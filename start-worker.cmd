@@ -143,7 +143,7 @@ rem Longer than LIVE_WORKER_MS in worker/social-worker.ts, so a worker that
 rem really did crash is not mistaken for the window that is still open.
 echo.
 echo   ה-worker נעצר. בודק עדכון ומפעיל אותו מחדש בעוד 30 שניות...
-timeout /t 30 >nul
+timeout /t 60 >nul
 rem EVERY restart goes through the update step, not just a planned one.
 rem
 rem The worker checks for a newer version itself, but only from version 3.12

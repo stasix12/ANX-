@@ -103,6 +103,9 @@ function world(plans: Plan[]) {
       return chain;
     };
     for (const m of ['eq', 'neq', 'gte', 'lte', 'in', 'is', 'select', 'order', 'limit']) chain[m] = (k: string, v: unknown) => add(`${m}:${k}`, v);
+    /* 30.12.2026 — rotationsFor() pages its read; two arguments, so it cannot
+       join the list above. Without it the chain throws before planning. */
+    chain.range = (a: number, z: number) => add('range', [a, z]);
     chain.not = (k: string, _op: string, v: unknown) => add(`not:${k}`, v);
     chain.update = (patch: Record<string, unknown>) => add('update', patch);
 

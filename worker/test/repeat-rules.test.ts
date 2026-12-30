@@ -74,6 +74,9 @@ function fakeDb(answer: (c: Call) => unknown): { db: SupabaseClient; calls: Call
     chain.select = (cols: string) => add('select', cols);
     chain.order = (k: string) => add('order', k);
     chain.limit = (n: number) => add('limit', n);
+    /* 30.12.2026 — rotationsFor() pages the rotation read; without this the
+       chain throws "range is not a function" before the planner ever runs. */
+    chain.range = (a: number, b: number) => add('range', [a, b]);
     chain.maybeSingle = () => {
       /*
        * A READ THAT FAILS IS A SHAPE THIS FAKE HAS TO BE ABLE TO PRODUCE.

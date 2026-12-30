@@ -420,18 +420,15 @@ export async function planQueue({ db, now = new Date(), log }: PlanOptions): Pro
     /* Rows this schedule wrote in THIS pass — the global `created` counts every
        schedule, and the question noteDropped asks is about this one. */
     let made = 0;
+    /* Once per schedule, not once per group — see rotationsFor(). */
+    const rotations = await rotationsFor(db, schedule.id);
     for (const [targetIndex, targetId] of targetIds.entries()) {
       // The database refused this group earlier in THIS pass — see `waiting`.
       if (waiting.has(targetId)) {
         dropped.push(targetId);
         continue;
       }
-      const { count } = await db
-        .from('social_queue')
-        .select('id', { count: 'exact', head: true })
-        .eq('schedule_id', schedule.id)
-        .eq('target_id', targetId);
-      let rotation = count ?? 0;
+      let rotation = rotations.get(targetId) ?? 0;
 
       for (const [slotIndex] of slots.entries()) {
         // Each target gets its own instant inside the occasion, so a weekly
@@ -560,6 +557,12 @@ export async function planQueue({ db, now = new Date(), log }: PlanOptions): Pro
           }
         }
       }
+      /*
+       * BACK INTO THE MAP, so a group listed twice in `target_ids` sees the
+       * rows this pass just wrote for it — which is what the count inside the
+       * loop used to do, and the only way this read is exactly equivalent.
+       */
+      rotations.set(targetId, rotation);
     }
 
     /*
@@ -854,6 +857,58 @@ const DROPPED_NAMES_SHOWN = 8;
  * nothing at all is either a top-up or a fully blocked launch, and the second
  * one already has its own louder message.
  */
+/**
+ * ─── ROTATION FOR EVERY GROUP, IN ONE READ ───────────────────────────────
+ *
+ *   "זה קרה בדיוק אחרי שהפעלתי קמפיין לבאר שבע"                 — 30.12.2026
+ *
+ * That sentence is what found this. The planner used to ask the database how
+ * many rows this schedule had already written FOR EACH GROUP, one
+ * `count: 'exact'` at a time, inside the loop over the groups:
+ *
+ *     for (const targetId of targetIds) {
+ *       const { count } = await db.from('social_queue')
+ *         .select('id', { count: 'exact', head: true })
+ *         .eq('schedule_id', schedule.id).eq('target_id', targetId);
+ *
+ * A campaign with six hundred groups therefore opened SIX HUNDRED exact
+ * counts against a fifty-thousand-row table, in series, per schedule, per
+ * planning pass — and a pass runs whenever a campaign is switched on. Two
+ * campaigns were switched on that day and both show in the database's own
+ * timeout graph: 74-85 an hour from 11:34, then 314 in the hour after 19:50.
+ *
+ * One read replaces all of them. It is paged explicitly rather than left to
+ * PostgREST's thousand-row default, which is the trap this repository has
+ * already been bitten by once — a silent cap would under-count rotation and
+ * quietly hand groups the wrong variant.
+ *
+ * EXACTLY THE SAME NUMBERS. The old count filtered schedule_id AND target_id;
+ * this groups the same rows by target_id, so each group's figure is identical.
+ * A count taken inside the loop could also see rows the pass had just written
+ * for the SAME group, so the caller writes `rotation` back into the map at the
+ * end of each group's turn — which keeps a duplicated group in `target_ids`
+ * behaving exactly as it did before.
+ */
+export async function rotationsFor(db: SupabaseClient, scheduleId: string): Promise<Map<string, number>> {
+  const PAGE = 1000;
+  const out = new Map<string, number>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db
+      .from('social_queue')
+      .select('target_id')
+      .eq('schedule_id', scheduleId)
+      .range(from, from + PAGE - 1);
+    /* A failure here must not be read as "no rows yet": that would restart
+       every group's rotation at zero and re-send the first variant. */
+    if (error) throw error;
+    const rows = (data ?? []) as { target_id: string | null }[];
+    for (const row of rows) {
+      if (row.target_id) out.set(row.target_id, (out.get(row.target_id) ?? 0) + 1);
+    }
+    if (rows.length < PAGE) return out;
+  }
+}
+
 async function noteOccupied(db: SupabaseClient, note: PlanLogger, scheduleId: string, targetIds: string[], made: number): Promise<void> {
   const unique = [...new Set(targetIds)];
   if (!unique.length || made <= 0) return;
